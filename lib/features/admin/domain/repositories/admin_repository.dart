@@ -1,0 +1,27 @@
+import '../entities/admin_entities.dart';
+
+/// Vue consolidée : [restaurantId] null = tous les établissements.
+/// Toutes les méthodes lèvent une `Failure` en cas d'erreur.
+abstract interface class AdminRepository {
+  Future<List<Etablissement>> etablissements();
+
+  Future<Performance> performance(String? restaurantId, int jours);
+
+  Future<Previsions> previsions(String? restaurantId);
+
+  Future<List<Charge>> charges(String? restaurantId);
+
+  /// Crée (id null) ou modifie une charge.
+  Future<void> enregistrerCharge(Charge charge);
+
+  Future<void> payerCharge(String id);
+
+  Future<void> supprimerCharge(String id);
+
+  /// Reconduit loyers et salaires au prochain 5 du mois. Renvoie le nombre créé.
+  Future<int> reconduireCharges(String? restaurantId);
+
+  Future<PlanEpargne> planEpargne(String? restaurantId, int taux);
+
+  Future<void> enregistrerEpargne(String restaurantId, int montant, String? motif);
+}

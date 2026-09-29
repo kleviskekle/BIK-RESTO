@@ -1,0 +1,295 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../../../core/di/providers.dart';
+import '../../../../core/errors/failures.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/fcfa.dart';
+import 'package:resto_manager/shared/domain/mode_paiement.dart';
+import '../../domain/entities/commande.dart';
+import 'package:resto_manager/shared/domain/statut_commande.dart';
+import 'package:resto_manager/shared/domain/type_commande.dart';
+import '../controllers/prise_commande_providers.dart';
+
+/// Suivi des commandes du jour de la serveuse (actualisé automatiquement).
+class MesCommandesVue extends ConsumerWidget {
+  const MesCommandesVue({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final commandes = ref.watch(mesCommandesProvider);
+
+    Widget message(String texte) => ListView(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(32),
+              child: Text(texte, textAlign: TextAlign.center),
+            ),
+          ],
+        );
+
+    return RefreshIndicator(
+      onRefresh: () => ref.refresh(mesCommandesProvider.future),
+      child: commandes.when(
+        skipLoadingOnReload: true,
+        skipLoadingOnRefresh: true,
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => message('$e\nTirez vers le bas pour réessayer.'),
+        data: (liste) => liste.isEmpty
+            ? message("Aucune commande aujourd'hui.")
+            : ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                itemCount: liste.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                itemBuilder: (_, i) => _CarteCommande(liste[i]),
+              ),
+      ),
+    );
+  }
+}
+
+class _CarteCommande extends StatelessWidget {
+  const _CarteCommande(this.commande);
+
+  final CommandeResume commande;
+
+  static final _heure = DateFormat('HH:mm');
+
+  @override
+  Widget build(BuildContext context) {
+    final couleurs = Theme.of(context).colorScheme;
+    final c = commande;
+    final table = c.numTable?.trim() ?? '';
+    final titre =
+        c.type == TypeCommande.surPlace ? 'Sur place${table.isEmpty ? '' : ' · Table $table'}' : 'À emporter';
+    final secondaire = TextStyle(fontSize: 13, color: couleurs.onSurfaceVariant);
+
+    // Ligne secondaire aérée : « 1 article • 03:40 • Espèces » (ou « À encaisser »).
+    final infos = <Widget>[
+      // Détail des articles affiché ci-dessus ; le nombre seul en secours.
+      if (c.lignes.isEmpty) Text('${c.nbArticles} article${c.nbArticles > 1 ? 's' : ''}', style: secondaire),
+      Text(_heure.format(c.creeLe), style: secondaire),
+      // Paiement : encaissée (mode) ; sur place servie -> à encaisser ;
+      // à emporter -> payée au retrait ; sur place en cuisine -> payée à table.
+      if (!c.annulee)
+        c.encaissee
+            ? Text(c.modePaiement?.libelle ?? 'Encaissée', style: secondaire)
+            : c.argentARecuperer
+                ? const Text(
+                    'À encaisser',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFFC2410C)),
+                  )
+                : Text(c.type == TypeCommande.surPlace ? 'Paiement à table' : 'Paiement au retrait',
+                    style: secondaire),
+    ];
+
+    final contenu = Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            // Badge d'identifiant « #29 »
+            Container(
+              constraints: const BoxConstraints(minWidth: 48),
+              height: 48,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(color: couleurs.secondaryContainer, borderRadius: BorderRadius.circular(12)),
+              child: Text(
+                c.numero == null ? '–' : '#${c.numero}',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: couleurs.onSurface),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    titre,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: couleurs.onSurface),
+                  ),
+                  if (c.lignes.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    // Articles commandés : « 1× Burger Spécial · 2× Coca-Cola »
+                    Text(
+                      c.lignes.map((l) => '${l.$1}× ${l.$2}').join(' · '),
+                      key: ValueKey('articles-${c.id}'),
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 14, height: 1.35, color: couleurs.onSurface),
+                    ),
+                  ],
+                  const SizedBox(height: 4),
+                  // Le « • » accompagne l'élément qui le suit (jamais seul en fin de ligne).
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      for (var i = 0; i < infos.length; i++)
+                        i == 0
+                            ? infos[i]
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [Text('  •  ', style: secondaire), Flexible(child: infos[i])],
+                              ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                _PuceStatut(c.statut),
+                const SizedBox(height: 6),
+                Text(
+                  Fcfa.formater(c.total),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: couleurs.onSurface),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    // Sur place servie : l'employé récupère l'argent à table (fonds à son nom),
+    // bouton sur sa propre ligne sous la carte.
+    if (!c.argentARecuperer) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: couleurs.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: couleurs.outlineVariant),
+          boxShadow: AppTheme.ombreCarte,
+        ),
+        child: contenu,
+      );
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: couleurs.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFFED7AA)),
+        boxShadow: AppTheme.ombreCarte,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          contenu,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: Align(alignment: Alignment.centerRight, child: _BoutonEncaisser(c)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BoutonEncaisser extends ConsumerWidget {
+  const _BoutonEncaisser(this.c);
+
+  final CommandeResume c;
+
+  Future<void> _encaisser(BuildContext context, WidgetRef ref) async {
+    final mode = await showModalBottomSheet<ModePaiement>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Récupérer l’argent · commande #${c.numero ?? '–'}', style: Theme.of(context).textTheme.titleLarge),
+              Text(Fcfa.formater(c.total),
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 14),
+              for (final m in ModePaiement.proposes)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: FilledButton.tonalIcon(
+                    key: ValueKey('encaisser-mes-${m.code}'),
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                    onPressed: () => Navigator.pop(context, m),
+                    icon: Icon(m == ModePaiement.espece ? Icons.payments_outlined : Icons.phone_android),
+                    label: Text(m.libelle),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (mode == null || !context.mounted) return;
+    final messager = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(commandeRepositoryProvider).encaisserCommande(c.id, mode);
+      messager
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text('💰 Commande #${c.numero ?? '–'} encaissée (${mode.libelle}) · ${Fcfa.formater(c.total)}'),
+        ));
+    } on Failure catch (f) {
+      messager.showSnackBar(SnackBar(content: Text(f.message)));
+    } finally {
+      ref.invalidate(mesCommandesProvider);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return FilledButton.tonalIcon(
+      key: ValueKey('encaisser-${c.id}'),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, 36),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+      ),
+      onPressed: () => _encaisser(context, ref),
+      icon: const Icon(Icons.payments_outlined, size: 16),
+      label: const Text('Récupérer l’argent 💰'),
+    );
+  }
+}
+
+/// Statut en pilule moderne : fond clair, texte soutenu, bordure fine.
+class _PuceStatut extends StatelessWidget {
+  const _PuceStatut(this.statut);
+
+  final StatutCommande statut;
+
+  @override
+  Widget build(BuildContext context) {
+    final (fond, texte, bord) = switch (statut) {
+      // Envoyée : bleu
+      StatutCommande.enAttente => (const Color(0xFFEFF6FF), const Color(0xFF1D4ED8), const Color(0xFFBFDBFE)),
+      // En préparation : orange
+      StatutCommande.enCuisine => (const Color(0xFFFFF7ED), const Color(0xFFC2410C), const Color(0xFFFED7AA)),
+      // Prête (à récupérer) : violet, distinct de « payée »
+      StatutCommande.prete => (const Color(0xFFF5F3FF), const Color(0xFF6D28D9), const Color(0xFFDDD6FE)),
+      // Terminée / payée : vert émeraude
+      StatutCommande.recuperee || StatutCommande.servie || StatutCommande.payee => (
+          const Color(0xFFECFDF5),
+          const Color(0xFF047857),
+          const Color(0xFFA7F3D0)
+        ),
+      StatutCommande.annulee => (const Color(0xFFFEF2F2), const Color(0xFFB91C1C), const Color(0xFFFECACA)),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        color: fond,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: bord),
+      ),
+      child: Text(
+        statut.libelle,
+        style: TextStyle(color: texte, fontSize: 12, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+}

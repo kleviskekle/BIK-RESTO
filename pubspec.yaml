@@ -1,0 +1,40 @@
+name: resto_manager
+description: Gestion multi-restaurants et multi-activités (FCFA) — Serveuses, Cuisine (KDS), Manager, Admin.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+  flutter: '>=3.27.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Backend
+  supabase_flutter: ^2.8.0
+
+  # État & navigation
+  flutter_riverpod: ^2.6.1
+  go_router: ^14.6.0
+
+  # Utilitaires
+  shared_preferences: ^2.3.3
+  intl: ^0.20.2
+  equatable: ^2.0.7
+  uuid: ^4.6.0
+  audioplayers: ^6.8.1
+  vibration: ^3.2.1
+  image_picker: ^1.2.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/sons/
+    # Logo officiel BIK Resto (Concept 1 « Monolith B ») : source SVG + rendu PNG
+    - assets/images/logo.png

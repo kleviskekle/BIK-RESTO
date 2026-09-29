@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Identité BIK Resto -->
+    <color name="ic_launcher_background">#09090B</color>
+    <color name="splash_fond">#09090B</color>
+</resources>

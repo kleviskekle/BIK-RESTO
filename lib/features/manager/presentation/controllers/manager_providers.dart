@@ -1,0 +1,210 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:resto_manager/shared/domain/evenement_temps_reel.dart';
+import 'package:resto_manager/shared/domain/mode_paiement.dart';
+
+import '../../../../core/di/providers.dart';
+import '../../../auth/presentation/controllers/session_controller.dart';
+import '../../../serveuse/domain/entities/produit.dart';
+import '../../domain/entities/analyses.dart';
+import '../../domain/entities/arrete_caisse.dart';
+import '../../domain/entities/catalogue_entities.dart';
+import '../../domain/entities/manager_entities.dart';
+
+final tableauBordProvider = FutureProvider.autoDispose<TableauBord>(
+  (ref) => ref.watch(managerRepositoryProvider).tableauBord(),
+);
+
+final commandesManagerProvider = FutureProvider.autoDispose<List<CommandeManager>>(
+  (ref) => ref.watch(managerRepositoryProvider).commandes(),
+);
+
+final sessionsCaisseProvider = FutureProvider.autoDispose<List<SessionCaisse>>(
+  (ref) => ref.watch(managerRepositoryProvider).sessionsCaisse(),
+);
+
+/// Carte des produits (pour ajouter un article à une commande).
+final produitsManagerProvider = FutureProvider.autoDispose<List<Produit>>(
+  (ref) => ref.watch(commandeRepositoryProvider).listerProduits(),
+);
+
+final catalogueProvider = FutureProvider.autoDispose<List<ActiviteCatalogue>>(
+  (ref) => ref.watch(managerRepositoryProvider).catalogue(),
+);
+
+final personnelProvider = FutureProvider.autoDispose<List<MembrePersonnel>>(
+  (ref) => ref.watch(managerRepositoryProvider).personnel(),
+);
+
+/// Bilan du jour du poste grillade (catégorie Brochettes).
+final bilanBrochettesProvider = FutureProvider.autoDispose<BilanPoste>(
+  (ref) => ref.watch(managerRepositoryProvider).bilanPoste('grill'),
+);
+
+final syntheseServeusesProvider = FutureProvider.autoDispose<List<SyntheseServeuse>>(
+  (ref) => ref.watch(managerRepositoryProvider).syntheseServeuses(),
+);
+
+final reactiviteProvider = FutureProvider.autoDispose<ReactiviteService>(
+  (ref) => ref.watch(managerRepositoryProvider).reactivite(),
+);
+
+/// Arrêté de caisse en cours (encaissements par agent depuis le dernier arrêté).
+final arreteEnCoursProvider = FutureProvider.autoDispose<ArreteEnCours>(
+  (ref) => ref.watch(managerRepositoryProvider).arreteEnCours(),
+);
+
+final historiqueArretesProvider = FutureProvider.autoDispose<List<ArreteCaisse>>(
+  (ref) => ref.watch(managerRepositoryProvider).historiqueArretes(),
+);
+
+/// Période du module Analyses (aujourd'hui par défaut).
+final periodeAnalyseProvider = StateProvider.autoDispose<PeriodeAnalyse>(
+  (ref) => PeriodeAnalyse.pour(TypePeriode.aujourdhui, DateTime.now()),
+);
+
+final analysesProvider = FutureProvider.autoDispose<Analyses>((ref) {
+  final p = ref.watch(periodeAnalyseProvider);
+  return ref.watch(managerRepositoryProvider).analyses(p.debut, p.fin);
+});
+
+final filtreCommandesProvider =
+    StateProvider.autoDispose<FiltreCommandes>((ref) => FiltreCommandes.aEncaisser);
+
+final tempsReelManagerProvider = StateProvider.autoDispose<bool>((ref) => false);
+
+void _toutActualiser(Ref ref) {
+  ref.invalidate(tableauBordProvider);
+  ref.invalidate(bilanBrochettesProvider);
+  ref.invalidate(reactiviteProvider);
+  ref.invalidate(syntheseServeusesProvider);
+  ref.invalidate(commandesManagerProvider);
+  ref.invalidate(sessionsCaisseProvider);
+  ref.invalidate(personnelProvider);
+  ref.invalidate(arreteEnCoursProvider);
+}
+
+void _catalogueModifie(Ref ref) {
+  ref.invalidate(catalogueProvider);
+  ref.invalidate(produitsManagerProvider);
+  ref.invalidate(bilanBrochettesProvider);
+}
+
+/// À surveiller par la page : abonnement temps réel + actualisation de
+/// secours toutes les 30 s. Chaque modification de commande rafraîchit les
+/// trois vues (regroupées sur 400 ms).
+final synchroManagerProvider = Provider.autoDispose<void>((ref) {
+  Timer? differe;
+  void bientot() {
+    differe?.cancel();
+    differe = Timer(const Duration(milliseconds: 400), () => _toutActualiser(ref));
+  }
+
+  // watch : l'abonnement se crée dès que la session est chargée.
+  final restaurantId = ref.watch(sessionControllerProvider.select((s) {
+    final etat = s.valueOrNull;
+    return etat is EmployeConnecte ? etat.restaurant.id : null;
+  }));
+  if (restaurantId != null) {
+    final abonnement = ref.read(managerRepositoryProvider).suivreChangements(restaurantId).listen((e) {
+      switch (e) {
+        case EvenementTempsReel.connecte:
+          ref.read(tempsReelManagerProvider.notifier).state = true;
+          bientot();
+        case EvenementTempsReel.deconnecte:
+          ref.read(tempsReelManagerProvider.notifier).state = false;
+        case EvenementTempsReel.changement:
+          bientot();
+      }
+    });
+    ref.onDispose(abonnement.cancel);
+  }
+
+  final secours = Timer.periodic(const Duration(seconds: 30), (_) => _toutActualiser(ref));
+  ref.onDispose(() {
+    secours.cancel();
+    differe?.cancel();
+  });
+});
+
+/// Actions du manager. Chaque action rafraîchit les vues ; les erreurs
+/// remontent en `Failure` pour être affichées.
+/// (Pas d'autoDispose : une action en cours doit pouvoir se terminer même si
+/// le dialogue qui l'a lancée est fermé.)
+final actionsManagerProvider = Provider<ActionsManager>((ref) => ActionsManager(ref));
+
+class ActionsManager {
+  ActionsManager(this._ref);
+
+  final Ref _ref;
+
+  Future<T> _puisActualiser<T>(Future<T> Function() action) async {
+    try {
+      return await action();
+    } finally {
+      _toutActualiser(_ref);
+    }
+  }
+
+  Future<void> encaisser(CommandeManager c, ModePaiement mode) =>
+      _puisActualiser(() => _ref.read(managerRepositoryProvider).encaisser(c.id, mode));
+
+  Future<void> annuler(CommandeManager c, String motif) =>
+      _puisActualiser(() => _ref.read(managerRepositoryProvider).annuler(c.id, motif.trim()));
+
+  Future<void> modifier(CommandeManager c, Map<String, int> quantites) =>
+      _puisActualiser(() => _ref.read(managerRepositoryProvider).modifier(c.id, quantites));
+
+  Future<ResultatCloture> cloturer(SessionCaisse s, int montantReel) =>
+      _puisActualiser(() => _ref.read(managerRepositoryProvider).cloturer(s.id, montantReel));
+
+  Future<void> enregistrerArticle(ArticleCatalogue a) async {
+    try {
+      await _ref.read(managerRepositoryProvider).enregistrerArticle(a);
+    } finally {
+      _catalogueModifie(_ref);
+    }
+  }
+
+  /// Envoie une image d'article dans le stockage Supabase ; renvoie son URL.
+  Future<String> televerserImage(Uint8List octets, String extension) =>
+      _ref.read(managerRepositoryProvider).televerserImage(octets, extension);
+
+  /// Valide l'arrêté de caisse ; renvoie le rapport financier.
+  Future<ArreteCaisse> cloturerArrete(Map<String, int> comptages) async {
+    try {
+      return await _ref.read(managerRepositoryProvider).cloturerArrete(comptages);
+    } finally {
+      _toutActualiser(_ref);
+      _ref.invalidate(historiqueArretesProvider);
+    }
+  }
+
+  Future<void> _puisActualiserPersonnel(Future<void> Function() action) async {
+    try {
+      await action();
+    } finally {
+      _ref.invalidate(personnelProvider);
+    }
+  }
+
+  Future<void> enregistrerUtilisateur(FicheUtilisateur fiche) =>
+      _puisActualiserPersonnel(() => _ref.read(managerRepositoryProvider).enregistrerUtilisateur(fiche));
+
+  Future<void> reinitialiserPin(MembrePersonnel m, String pin) =>
+      _puisActualiserPersonnel(() => _ref.read(managerRepositoryProvider).reinitialiserPin(m.id, pin));
+
+  Future<void> definirActif(MembrePersonnel m, bool actif) =>
+      _puisActualiserPersonnel(() => _ref.read(managerRepositoryProvider).definirActif(m.id, actif));
+
+  /// Renvoie true si l'article a été archivé (déjà vendu) plutôt que supprimé.
+  Future<bool> supprimerArticle(ArticleCatalogue a) async {
+    try {
+      return await _ref.read(managerRepositoryProvider).supprimerArticle(a.id!);
+    } finally {
+      _catalogueModifie(_ref);
+    }
+  }
+}

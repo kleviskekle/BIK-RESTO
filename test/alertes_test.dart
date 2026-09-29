@@ -1,0 +1,444 @@
+import 'dart:typed_data';
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:resto_manager/core/di/providers.dart';
+import 'package:resto_manager/core/notifications/alertes_sonores.dart';
+import 'package:resto_manager/core/theme/app_theme.dart';
+import 'package:resto_manager/core/utils/durees.dart';
+import 'package:resto_manager/features/auth/domain/entities/employe.dart';
+import 'package:resto_manager/features/auth/domain/entities/restaurant.dart';
+import 'package:resto_manager/features/auth/domain/entities/role_employe.dart';
+import 'package:resto_manager/features/auth/presentation/controllers/session_controller.dart';
+import 'package:resto_manager/features/manager/data/models/manager_models.dart';
+import 'package:resto_manager/features/manager/domain/entities/analyses.dart';
+import 'package:resto_manager/features/manager/domain/entities/arrete_caisse.dart';
+import 'package:resto_manager/features/manager/domain/entities/catalogue_entities.dart';
+import 'package:resto_manager/features/manager/domain/entities/manager_entities.dart';
+import 'package:resto_manager/features/manager/domain/repositories/manager_repository.dart';
+import 'package:resto_manager/features/manager/presentation/pages/tableau_bord_manager_page.dart';
+import 'package:resto_manager/features/serveuse/domain/entities/commande.dart';
+import 'package:resto_manager/features/serveuse/domain/entities/panier.dart';
+import 'package:resto_manager/features/serveuse/domain/entities/produit.dart';
+import 'package:resto_manager/features/serveuse/domain/repositories/commande_repository.dart';
+import 'package:resto_manager/features/serveuse/presentation/pages/prise_commande_page.dart';
+import 'package:resto_manager/shared/domain/alertes_commandes.dart';
+import 'package:resto_manager/shared/domain/evenement_temps_reel.dart';
+import 'package:resto_manager/shared/domain/mode_paiement.dart';
+import 'package:resto_manager/shared/domain/statut_commande.dart';
+import 'package:resto_manager/shared/domain/type_commande.dart';
+
+class _FausseAlerte implements AlertesSonores {
+  final appels = <String>[];
+  @override
+  Future<void> bip() async => appels.add('bip');
+  @override
+  Future<void> sonnerie() async => appels.add('sonnerie');
+  @override
+  Future<void> vibrer() async => appels.add('vibration');
+
+  /// Sources de l'alerte continue en cours (vide = silence).
+  final enBoucle = <Object>{};
+  @override
+  Future<void> demarrerAlerteContinue(Object source, SonAlerte son) async {
+    // Les vendeurs entendent le carillon doux, jamais la cloche de cuisine.
+    expect(son, SonAlerte.carillonPret);
+    if (enBoucle.isEmpty) appels.add('boucle');
+    enBoucle.add(source);
+  }
+
+  @override
+  Future<void> arreterAlerte(Object source) async {
+    if (enBoucle.remove(source) && enBoucle.isEmpty) appels.add('stop');
+  }
+}
+
+class _Session extends SessionController {
+  _Session(this.role);
+  final RoleEmploye role;
+  @override
+  Future<EtatSession> build() async => EmployeConnecte(
+        Employe(id: 'e', nom: 'Awa', role: role, restaurantId: 'r'),
+        const Restaurant(id: 'r', nom: 'Maquis Demo'),
+      );
+}
+
+/// Commandes dont la cuisine change le statut ; chaque changement est
+/// signalé comme un événement temps réel (postgres_changes).
+class _Cuisine {
+  final statuts = <String, StatutCommande>{'c1': StatutCommande.enAttente};
+  final flux = StreamController<EvenementTempsReel>.broadcast();
+
+  void changer(String id, StatutCommande s) {
+    statuts[id] = s;
+    flux.add(EvenementTempsReel.changement);
+  }
+}
+
+class _RepoServeuse implements CommandeRepository {
+  _RepoServeuse(this.cuisine, {this.type = TypeCommande.emporter});
+
+  /// À emporter : encaissé au glissement ; sur place : argent récupéré plus tard.
+  final TypeCommande type;
+  final _Cuisine cuisine;
+
+  @override
+  Future<List<Produit>> listerProduits() async =>
+      const [Produit(id: 'b', nom: 'Burger', prix: 2500, activiteId: 'ff', activiteNom: 'Fast-Food')];
+  @override
+  Future<CommandeCreee> envoyerCommande(Panier panier, {ModePaiement? modePaiement}) async =>
+      const CommandeCreee(id: 'x', numero: 1, total: 0);
+  @override
+  Future<List<CommandeResume>> mesCommandesDuJour() async => [
+        for (final e in cuisine.statuts.entries)
+          CommandeResume(
+            id: e.key,
+            numero: 12,
+            type: type,
+            numTable: null,
+            statut: e.value,
+            total: 2500,
+            nbArticles: 1,
+            creeLe: DateTime(2026, 9, 28, 12),
+            preteLe: e.value == StatutCommande.prete ? DateTime.now() : null,
+            encaissee: e.value == StatutCommande.payee,
+            modePaiement: e.value == StatutCommande.payee ? ModePaiement.mobileMoney : null,
+            lignes: const [(2, 'Burger'), (1, 'Frites')],
+          ),
+      ];
+  @override
+  Stream<EvenementTempsReel> suivreMesCommandes(String restaurantId) => cuisine.flux.stream;
+
+  final recuperations = <(String, ModePaiement)>[];
+  @override
+  Future<void> encaisserCommande(String commandeId, ModePaiement mode) async {}
+  @override
+  Future<void> confirmerRecuperation(String commandeId, ModePaiement mode) async {
+    recuperations.add((commandeId, mode));
+    // Comme le serveur : récupérée + encaissée -> payée
+    cuisine.changer(commandeId, StatutCommande.payee);
+  }
+}
+
+class _RepoManager implements ManagerRepository {
+  _RepoManager(this.cuisine);
+  final _Cuisine cuisine;
+
+  @override
+  Future<List<CommandeManager>> commandes() async => [
+        for (final e in cuisine.statuts.entries)
+          ManagerModels.commande({
+            'id': e.key,
+            'numero': 12,
+            'type_commande': 'sur_place',
+            'num_table': null,
+            'statut': e.value.code,
+            'created_at': '2026-09-28T12:00:00+00:00',
+            'total_cfa': 2500,
+            'mode_paiement': null,
+            'encaisse_le': null,
+            'motif_annulation': null,
+            'serveuse': 'Awa',
+            'lignes': [],
+          }),
+      ];
+  @override
+  Stream<EvenementTempsReel> suivreChangements(String restaurantId) => cuisine.flux.stream;
+  @override
+  Future<TableauBord> tableauBord() async => ManagerModels.tableauBord(const {});
+  @override
+  Future<BilanPoste> bilanPoste(String poste) async => ManagerModels.bilan(const {});
+  @override
+  Future<ReactiviteService> reactivite() async => ManagerModels.reactivite(const {});
+  @override
+  Future<List<SyntheseServeuse>> syntheseServeuses() async => const [];
+  @override
+  Future<List<SessionCaisse>> sessionsCaisse() async => const [];
+  @override
+  Future<List<ActiviteCatalogue>> catalogue() async => const [];
+  @override
+  Future<List<MembrePersonnel>> personnel() async => const [];
+  @override
+  Future<void> enregistrerUtilisateur(FicheUtilisateur fiche) async {}
+  @override
+  Future<void> reinitialiserPin(String utilisateurId, String pin) async {}
+  @override
+  Future<void> definirActif(String utilisateurId, bool actif) async {}
+  @override
+  Future<Analyses> analyses(DateTime debut, DateTime fin) async => ManagerModels.analyses(const {});
+  @override
+  Future<ArreteEnCours> arreteEnCours() async =>
+      ManagerModels.arreteEnCours({'debut': '2026-09-28T00:00:00Z', 'fin': '2026-09-28T20:00:00Z'});
+  @override
+  Future<ArreteCaisse> cloturerArrete(Map<String, int> comptages) async => throw UnimplementedError();
+  @override
+  Future<List<ArreteCaisse>> historiqueArretes() async => const [];
+  @override
+  Future<void> encaisser(String commandeId, ModePaiement mode) async {}
+  @override
+  Future<void> annuler(String commandeId, String motif) async {}
+  @override
+  Future<void> modifier(String commandeId, Map<String, int> quantites) async {}
+  @override
+  Future<ResultatCloture> cloturer(String sessionId, int montantReel) async =>
+      const ResultatCloture(theorique: 0, reel: 0, ecart: 0);
+  @override
+  Future<void> enregistrerArticle(ArticleCatalogue article) async {}
+  @override
+  Future<String> televerserImage(Uint8List octets, String extension) async => 'https://exemple.test/image.';
+
+  @override
+  Future<bool> supprimerArticle(String id) async => false;
+}
+
+/// Laisse passer le regroupement des événements (300-400 ms) et le rechargement.
+Future<void> _recevoir(WidgetTester tester) async {
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('Détection des changements de statut', () {
+    EtatCommande e(String id, StatutCommande s) => EtatCommande(id, 7, TypeCommande.emporter, s);
+
+    test('premier chargement : aucune alerte', () {
+      final d = DetecteurTransitions();
+      expect(d.analyser([e('a', StatutCommande.prete)]), isEmpty);
+    });
+
+    test('en attente -> en cuisine -> prête', () {
+      final d = DetecteurTransitions()..analyser([e('a', StatutCommande.enAttente)]);
+      expect(d.analyser([e('a', StatutCommande.enCuisine)]).single.alerte, TypeAlerte.enPreparation);
+      expect(d.analyser([e('a', StatutCommande.prete)]).single.alerte, TypeAlerte.prete);
+      expect(d.analyser([e('a', StatutCommande.prete)]), isEmpty); // pas de doublon
+    });
+
+    test('en attente -> prête directement : une seule alerte « prête »', () {
+      final d = DetecteurTransitions()..analyser([e('a', StatutCommande.enAttente)]);
+      expect(d.analyser([e('a', StatutCommande.prete)]).map((x) => x.alerte), [TypeAlerte.prete]);
+    });
+
+    test('durées lisibles', () {
+      expect(Durees.court(const Duration(seconds: 45)), '45 s');
+      expect(Durees.court(const Duration(seconds: 150)), '2 min 30 s');
+      expect(Durees.court(const Duration(minutes: 9)), '9 min');
+      expect(Durees.court(const Duration(minutes: 65)), '1 h 05');
+    });
+
+    test('commandes à récupérer : seulement « prête », la plus ancienne d’abord', () {
+      CommandeResume c(String id, StatutCommande s, int minutes) => CommandeResume(
+            id: id,
+            numero: 1,
+            type: TypeCommande.surPlace,
+            numTable: null,
+            statut: s,
+            total: 0,
+            nbArticles: 1,
+            creeLe: DateTime(2026, 9, 28, 12),
+            preteLe: DateTime(2026, 9, 28, 12, minutes),
+          );
+      final r = commandesARecuperer([
+        c('recente', StatutCommande.prete, 20),
+        c('recuperee', StatutCommande.recuperee, 1),
+        c('ancienne', StatutCommande.prete, 5),
+        c('cuisine', StatutCommande.enCuisine, 0),
+      ]);
+      expect(r.map((x) => x.id), ['ancienne', 'recente']);
+    });
+
+    test('nouvelle commande, servie, payée, annulée : pas d’alerte', () {
+      final d = DetecteurTransitions()..analyser([e('a', StatutCommande.prete)]);
+      expect(d.analyser([e('a', StatutCommande.servie), e('b', StatutCommande.enCuisine)]), isEmpty);
+      expect(d.analyser([e('a', StatutCommande.payee), e('b', StatutCommande.annulee)]), isEmpty);
+    });
+  });
+
+  testWidgets('serveuse : bip en préparation, puis verrou plein écran jusqu’au glissement de récupération',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final cuisine = _Cuisine();
+    final sons = _FausseAlerte();
+    final repo = _RepoServeuse(cuisine);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        sessionControllerProvider.overrideWith(() => _Session(RoleEmploye.serveuse)),
+        commandeRepositoryProvider.overrideWithValue(repo),
+        alertesSonoresProvider.overrideWithValue(sons),
+      ],
+      child: MaterialApp(theme: AppTheme.clair(), home: const PriseCommandePage()),
+    ));
+    await tester.pumpAndSettle();
+    expect(sons.appels, isEmpty); // rien au chargement
+
+    // La cuisine clique « Démarrer la cuisson »
+    cuisine.changer('c1', StatutCommande.enCuisine);
+    await _recevoir(tester);
+    expect(sons.appels, ['bip']);
+    expect(find.text('Commande n°12 en préparation'), findsOneWidget);
+
+    // La cuisine clique « Prête »
+    cuisine.changer('c1', StatutCommande.prete);
+    await _recevoir(tester);
+    // Sonnerie + vibration en boucle dès l'apparition du verrou
+    expect(sons.appels, ['bip', 'boucle']);
+    expect(sons.enBoucle, isNotEmpty);
+
+    // Verrou plein écran : détails du plat, prise de commande inaccessible
+    expect(find.text('Commande prête à récupérer'), findsOneWidget);
+    expect(find.text('N°12'), findsOneWidget);
+    expect(find.text('2×'), findsOneWidget);
+    expect(find.text('Frites'), findsOneWidget);
+    expect(find.text('Burger'), findsOneWidget); // uniquement dans le verrou
+    expect(find.text('Valider'), findsNothing); // barre du panier masquée
+    expect(find.text('Glisser pour confirmer la récupération'), findsOneWidget);
+    // Montant à encaisser à la remise, mode de paiement (espèces par défaut)
+    expect(find.text('À encaisser'), findsOneWidget);
+    expect(find.text('2 500 FCFA'), findsWidgets);
+    // Deux modes seulement : Espèces et Mobile Money (plus de Carte)
+    expect(find.text('Carte'), findsNothing);
+    expect(find.text('Espèces'), findsOneWidget);
+    await tester.tap(find.text('Mobile Money'));
+    await tester.pump();
+
+    final poignee = find.byKey(const ValueKey('poignee-glisser'));
+    // Glissement insuffisant : rien n'est confirmé, la poignée revient
+    await tester.drag(poignee, const Offset(80, 0));
+    await tester.pumpAndSettle();
+    expect(repo.recuperations, isEmpty);
+    expect(find.text('Commande prête à récupérer'), findsOneWidget);
+    expect(sons.enBoucle, isNotEmpty); // toujours en train de sonner
+
+    // Glissement jusqu'au bout : récupération confirmée, écran libéré
+    await tester.drag(poignee, const Offset(400, 0));
+    await _recevoir(tester);
+    expect(repo.recuperations, [('c1', ModePaiement.mobileMoney)]);
+    expect(sons.enBoucle, isEmpty); // alerte coupée par le glissement
+    expect(sons.appels, ['bip', 'boucle', 'stop']);
+    expect(find.text('Commande prête à récupérer'), findsNothing);
+    expect(find.text('Burger'), findsOneWidget); // tuile de la carte à nouveau visible
+    // Compteur : la commande est passée de « à encaisser » à « encaissé »
+    expect(find.text('Encaissé 2 500 FCFA'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('sur place : le glissement confirme la récupération, sans encaissement (payé à table)',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final cuisine = _Cuisine()..statuts['c1'] = StatutCommande.prete;
+    final sons = _FausseAlerte();
+    final repo = _RepoServeuse(cuisine, type: TypeCommande.surPlace);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        sessionControllerProvider.overrideWith(() => _Session(RoleEmploye.serveuse)),
+        commandeRepositoryProvider.overrideWithValue(repo),
+        alertesSonoresProvider.overrideWithValue(sons),
+      ],
+      child: MaterialApp(theme: AppTheme.clair(), home: const PriseCommandePage()),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Commande prête à récupérer'), findsOneWidget);
+    expect(find.byKey(const ValueKey('paiement-a-table')), findsOneWidget);
+    expect(find.text('Mobile Money'), findsNothing); // pas de choix de paiement au comptoir
+    expect(find.text('À encaisser'), findsNothing);
+    await tester.drag(find.byKey(const ValueKey('poignee-glisser')), const Offset(400, 0));
+    await _recevoir(tester);
+    expect(repo.recuperations.single.$1, 'c1');
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('serveuse : 3 commandes prêtes -> file « 1 sur 3 », alerte continue jusqu’à la dernière',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final cuisine = _Cuisine();
+    cuisine.statuts
+      ..['c1'] = StatutCommande.prete
+      ..['c2'] = StatutCommande.prete
+      ..['c3'] = StatutCommande.prete;
+    final sons = _FausseAlerte();
+    final repo = _RepoServeuse(cuisine);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        sessionControllerProvider.overrideWith(() => _Session(RoleEmploye.serveuse)),
+        commandeRepositoryProvider.overrideWithValue(repo),
+        alertesSonoresProvider.overrideWithValue(sons),
+      ],
+      child: MaterialApp(theme: AppTheme.clair(), home: const PriseCommandePage()),
+    ));
+    await tester.pumpAndSettle();
+
+    final poignee = find.byKey(const ValueKey('poignee-glisser'));
+    for (final (rang, restantes) in [(1, 3), (2, 2), (3, 1)]) {
+      expect(find.text('Commande $rang sur 3'), findsOneWidget);
+      expect(find.text('$restantes en attente'), findsOneWidget);
+      expect(sons.enBoucle, isNotEmpty); // sonne tant qu'il en reste
+      await tester.drag(poignee, const Offset(400, 0));
+      await tester.pump(); // commande suivante affichée sans attendre le serveur
+      if (restantes > 1) expect(find.text('Commande ${rang + 1} sur 3'), findsOneWidget);
+      await _recevoir(tester);
+    }
+
+    expect(repo.recuperations.map((r) => r.$1), ['c1', 'c2', 'c3']);
+    expect(sons.appels, ['boucle', 'stop']); // une seule boucle, coupée à la dernière
+    expect(find.text('Commande prête à récupérer'), findsNothing); // retour à la prise de commande
+    expect(find.text('Burger'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('manager : sonnerie + vibration + bandeau quand une commande est prête', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final cuisine = _Cuisine();
+    final sons = _FausseAlerte();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        sessionControllerProvider.overrideWith(() => _Session(RoleEmploye.manager)),
+        managerRepositoryProvider.overrideWithValue(_RepoManager(cuisine)),
+        alertesSonoresProvider.overrideWithValue(sons),
+      ],
+      child: MaterialApp(
+      theme: AppTheme.clair(),
+      // Animations réduites : le voyant « Live » ne pulse pas (pumpAndSettle).
+      builder: (context, enfant) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: enfant!,
+      ),
+      home: const TableauBordManagerPage(),
+    ),
+    ));
+    await tester.pumpAndSettle();
+
+    cuisine.changer('c1', StatutCommande.enCuisine);
+    await _recevoir(tester);
+    expect(sons.appels, isEmpty); // le manager n'est alerté que pour « prête »
+
+    cuisine.changer('c1', StatutCommande.prete);
+    await _recevoir(tester);
+    expect(sons.appels, ['sonnerie', 'vibration']);
+    expect(find.text('Commande n°12 prête, en attente de service'), findsOneWidget);
+
+    await tester.tap(find.text('Voir'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ChoiceChip, 'En cuisine (1)'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 40));
+  });
+}

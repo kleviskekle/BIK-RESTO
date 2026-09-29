@@ -1,0 +1,72 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/di/providers.dart';
+import '../../domain/entities/admin_entities.dart';
+
+final etablissementsProvider = FutureProvider.autoDispose<List<Etablissement>>(
+  (ref) => ref.watch(adminRepositoryProvider).etablissements(),
+);
+
+/// Établissement filtré (null = tous, vue consolidée).
+final filtreEtablissementProvider = StateProvider.autoDispose<String?>((ref) => null);
+
+/// Période d'analyse de la performance, en jours (7, 30 ou 90).
+final periodeProvider = StateProvider.autoDispose<int>((ref) => 30);
+
+/// Part de la capacité d'épargne à mettre de côté (%).
+final tauxEpargneProvider = StateProvider.autoDispose<int>((ref) => 30);
+
+final performanceProvider = FutureProvider.autoDispose<Performance>((ref) => ref
+    .watch(adminRepositoryProvider)
+    .performance(ref.watch(filtreEtablissementProvider), ref.watch(periodeProvider)));
+
+final previsionsProvider = FutureProvider.autoDispose<Previsions>(
+  (ref) => ref.watch(adminRepositoryProvider).previsions(ref.watch(filtreEtablissementProvider)),
+);
+
+final chargesProvider = FutureProvider.autoDispose<List<Charge>>(
+  (ref) => ref.watch(adminRepositoryProvider).charges(ref.watch(filtreEtablissementProvider)),
+);
+
+final planEpargneProvider = FutureProvider.autoDispose<PlanEpargne>((ref) => ref
+    .watch(adminRepositoryProvider)
+    .planEpargne(ref.watch(filtreEtablissementProvider), ref.watch(tauxEpargneProvider)));
+
+/// Actions de l'admin ; chaque action rafraîchit les vues concernées.
+/// (Pas d'autoDispose : une action lancée depuis un dialogue doit aboutir.)
+final actionsAdminProvider = Provider<ActionsAdmin>((ref) => ActionsAdmin(ref));
+
+class ActionsAdmin {
+  ActionsAdmin(this._ref);
+
+  final Ref _ref;
+
+  void _actualiser() {
+    _ref.invalidate(chargesProvider);
+    _ref.invalidate(previsionsProvider);
+    _ref.invalidate(planEpargneProvider);
+    _ref.invalidate(performanceProvider);
+  }
+
+  Future<T> _puis<T>(Future<T> Function() action) async {
+    try {
+      return await action();
+    } finally {
+      _actualiser();
+    }
+  }
+
+  Future<void> enregistrerCharge(Charge c) =>
+      _puis(() => _ref.read(adminRepositoryProvider).enregistrerCharge(c));
+
+  Future<void> payerCharge(Charge c) => _puis(() => _ref.read(adminRepositoryProvider).payerCharge(c.id!));
+
+  Future<void> supprimerCharge(Charge c) =>
+      _puis(() => _ref.read(adminRepositoryProvider).supprimerCharge(c.id!));
+
+  Future<int> reconduireCharges(String? restaurantId) =>
+      _puis(() => _ref.read(adminRepositoryProvider).reconduireCharges(restaurantId));
+
+  Future<void> enregistrerEpargne(String restaurantId, int montant, String? motif) =>
+      _puis(() => _ref.read(adminRepositoryProvider).enregistrerEpargne(restaurantId, montant, motif));
+}

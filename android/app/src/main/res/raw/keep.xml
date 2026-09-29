@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sons des notifications, référencés par URI : à ne pas supprimer au build. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/cloche_cuisine,@raw/carillon_pret" />

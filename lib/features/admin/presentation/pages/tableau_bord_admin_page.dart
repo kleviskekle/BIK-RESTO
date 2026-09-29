@@ -1,0 +1,131 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/router/app_router.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/ecran_module.dart';
+import '../controllers/admin_providers.dart';
+import '../widgets/vue_charges.dart';
+import '../widgets/vue_epargne.dart';
+import '../widgets/vue_performance.dart';
+import '../widgets/vue_previsions.dart';
+
+/// Interface 4 — Administration : performance des activités, prévisions,
+/// charges et plan d'épargne, tous établissements consolidés ou un seul.
+class TableauBordAdminPage extends ConsumerStatefulWidget {
+  const TableauBordAdminPage({super.key});
+
+  @override
+  ConsumerState<TableauBordAdminPage> createState() => _TableauBordAdminPageState();
+}
+
+class _TableauBordAdminPageState extends ConsumerState<TableauBordAdminPage> {
+  int _section = 0;
+
+  static const _sections = [
+    (Icons.insights_outlined, Icons.insights, 'Performance'),
+    (Icons.query_stats_outlined, Icons.query_stats, 'Prévisions'),
+    (Icons.receipt_outlined, Icons.receipt, 'Charges'),
+    (Icons.savings_outlined, Icons.savings, 'Épargne'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final large = MediaQuery.sizeOf(context).width >= 900;
+    final etablissements = ref.watch(etablissementsProvider).valueOrNull ?? const [];
+    final filtre = ref.watch(filtreEtablissementProvider);
+
+    final contenu = switch (_section) {
+      0 => const VuePerformance(),
+      1 => const VuePrevisions(),
+      2 => const VueCharges(),
+      _ => const VueEpargne(),
+    };
+
+    // Ambiance : tableau de bord exécutif (bleu nuit / ardoise / blanc).
+    return AmbianceRole(
+      ambiance: Ambiance.manager,
+      child: EcranModule(
+        titre: _sections[_section].$3,
+        actions: [
+          if (etablissements.length > 1 || filtre != null)
+            PopupMenuButton<String?>(
+              tooltip: 'Établissement',
+              initialValue: filtre,
+              onSelected: (v) => ref.read(filtreEtablissementProvider.notifier).state = v,
+              itemBuilder: (_) => [
+                const PopupMenuItem<String?>(value: null, child: Text('Tous les établissements')),
+                for (final e in etablissements) PopupMenuItem<String?>(value: e.id, child: Text(e.nom)),
+              ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.store_mall_directory_outlined),
+                    if (large) ...[
+                      const SizedBox(width: 6),
+                      Text(etablissements.where((e) => e.id == filtre).firstOrNull?.nom ?? 'Tous'),
+                    ],
+                    const Icon(Icons.arrow_drop_down),
+                  ],
+                ),
+              ),
+            )
+          else if (large && etablissements.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Center(child: Text(etablissements.first.nom)),
+            ),
+          IconButton(
+            tooltip: 'Analyses (Business Intelligence)',
+            icon: const Icon(Icons.insights_outlined),
+            onPressed: () => context.go('${Routes.manager}?section=analyses'),
+          ),
+          IconButton(
+            tooltip: 'Gestion des utilisateurs',
+            icon: const Icon(Icons.manage_accounts_outlined),
+            onPressed: () => context.go('${Routes.manager}?section=utilisateurs'),
+          ),
+          IconButton(
+            tooltip: 'Interface manager',
+            icon: const Icon(Icons.dashboard_outlined),
+            onPressed: () => context.go(Routes.manager),
+          ),
+        ],
+        barreNavigation: large
+            ? null
+            : NavigationBar(
+                selectedIndex: _section,
+                onDestinationSelected: (i) => setState(() => _section = i),
+                destinations: [
+                  for (final s in _sections)
+                    NavigationDestination(icon: Icon(s.$1), selectedIcon: Icon(s.$2), label: s.$3),
+                ],
+              ),
+        corps: large
+            ? Row(
+                children: [
+                  NavigationRail(
+                    selectedIndex: _section,
+                    labelType: NavigationRailLabelType.all,
+                    onDestinationSelected: (i) => setState(() => _section = i),
+                    destinations: [
+                      for (final s in _sections)
+                        NavigationRailDestination(
+                          icon: Icon(s.$1),
+                          selectedIcon: Icon(s.$2),
+                          label: Text(s.$3),
+                        ),
+                    ],
+                  ),
+                  const VerticalDivider(width: 1),
+                  Expanded(child: contenu),
+                ],
+              )
+            : contenu,
+      ),
+    );
+  }
+}
