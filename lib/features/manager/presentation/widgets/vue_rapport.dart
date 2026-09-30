@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -13,6 +12,32 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/fcfa.dart';
 import '../../domain/entities/rapport_entities.dart';
 import '../controllers/manager_providers.dart';
+
+// ---------------------------------------------------------------------------
+// Helpers de formatage de dates (sans dépendance à initializeDateFormatting)
+// ---------------------------------------------------------------------------
+
+const _moisLongs = [
+  'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
+  'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
+];
+const _moisCourts = [
+  'janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin',
+  'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.',
+];
+
+String _moisAnnee(DateTime d) =>
+    '${_moisLongs[d.month - 1][0].toUpperCase()}${_moisLongs[d.month - 1].substring(1)} ${d.year}';
+
+String _ddmmyyyy(DateTime d) =>
+    '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+String _ddmmyyyyhhmm(DateTime d) =>
+    '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year} '
+    '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+String _dMmc(DateTime d) => '${d.day} ${_moisCourts[d.month - 1]}';
+String _dMmcAnnee(DateTime d) => '${d.day} ${_moisCourts[d.month - 1]} ${d.year}';
 
 // ---------------------------------------------------------------------------
 // Provider local : liste des fichiers sauvegardés
@@ -135,13 +160,10 @@ class _Navigateur extends ConsumerWidget {
   String get _label {
     if (type == TypeRapport.mois) {
       final (annee, mois) = params;
-      final s = DateFormat('MMMM yyyy', 'fr_FR').format(DateTime(annee, mois));
-      return s[0].toUpperCase() + s.substring(1);
+      return _moisAnnee(DateTime(annee, mois));
     }
     final fin = lundi.add(const Duration(days: 6));
-    final df  = DateFormat('d MMM', 'fr_FR');
-    final df2 = DateFormat('d MMM yyyy', 'fr_FR');
-    return '${df.format(lundi)} — ${df2.format(fin)}';
+    return '${_dMmc(lundi)} — ${_dMmcAnnee(fin)}';
   }
 
   bool get _peutAvancer {
@@ -316,7 +338,7 @@ class _BoutonsActionsState extends ConsumerState<_BoutonsActions> {
   String _nomFichier() {
     final r = widget.rapport;
     if (widget.type == TypeRapport.mois) {
-      final label = DateFormat('yyyy-MM').format(r.debut);
+      final label = '${r.debut.year}-${r.debut.month.toString().padLeft(2, '0')}';
       return 'BIK_Resto_mensuel_$label.pdf';
     }
     final semaine = _numSemaine(r.debut);
@@ -487,7 +509,7 @@ class _CarteFichier extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
               ),
               Text(
-                DateFormat('dd/MM/yyyy HH:mm').format(fichier.modifie),
+                _ddmmyyyyhhmm(fichier.modifie),
                 style: const TextStyle(fontSize: 10, color: Neon.gris),
               ),
             ],
@@ -667,18 +689,15 @@ class _Ligne extends StatelessWidget {
 
 Future<Uint8List> _genererPdf(RapportPeriode r, TypeRapport type) async {
   final doc = pw.Document();
-  final df   = DateFormat('dd/MM/yyyy', 'fr_FR');
-  final now  = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
+  final now  = _ddmmyyyyhhmm(DateTime.now());
 
   final String periodeLabel;
   final String typePdf;
   if (type == TypeRapport.mois) {
-    final s = DateFormat('MMMM yyyy', 'fr_FR').format(r.debut);
-    periodeLabel = s[0].toUpperCase() + s.substring(1);
+    periodeLabel = _moisAnnee(r.debut);
     typePdf = 'Rapport mensuel';
   } else {
-    periodeLabel =
-        'Semaine du ${df.format(r.debut)} au ${df.format(r.fin)}';
+    periodeLabel = 'Semaine du ${_ddmmyyyy(r.debut)} au ${_ddmmyyyy(r.fin)}';
     typePdf = 'Rapport hebdomadaire';
   }
 

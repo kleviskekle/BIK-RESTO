@@ -2,12 +2,20 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/fcfa.dart';
 import '../../domain/entities/rapport_entities.dart';
 import '../controllers/manager_providers.dart';
+
+// Helpers de formatage de dates (sans dépendance à initializeDateFormatting)
+const _moisCourts = [
+  'janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin',
+  'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.',
+];
+String _dMmc(DateTime d) => '${d.day} ${_moisCourts[d.month - 1]}';
+String _dMmcAnnee(DateTime d) => '${d.day} ${_moisCourts[d.month - 1]} ${d.year}';
+String _jourMois(DateTime d) => '${d.day}/${d.month.toString().padLeft(2, '0')}';
 
 /// Courbes de tendance CA / Achats / Bénéfice sur les 30 derniers jours.
 class VueTendances extends ConsumerWidget {
@@ -49,8 +57,7 @@ class _CorpsTendances extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          '${DateFormat('d MMM', 'fr_FR').format(points.first.jour)} '
-          '→ ${DateFormat('d MMM yyyy', 'fr_FR').format(points.last.jour)}',
+          '${_dMmc(points.first.jour)} → ${_dMmcAnnee(points.last.jour)}',
           style: const TextStyle(color: Neon.gris, fontSize: 12),
         ),
         const SizedBox(height: 16),
@@ -163,11 +170,10 @@ class _CourbesPainter extends CustomPainter {
     }
 
     // Axe X (dates : 1 label tous les ~5 jours)
-    final dateFormat = DateFormat('d/MM', 'fr_FR');
     final step = math.max(1, (points.length / 6).ceil());
     for (int i = 0; i < points.length; i += step) {
       final x = _padLeft + drawW * i / (points.length - 1);
-      final label = dateFormat.format(points[i].jour);
+      final label = _jourMois(points[i].jour);
       _drawText(canvas, label,
           Offset(x - 14, size.height - _padBottom + 6),
           color: labelColor, size: 8, maxWidth: 28);
