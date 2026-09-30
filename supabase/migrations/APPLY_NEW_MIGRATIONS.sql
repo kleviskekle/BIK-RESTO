@@ -1,4 +1,22 @@
 ﻿-- ============================================================
+-- PRÉREQUIS : utilisateur_courant()
+-- ============================================================
+-- La migration 047 appelle public.utilisateur_courant() mais cette
+-- fonction n'est pas créée dans les migrations 001-027.
+-- On la définit ici comme alias de utilisateur_courant_id().
+-- Idempotent (create or replace).
+
+create or replace function public.utilisateur_courant()
+returns uuid
+language sql stable security definer set search_path = public
+as $$
+  select public.utilisateur_courant_id()
+$$;
+
+revoke execute on function public.utilisateur_courant() from public, anon;
+grant  execute on function public.utilisateur_courant() to   authenticated;
+
+-- ============================================================
 -- 028_optimisation_free_tier.sql
 -- ============================================================
 -- 028 - Optimisation Supabase Free Tier
@@ -2608,3 +2626,33 @@ revoke execute on function public.rapport_periode(date, date, uuid) from public,
 grant  execute on function public.rapport_periode(date, date, uuid) to   authenticated;
 
 commit;
+
+-- ============================================================
+-- 050_fix_utilisateur_courant.sql
+-- ============================================================
+-- 050 - Correctif : créer utilisateur_courant() manquant
+-- La migration 047 appelle public.utilisateur_courant() mais cette
+-- fonction n'a jamais été définie dans les migrations 001-049.
+-- Alias de utilisateur_courant_id() (migration 001). Idempotent.
+
+create or replace function public.utilisateur_courant()
+returns uuid
+language sql stable security definer set search_path = public
+as $$
+  select public.utilisateur_courant_id()
+$$;
+
+revoke execute on function public.utilisateur_courant() from public, anon;
+grant  execute on function public.utilisateur_courant() to   authenticated;
+
+-- Re-créer la policy RLS de acces_restaurants (peut manquer si 047 a échoué)
+do $$ begin
+  if exists (select 1 from pg_tables
+             where schemaname = 'public' and tablename = 'acces_restaurants') then
+    drop policy if exists acces_lecture on public.acces_restaurants;
+    execute $p$
+      create policy acces_lecture on public.acces_restaurants
+        for select using (utilisateur_id = (select public.utilisateur_courant()))
+    $p$;
+  end if;
+end $$;
