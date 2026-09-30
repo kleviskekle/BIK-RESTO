@@ -268,7 +268,7 @@ class ManagerRepositoryImpl implements ManagerRepository {
                 restaurantId != null ? {'p_restaurant_id': restaurantId} : null)),
           ));
 
-  // --- Module Rapport mensuel ---
+  // --- Module Rapport ---
 
   @override
   Future<RapportMensuel> rapportMensuel(int annee, int mois, {String? restaurantId}) =>
@@ -276,6 +276,16 @@ class ManagerRepositoryImpl implements ManagerRepository {
             _objet(await _rpc('rapport_mensuel', {
               'p_annee': annee,
               'p_mois': mois,
+              if (restaurantId != null) 'p_restaurant_id': restaurantId,
+            })),
+          ));
+
+  @override
+  Future<RapportPeriode> rapportPeriode(DateTime debut, DateTime fin, {String? restaurantId}) =>
+      executerRequete(() async => ManagerModels.rapportPeriode(
+            _objet(await _rpc('rapport_periode', {
+              'p_debut': debut.toIso8601String().substring(0, 10),
+              'p_fin':   fin.toIso8601String().substring(0, 10),
               if (restaurantId != null) 'p_restaurant_id': restaurantId,
             })),
           ));

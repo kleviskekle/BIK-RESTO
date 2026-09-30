@@ -128,6 +128,9 @@ abstract interface class ManagerRepository {
   /// Rapport financier complet pour [annee]/[mois] : CA, achats, charges, bénéfice.
   Future<RapportMensuel> rapportMensuel(int annee, int mois, {String? restaurantId});
 
+  /// Rapport pour n'importe quelle plage de dates (hebdomadaire, etc.).
+  Future<RapportPeriode> rapportPeriode(DateTime debut, DateTime fin, {String? restaurantId});
+
   /// Tendances CA / achats / bénéfice sur les 30 derniers jours (un point par jour).
   Future<List<PointTendance>> tendances30j({String? restaurantId});
 

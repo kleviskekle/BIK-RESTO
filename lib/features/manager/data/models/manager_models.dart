@@ -385,6 +385,27 @@ abstract final class ManagerModels {
         parCharge: [for (final x in _liste(j['par_charge'])) couvertureCharge(x)],
       );
 
+  static RapportPeriode rapportPeriode(Map<String, dynamic> j) => RapportPeriode(
+        debut:         DateTime.parse(j['debut'] as String),
+        fin:           DateTime.parse(j['fin']   as String),
+        restaurantNom: j['restaurant_nom'] as String? ?? '',
+        ca:            _fcfa(j['ca']),
+        nbCommandes:   (j['nb_commandes']  as num? ?? 0).toInt(),
+        achatsTotal:   _fcfa(j['achats_total']),
+        chargesFixes:  0,
+        chargesDetail: const [],
+        beneficeNet:   _fcfa(j['benefice_net']),
+        solde:         _fcfa(j['solde']),
+        achatParCategorie: [
+          for (final x in _liste(j['achats_par_categorie']))
+            AchatCategorieSomme(
+              nom:     x['nom']   as String? ?? '',
+              emoji:   x['emoji'] as String? ?? '🛒',
+              montant: _fcfa(x['montant']),
+            ),
+        ],
+      );
+
   static RapportMensuel rapportMensuel(Map<String, dynamic> j) => RapportMensuel(
         annee:           (j['annee']         as num).toInt(),
         mois:            (j['mois']          as num).toInt(),

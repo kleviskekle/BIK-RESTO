@@ -52,8 +52,55 @@ class RapportMensuel extends Equatable {
   final int beneficeNet;
   final int solde;
 
+  RapportPeriode toRapportPeriode() => RapportPeriode(
+        debut: DateTime(annee, mois),
+        fin: DateTime(annee, mois + 1, 0),
+        restaurantNom: restaurantNom,
+        ca: ca,
+        nbCommandes: nbCommandes,
+        achatsTotal: achatsTotal,
+        achatParCategorie: achatParCategorie,
+        chargesFixes: chargesFixes,
+        chargesDetail: chargesDetail,
+        beneficeNet: beneficeNet,
+        solde: solde,
+      );
+
   @override
   List<Object?> get props => [annee, mois, restaurantNom, ca, nbCommandes,
+      achatsTotal, chargesFixes, beneficeNet, solde];
+}
+
+/// Rapport pour toute plage de dates (hebdomadaire ou mensuel).
+class RapportPeriode extends Equatable {
+  const RapportPeriode({
+    required this.debut,
+    required this.fin,
+    required this.restaurantNom,
+    required this.ca,
+    required this.nbCommandes,
+    required this.achatsTotal,
+    required this.achatParCategorie,
+    required this.chargesFixes,
+    required this.chargesDetail,
+    required this.beneficeNet,
+    required this.solde,
+  });
+
+  final DateTime debut;
+  final DateTime fin;
+  final String restaurantNom;
+  final int ca;
+  final int nbCommandes;
+  final int achatsTotal;
+  final List<AchatCategorieSomme> achatParCategorie;
+  final int chargesFixes;
+  final List<ChargeDetailRapport> chargesDetail;
+  final int beneficeNet;
+  final int solde;
+
+  @override
+  List<Object?> get props => [debut, fin, restaurantNom, ca, nbCommandes,
       achatsTotal, chargesFixes, beneficeNet, solde];
 }
 

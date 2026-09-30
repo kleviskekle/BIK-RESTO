@@ -344,6 +344,38 @@ final analyseBeneficesAnalysesProvider =
   return ref.watch(managerRepositoryProvider).analyseBenefices(p.debut, p.fin);
 });
 
+// --- Module Rapport (période) ---
+
+enum TypeRapport { semaine, mois }
+
+/// Bascule Semaine / Mois.
+final typeRapportProvider = StateProvider.autoDispose<TypeRapport>(
+  (ref) => TypeRapport.mois,
+);
+
+/// Lundi de la semaine sélectionnée pour le rapport hebdomadaire.
+final semaineRapportProvider = StateProvider.autoDispose<DateTime>((ref) {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day - (now.weekday - 1));
+});
+
+/// Rapport chargé selon le type et la période sélectionnée.
+final rapportPeriodeProvider = FutureProvider.autoDispose<RapportPeriode>((ref) async {
+  final type = ref.watch(typeRapportProvider);
+  final rid  = ref.watch(restaurantActifManagerProvider);
+  if (type == TypeRapport.mois) {
+    final (annee, mois) = ref.watch(rapportMensuelParamsProvider);
+    final r = await ref.watch(managerRepositoryProvider)
+        .rapportMensuel(annee, mois, restaurantId: rid);
+    return r.toRapportPeriode();
+  } else {
+    final lundi = ref.watch(semaineRapportProvider);
+    final fin   = lundi.add(const Duration(days: 7));
+    return ref.watch(managerRepositoryProvider)
+        .rapportPeriode(lundi, fin, restaurantId: rid);
+  }
+});
+
 // --- Module Rapport mensuel & Tendances ---
 
 /// Paramètres du rapport mensuel : (annee, mois).

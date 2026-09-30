@@ -436,6 +436,11 @@ class _FauxRepo implements ManagerRepository {
   @override
   Future<List<PointTendance>> tendances30j({String? restaurantId}) async => const [];
   @override
+  Future<RapportPeriode> rapportPeriode(DateTime debut, DateTime fin, {String? restaurantId}) async =>
+      RapportPeriode(debut: debut, fin: fin, restaurantNom: 'Test', ca: 0,
+          nbCommandes: 0, achatsTotal: 0, achatParCategorie: const [],
+          chargesFixes: 0, chargesDetail: const [], beneficeNet: 0, solde: 0);
+  @override
   Future<List<Restaurant>> restaurantsAccessibles() async => const [];
   @override
   Future<SeuilsAlertes> mesSeuils() async =>

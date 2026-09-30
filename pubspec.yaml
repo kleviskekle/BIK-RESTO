@@ -27,10 +27,11 @@ dependencies:
   vibration: ^3.2.1
   image_picker: ^1.2.3
 
-  # Rapport mensuel PDF
+  # Rapport PDF
   pdf: ^3.11.1
   printing: ^5.13.2
   url_launcher: ^6.3.0
+  path_provider: ^2.1.5
 
 dev_dependencies:
   flutter_test:
