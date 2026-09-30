@@ -313,6 +313,56 @@ class ActionsManager {
   }
 }
 
+// --- Paliers de CA journalier ---
+
+class _EtatPaliers {
+  const _EtatPaliers({required this.dateJour, required this.dejaMontres});
+  final String dateJour;
+  final Set<int> dejaMontres;
+}
+
+class PaliersNotifier extends StateNotifier<_EtatPaliers> {
+  PaliersNotifier() : super(_EtatPaliers(dateJour: _aujourdhui(), dejaMontres: {}));
+
+  static String _aujourdhui() {
+    final n = DateTime.now();
+    return '${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
+  }
+
+  static List<int> _paliers(int ca) {
+    const fixes = [25000, 50000, 75000, 100000, 150000, 200000];
+    final result = List<int>.from(fixes);
+    var p = 250000;
+    while (p <= ca) {
+      result.add(p);
+      p += 50000;
+    }
+    return result;
+  }
+
+  /// Vérifie les paliers nouvellement franchis pour [ca]. Remet à zéro si le
+  /// jour a changé. Renvoie la liste des paliers à notifier (vide = rien).
+  List<int> verifier(int ca) {
+    final auj = _aujourdhui();
+    var etat = state;
+    if (etat.dateJour != auj) {
+      etat = _EtatPaliers(dateJour: auj, dejaMontres: {});
+    }
+    final nouveaux = _paliers(ca)
+        .where((p) => p <= ca && !etat.dejaMontres.contains(p))
+        .toList();
+    if (nouveaux.isNotEmpty) {
+      state = _EtatPaliers(dateJour: auj, dejaMontres: {...etat.dejaMontres, ...nouveaux});
+    }
+    return nouveaux;
+  }
+}
+
+/// Paliers de CA journalier déjà notifiés. Non-autoDispose : l'état doit
+/// survivre aux navigations pour ne pas ré-afficher les mêmes pop-ups.
+final paliersNotifiesProvider =
+    StateNotifierProvider<PaliersNotifier, _EtatPaliers>((ref) => PaliersNotifier());
+
 // --- Module Bénéfices & Marges ---
 
 /// Filtre temporel actif sur la page Bénéfices.

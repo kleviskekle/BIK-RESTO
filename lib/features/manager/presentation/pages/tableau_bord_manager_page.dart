@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/notifications/alertes_sonores.dart';
+import '../../../../core/utils/fcfa.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../shared/domain/alertes_commandes.dart';
 import '../../../../shared/widgets/notifications.dart';
@@ -47,6 +49,15 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
 
   /// Commande prête : sonnerie + vibration + bandeau, pour garder la
   /// visibilité sur les commandes en attente de service.
+  void _afficherPalier(int montant) {
+    HapticFeedback.heavyImpact();
+    ref.read(alertesSonoresProvider).bip();
+    showDialog<void>(
+      context: context,
+      builder: (_) => _DialogPalierCA(montant: montant),
+    );
+  }
+
   void _alerter(List<AlerteCommande> alertes) {
     final pretes = alertes.where((a) => a.alerte == TypeAlerte.prete).toList();
     if (pretes.isEmpty || !mounted) return;
@@ -89,6 +100,13 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
     ref.watch(synchroManagerProvider); // temps réel + actualisation de secours
     // Commandes suivies en permanence (quelle que soit la section) pour les alertes.
     ref.watch(commandesManagerProvider);
+    ref.listen(tableauBordProvider, (_, suivant) {
+      final tb = suivant.valueOrNull;
+      if (tb == null || !mounted) return;
+      final nouveaux = ref.read(paliersNotifiesProvider.notifier).verifier(tb.caEncaisse);
+      if (nouveaux.isEmpty) return;
+      _afficherPalier(nouveaux.last);
+    });
     ref.listen(commandesManagerProvider, (_, suivant) {
       final liste = suivant.valueOrNull;
       if (liste == null) return;
@@ -249,6 +267,65 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
               )
             : contenu,
       ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Dialog palier de CA
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _DialogPalierCA extends StatelessWidget {
+  const _DialogPalierCA({required this.montant});
+  final int montant;
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Neon.carteHaute,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: Neon.emeraude, width: 1.5),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('🎉', style: TextStyle(fontSize: 56)),
+            const SizedBox(height: 16),
+            const Text(
+              'Cap de ventes atteint !',
+              style: TextStyle(
+                color: Neon.emeraude,
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.4,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Félicitations !\nVous venez d\'atteindre le cap de\n${Fcfa.formater(montant)}\nde chiffre d\'affaires aujourd\'hui.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Neon.texte, fontSize: 15, height: 1.65),
+            ),
+            const SizedBox(height: 28),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Neon.emeraude,
+                  foregroundColor: Colors.black,
+                  textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Super ! 🚀'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
