@@ -37,7 +37,7 @@ class ManagerRepositoryImpl implements ManagerRepository {
   @override
   Future<TableauBord> tableauBord({String? restaurantId}) =>
       executerRequete(() async => ManagerModels.tableauBord(_objet(await _rpc(
-          'tableau_bord_jour', restaurantId != null ? {'p_restaurant_id': restaurantId} : null))));
+          'tableau_bord_jour', restaurantId != null ? {'p_restaurant_id': restaurantId} : {}))));
 
   @override
   Future<List<CommandeManager>> commandes() => executerRequete(
@@ -265,7 +265,7 @@ class ManagerRepositoryImpl implements ManagerRepository {
   Future<TotauxFinanciers> statsFinancieresPeriodes({String? restaurantId}) =>
       executerRequete(() async => ManagerModels.totauxFinanciers(
             _objet(await _rpc('stats_financieres_periodes',
-                restaurantId != null ? {'p_restaurant_id': restaurantId} : null)),
+                restaurantId != null ? {'p_restaurant_id': restaurantId} : {})),
           ));
 
   // --- Module Rapport ---
@@ -294,7 +294,7 @@ class ManagerRepositoryImpl implements ManagerRepository {
   Future<List<PointTendance>> tendances30j({String? restaurantId}) =>
       executerRequete(() async {
         final raw = await _rpc('tendances_30j',
-            restaurantId != null ? {'p_restaurant_id': restaurantId} : null);
+            restaurantId != null ? {'p_restaurant_id': restaurantId} : {});
         return _liste(raw).map(ManagerModels.pointTendance).toList();
       });
 
