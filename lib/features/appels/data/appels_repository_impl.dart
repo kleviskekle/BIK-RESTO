@@ -58,5 +58,5 @@ class AppelsRepositoryImpl implements AppelsRepository {
 
   @override
   Stream<EvenementTempsReel> suivre(String restaurantId) =>
-      suivreTableEtablissement(_client, restaurantId, table: 'appels', nomCanal: 'appels');
+      suivreTableEtablissement(_client, restaurantId, table: 'appels');
 }

@@ -8,6 +8,7 @@ class ArticleCatalogue extends Equatable {
     required this.activiteId,
     required this.nom,
     required this.prix,
+    this.prixAchat = 0,
     this.enVente = true,
     this.suiviStock = false,
     this.stock = 0,
@@ -21,13 +22,25 @@ class ArticleCatalogue extends Equatable {
   final String? id;
   final String activiteId;
   final String nom;
+
+  /// Prix de vente (FCFA).
   final int prix;
+
+  /// Prix d'achat (FCFA). 0 = non renseigné.
+  final int prixAchat;
+
   final bool enVente;
   final bool suiviStock;
   final int stock;
 
+  /// Bénéfice unitaire estimé.
+  int get benefice => prix - prixAchat;
+
+  /// Marge brute en % (0 si prix nul).
+  int get margePct => prix > 0 ? ((benefice / prix) * 100).round() : 0;
+
   @override
-  List<Object?> get props => [id, activiteId, nom, prix, enVente, suiviStock, stock, imageUrl];
+  List<Object?> get props => [id, activiteId, nom, prix, prixAchat, enVente, suiviStock, stock, imageUrl];
 }
 
 class ActiviteCatalogue extends Equatable {

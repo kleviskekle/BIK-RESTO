@@ -25,6 +25,7 @@ class TableauBord extends Equatable {
     required this.montantAnnule,
     required this.nbAEncaisser,
     required this.montantAEncaisser,
+    required this.totalAchatsJour,
     required this.parActivite,
     required this.parMode,
     required this.parServeuse,
@@ -38,11 +39,20 @@ class TableauBord extends Equatable {
   final int montantAnnule;
   final int nbAEncaisser;
   final int montantAEncaisser;
+  final int totalAchatsJour;
   final List<Ventilation> parActivite;
   final List<Ventilation> parMode;
   final List<Ventilation> parServeuse;
 
   int get ticketMoyen => nbEncaissees == 0 ? 0 : (caEncaisse / nbEncaissees).round();
+
+  /// Espèces encaissées aujourd'hui (cash uniquement).
+  int get especesJour => parMode
+      .where((m) => m.libelle == 'espece')
+      .fold(0, (s, m) => s + m.montant);
+
+  /// Solde estimé : espèces du jour moins les achats enregistrés aujourd'hui.
+  int get soldeEspeces => especesJour - totalAchatsJour;
 
   @override
   List<Object?> get props => [
@@ -54,6 +64,7 @@ class TableauBord extends Equatable {
         montantAnnule,
         nbAEncaisser,
         montantAEncaisser,
+        totalAchatsJour,
         parActivite,
         parMode,
         parServeuse,

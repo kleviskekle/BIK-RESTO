@@ -8,6 +8,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/fcfa.dart';
 import '../../../auth/domain/entities/role_employe.dart';
 import '../../domain/entities/analyses.dart';
+import '../../domain/entities/benefices_entities.dart';
 import '../controllers/manager_providers.dart';
 
 final _jour = DateFormat('dd/MM/yyyy');
@@ -38,13 +39,21 @@ class VueAnalyses extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final analyses = ref.watch(analysesProvider);
+    final totaux = ref.watch(totauxFinanciersProvider);
     return Column(
       children: [
+        // ── KPI bénéfices + achats (Jour / Mois / Année) ────────────────
+        _SectionTotauxFinanciers(totaux: totaux),
+        // ── Filtre temporel + étiquette période ─────────────────────────
         const _BarrePeriode(),
         Expanded(
           child: RefreshIndicator(
             color: Neon.cyan,
-            onRefresh: () => ref.refresh(analysesProvider.future),
+            onRefresh: () => Future.wait([
+              ref.refresh(analysesProvider.future),
+              ref.refresh(analyseBeneficesAnalysesProvider.future),
+              ref.refresh(totauxFinanciersProvider.future),
+            ]),
             child: analyses.when(
               skipLoadingOnReload: true,
               skipLoadingOnRefresh: true,
@@ -160,6 +169,8 @@ class _Contenu extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
           _Kpis(a),
+          const SizedBox(height: 12),
+          const _SectionRentabiliteCategories(),
           const SizedBox(height: 12),
           duo(_TopGlobal(a), _Personnel(a)),
           const SizedBox(height: 12),
@@ -893,4 +904,333 @@ class _Annulations extends StatelessWidget {
             ),
     );
   }
+}
+// ---------------------------------------------------------------------------
+// KPI Bénéfices + Achats statiques (Jour / Mois / Année)
+// ---------------------------------------------------------------------------
+
+class _SectionTotauxFinanciers extends StatelessWidget {
+  const _SectionTotauxFinanciers({required this.totaux});
+  final AsyncValue<TotauxFinanciers> totaux;
+
+  @override
+  Widget build(BuildContext context) {
+    return totaux.when(
+      loading: () => const SizedBox(
+        height: 72,
+        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      ),
+      error: (_, __) => const SizedBox.shrink(),
+      data: (t) => LayoutBuilder(builder: (context, constraints) {
+        final large = constraints.maxWidth >= 480;
+
+        final colBenefice = _ColonneFinanciere(
+          titre: "Bénéfice net",
+          icone: Icons.trending_up,
+          couleur: Neon.emeraude,
+          lignes: [
+            ("Aujourd'hui", t.beneficeJour),
+            ('Ce mois', t.beneficeMois),
+            ("Cette année", t.beneficeAnnee),
+          ],
+        );
+        final colAchats = _ColonneFinanciere(
+          titre: 'Achats',
+          icone: Icons.shopping_cart_outlined,
+          couleur: Neon.ambre,
+          lignes: [
+            ("Aujourd'hui", t.achatsJour),
+            ('Ce mois', t.achatsMois),
+            ("Cette année", t.achatsAnnee),
+          ],
+          positifNeutre: true,
+        );
+        final colSolde = _ColonneFinanciere(
+          titre: 'Solde net',
+          icone: Icons.account_balance_outlined,
+          couleur: const Color(0xFF8B5CF6),
+          lignes: [
+            ("Aujourd'hui", t.soldeJour),
+            ('Ce mois', t.soldeMois),
+            ("Cette année", t.soldeAnnee),
+          ],
+        );
+
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+          child: large
+              // Écran large : 3 colonnes côte à côte
+              ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: colBenefice),
+                  const SizedBox(width: 8),
+                  Expanded(child: colAchats),
+                  const SizedBox(width: 8),
+                  Expanded(child: colSolde),
+                ])
+              // Téléphone : Bénéfice + Achats en haut, Solde pleine largeur en bas
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(child: colBenefice),
+                    const SizedBox(width: 8),
+                    Expanded(child: colAchats),
+                  ]),
+                  const SizedBox(height: 8),
+                  colSolde,
+                ]),
+        );
+      }),
+    );
+  }
+}
+
+class _ColonneFinanciere extends StatelessWidget {
+  const _ColonneFinanciere({
+    required this.titre,
+    required this.icone,
+    required this.couleur,
+    required this.lignes,
+    this.positifNeutre = false,
+  });
+
+  final String titre;
+  final IconData icone;
+  final Color couleur;
+  final List<(String, int)> lignes;
+  final bool positifNeutre;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Neon.carte,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: couleur.withValues(alpha: 0.25)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Icon(icone, size: 12, color: couleur),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                titre,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: couleur, fontSize: 10, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          for (final (label, montant) in lignes)
+            _LigneKpiStatique(
+              label: label,
+              montant: montant,
+              positifNeutre: positifNeutre,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LigneKpiStatique extends StatelessWidget {
+  const _LigneKpiStatique({
+    required this.label,
+    required this.montant,
+    required this.positifNeutre,
+  });
+
+  final String label;
+  final int montant;
+  final bool positifNeutre;
+
+  Color _couleur() {
+    if (positifNeutre) return montant > 0 ? Neon.ambre : Neon.gris;
+    return montant > 0 ? Neon.emeraude : montant < 0 ? Neon.crimson : Neon.gris;
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 5),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Neon.gris, fontSize: 10),
+              ),
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  Fcfa.formater(montant),
+                  style: TextStyle(
+                      color: _couleur(), fontWeight: FontWeight.w700, fontSize: 12),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+// ---------------------------------------------------------------------------
+// Rentabilité par activité (CA vs Achats liés) — suit le filtre de la page
+// ---------------------------------------------------------------------------
+
+class _SectionRentabiliteCategories extends ConsumerWidget {
+  const _SectionRentabiliteCategories();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final benefices = ref.watch(analyseBeneficesAnalysesProvider);
+
+    return _Carte(
+      titre: "Rentabilité par activité",
+      sousTitre: "CA  ·  Achats liés  ·  Bénéfice net  ·  Marge",
+      icone: Icons.donut_small_outlined,
+      child: benefices.when(
+        skipLoadingOnReload: true,
+        loading: () => const SizedBox(
+          height: 60,
+          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        ),
+        error: (e, _) => Text('$e', style: const TextStyle(color: Neon.crimson, fontSize: 12)),
+        data: (analyse) {
+          if (analyse.parCategorie.isEmpty) return _vide;
+          final caTotal = analyse.resume.caTotal;
+          return Column(
+            children: [
+              for (final cat in analyse.parCategorie)
+                _LigneRentabiliteCat(cat: cat, caTotal: caTotal),
+              if (analyse.resume.aucunPrixAchat)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Row(children: [
+                    Icon(Icons.warning_amber_outlined, color: Neon.ambre, size: 14),
+                    SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        "Saisissez les prix d'achat dans le catalogue pour voir les bénéfices.",
+                        style: TextStyle(color: Neon.ambre, fontSize: 11),
+                      ),
+                    ),
+                  ]),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _LigneRentabiliteCat extends StatelessWidget {
+  const _LigneRentabiliteCat({required this.cat, required this.caTotal});
+  final BeneficeCategorie cat;
+  final int caTotal;
+
+  Color get _couleurBenefice =>
+      cat.benefice > 0 ? Neon.emeraude : cat.benefice < 0 ? Neon.crimson : Neon.gris;
+
+  @override
+  Widget build(BuildContext context) {
+    final couleur = _couleurBenefice;
+    final partCA = caTotal > 0 ? cat.ca / caTotal : 0.0;
+    final partCout = cat.ca > 0 ? (cat.cout / cat.ca).clamp(0.0, 1.0) : 0.0;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Expanded(
+              child: Text(
+                cat.categorie,
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              ),
+            ),
+            Text(
+              Fcfa.formater(cat.benefice),
+              style: TextStyle(color: couleur, fontWeight: FontWeight.w800, fontSize: 13),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: couleur.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                '${cat.margePct} %',
+                style: TextStyle(color: couleur, fontSize: 10, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 6),
+          Stack(children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: partCA.clamp(0.0, 1.0),
+                minHeight: 7,
+                backgroundColor: Neon.bordure,
+                valueColor: const AlwaysStoppedAnimation(Neon.cyan),
+              ),
+            ),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: (partCout * partCA).clamp(0.0, 1.0),
+                minHeight: 7,
+                backgroundColor: Colors.transparent,
+                valueColor: AlwaysStoppedAnimation(Neon.ambre.withValues(alpha: 0.75)),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 5),
+          Row(children: [
+            _PuceInfo(label: 'CA', valeur: Fcfa.formater(cat.ca), couleur: Neon.cyan),
+            const SizedBox(width: 14),
+            _PuceInfo(label: 'Achats liés', valeur: Fcfa.formater(cat.cout), couleur: Neon.ambre),
+            const Spacer(),
+            Text(
+              '${(partCA * 100).round()} % du CA total',
+              style: const TextStyle(color: Neon.gris, fontSize: 10),
+            ),
+          ]),
+        ],
+      ),
+    );
+  }
+}
+
+class _PuceInfo extends StatelessWidget {
+  const _PuceInfo({required this.label, required this.valeur, required this.couleur});
+  final String label;
+  final String valeur;
+  final Color couleur;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Container(
+          width: 7, height: 7,
+          decoration: BoxDecoration(color: couleur, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          '$label $valeur',
+          style: TextStyle(color: couleur, fontSize: 10, fontWeight: FontWeight.w600),
+        ),
+      ]);
 }

@@ -50,5 +50,5 @@ class CommandeRemoteDataSource {
 
   /// La RLS ne transmet à une serveuse que ses propres commandes.
   Stream<EvenementTempsReel> suivreMesCommandes(String restaurantId) =>
-      suivreCommandesEtablissement(_client, restaurantId, nomCanal: 'serveuse');
+      suivreCommandesEtablissement(_client, restaurantId);
 }

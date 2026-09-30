@@ -60,6 +60,7 @@ flutter pub get
    | `025_appels_equipes.sql` | **Appels & Équipes** : appel d'un collègue avec message, temps réel, accusé « J'ai vu / J'arrive », 10 s entre deux appels vers la même personne |
    | `026_emporter_immediat_sur_place_differe.sql` | **À emporter** : encaissé au retrait (glissement) ; **Sur place** : le glissement confirme la récupération, l'argent est récupéré à table plus tard (« Récupérer l'argent 💰 ») |
    | `027_gamification.sql` | **Gamification** : objectifs de CA jour / semaine (barre visible par tous), challenge des ventes additionnelles (catégories ciblées), classement semaine / mois (🥇🥈🥉, « Serveuse du mois 🌟 »), primes du mois suggérées puis ajustées et validées par le manager (écran Caisses) |
+   | `028_optimisation_free_tier.sql` | **Free Tier** : appels de plus de 24 h supprimés automatiquement ; temps réel en *Broadcast from Database* sur canaux privés `bik:<restaurant>:<table>` avec message minimal `{id, op, champs}` (noms des champs modifiés, aucune valeur) ; `commandes` / `appels` retirées de la publication `postgres_changes` |
 
    Chaque script est relançable sans risque et s'exécute en tout-ou-rien.
 3. Données de démonstration (facultatif) : `supabase/seed_demo.sql` puis `supabase/seed_demo_produits.sql`.

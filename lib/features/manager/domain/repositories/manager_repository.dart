@@ -1,16 +1,22 @@
 import 'dart:typed_data';
 
+import 'package:resto_manager/features/auth/domain/entities/restaurant.dart';
 import 'package:resto_manager/shared/domain/evenement_temps_reel.dart';
 import 'package:resto_manager/shared/domain/mode_paiement.dart';
 
+import '../entities/achats_entities.dart';
+import '../entities/alertes_entities.dart';
 import '../entities/analyses.dart';
 import '../entities/arrete_caisse.dart';
+import '../entities/benefices_entities.dart';
 import '../entities/catalogue_entities.dart';
+import '../entities/charges_fixes_entities.dart';
 import '../entities/manager_entities.dart';
+import '../entities/rapport_entities.dart';
 
 /// Toutes les méthodes lèvent une `Failure` en cas d'erreur.
 abstract interface class ManagerRepository {
-  Future<TableauBord> tableauBord();
+  Future<TableauBord> tableauBord({String? restaurantId});
 
   /// Commandes du jour + toutes celles non encaissées.
   Future<List<CommandeManager>> commandes();
@@ -75,4 +81,66 @@ abstract interface class ManagerRepository {
 
   /// Signale chaque modification d'une commande de l'établissement.
   Stream<EvenementTempsReel> suivreChangements(String restaurantId);
+
+  // --- Module Achats ---
+
+  Future<List<CategorieAchat>> categoriesAchats();
+
+  Future<void> enregistrerAchat({
+    required String categorieId,
+    required int montant,
+    String? note,
+    required DateTime acheteLe,
+  });
+
+  Future<void> supprimerAchat(String id);
+
+  Future<List<Achat>> listerAchatsAnnee();
+
+  Future<CategorieAchat> enregistrerCategorieAchat({
+    required String nom,
+    required String emoji,
+  });
+
+  // --- Module Charges Fixes ---
+
+  Future<StatsChargesFixes> statsChargesFixes();
+
+  Future<void> enregistrerChargeFixe({
+    String? id,
+    required String libelle,
+    required int montantMensuel,
+    required int ordrePriorite,
+  });
+
+  Future<void> supprimerChargeFixe(String id);
+
+  // --- Module Bénéfices & Marges ---
+
+  /// Bénéfices par produit et par catégorie sur la période [debut, fin[.
+  Future<AnalyseBenefices> analyseBenefices(DateTime debut, DateTime fin);
+
+  /// Totaux financiers (bénéfices + achats) pour jour / mois / année en cours.
+  Future<TotauxFinanciers> statsFinancieresPeriodes({String? restaurantId});
+
+  // --- Module Rapport mensuel ---
+
+  /// Rapport financier complet pour [annee]/[mois] : CA, achats, charges, bénéfice.
+  Future<RapportMensuel> rapportMensuel(int annee, int mois, {String? restaurantId});
+
+  /// Tendances CA / achats / bénéfice sur les 30 derniers jours (un point par jour).
+  Future<List<PointTendance>> tendances30j({String? restaurantId});
+
+  // --- Multi-restaurant ---
+
+  /// Établissements accessibles par cet utilisateur (le sien + accès accordés).
+  Future<List<Restaurant>> restaurantsAccessibles();
+
+  // --- Alertes automatiques ---
+
+  /// Seuils d'alerte configurés pour cet établissement.
+  Future<SeuilsAlertes> mesSeuils();
+
+  /// Enregistre les seuils d'alerte (crée ou met à jour).
+  Future<void> enregistrerSeuils(SeuilsAlertes seuils);
 }

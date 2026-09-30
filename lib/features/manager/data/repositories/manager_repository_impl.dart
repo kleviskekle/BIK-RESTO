@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:resto_manager/features/auth/domain/entities/restaurant.dart';
 import 'package:resto_manager/shared/domain/evenement_temps_reel.dart';
 import 'package:resto_manager/shared/domain/mode_paiement.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -8,10 +9,15 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/errors/executer_requete.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/realtime/temps_reel_commandes.dart';
+import '../../domain/entities/achats_entities.dart';
+import '../../domain/entities/alertes_entities.dart';
 import '../../domain/entities/analyses.dart';
 import '../../domain/entities/arrete_caisse.dart';
+import '../../domain/entities/benefices_entities.dart';
 import '../../domain/entities/catalogue_entities.dart';
+import '../../domain/entities/charges_fixes_entities.dart';
 import '../../domain/entities/manager_entities.dart';
+import '../../domain/entities/rapport_entities.dart';
 import '../../domain/repositories/manager_repository.dart';
 import '../models/manager_models.dart';
 
@@ -29,8 +35,9 @@ class ManagerRepositoryImpl implements ManagerRepository {
   List<Map<String, dynamic>> _liste(Object? v) => (v as List<dynamic>).cast<Map<String, dynamic>>();
 
   @override
-  Future<TableauBord> tableauBord() =>
-      executerRequete(() async => ManagerModels.tableauBord(_objet(await _rpc('tableau_bord_jour'))));
+  Future<TableauBord> tableauBord({String? restaurantId}) =>
+      executerRequete(() async => ManagerModels.tableauBord(_objet(await _rpc(
+          'tableau_bord_jour', restaurantId != null ? {'p_restaurant_id': restaurantId} : null))));
 
   @override
   Future<List<CommandeManager>> commandes() => executerRequete(
@@ -73,6 +80,7 @@ class ManagerRepositoryImpl implements ManagerRepository {
         'p_activite_id': a.activiteId,
         'p_nom': a.nom,
         'p_prix': a.prix,
+        'p_prix_achat': a.prixAchat,
         'p_en_vente': a.enVente,
         'p_suivi_stock': a.suiviStock,
         'p_stock': a.stock,
@@ -170,5 +178,132 @@ class ManagerRepositoryImpl implements ManagerRepository {
 
   @override
   Stream<EvenementTempsReel> suivreChangements(String restaurantId) =>
-      suivreCommandesEtablissement(_client, restaurantId, nomCanal: 'manager');
+      suivreCommandesEtablissement(_client, restaurantId);
+
+  // --- Module Achats ---
+
+  @override
+  Future<List<CategorieAchat>> categoriesAchats() => executerRequete(
+      () async => _liste(await _rpc('lister_categories_achats')).map(ManagerModels.categorieAchat).toList());
+
+  @override
+  Future<void> enregistrerAchat({
+    required String categorieId,
+    required int montant,
+    String? note,
+    required DateTime acheteLe,
+  }) =>
+      executerRequete(() => _rpc('enregistrer_achat', {
+            'p_categorie_id': categorieId,
+            'p_montant': montant,
+            if (note != null && note.isNotEmpty) 'p_note': note,
+            'p_achete_le': acheteLe.toUtc().toIso8601String(),
+          }));
+
+  @override
+  Future<void> supprimerAchat(String id) =>
+      executerRequete(() => _rpc('supprimer_achat', {'p_id': id}));
+
+  @override
+  Future<List<Achat>> listerAchatsAnnee() => executerRequete(
+      () async => _liste(await _rpc('lister_achats_annee')).map(ManagerModels.achat).toList());
+
+  @override
+  Future<CategorieAchat> enregistrerCategorieAchat({
+    required String nom,
+    required String emoji,
+  }) =>
+      executerRequete(() async {
+        final id = await _rpc('enregistrer_categorie_achat', {
+          'p_nom': nom.trim(),
+          'p_emoji': emoji.trim().isEmpty ? '🛒' : emoji.trim(),
+        });
+        return CategorieAchat(
+          id: id as String,
+          nom: nom.trim(),
+          emoji: emoji.trim().isEmpty ? '🛒' : emoji.trim(),
+          predefinies: false,
+        );
+      });
+
+  // --- Module Charges Fixes ---
+
+  @override
+  Future<StatsChargesFixes> statsChargesFixes() => executerRequete(
+      () async => ManagerModels.statsChargesFixes(_objet(await _rpc('stats_charges_fixes'))));
+
+  @override
+  Future<void> enregistrerChargeFixe({
+    String? id,
+    required String libelle,
+    required int montantMensuel,
+    required int ordrePriorite,
+  }) =>
+      executerRequete(() => _rpc('enregistrer_charge_fixe', {
+            'p_libelle': libelle,
+            'p_montant_mensuel': montantMensuel,
+            'p_ordre_priorite': ordrePriorite,
+            if (id != null) 'p_id': id,
+          }));
+
+  @override
+  Future<void> supprimerChargeFixe(String id) =>
+      executerRequete(() => _rpc('supprimer_charge_fixe', {'p_id': id}));
+
+  // --- Module Bénéfices & Marges ---
+
+  @override
+  Future<AnalyseBenefices> analyseBenefices(DateTime debut, DateTime fin) =>
+      executerRequete(() async => ManagerModels.analyseBenefices(
+            _objet(await _rpc('analyse_benefices', {
+              'p_debut': debut.toUtc().toIso8601String(),
+              'p_fin': fin.toUtc().toIso8601String(),
+            })),
+          ));
+
+  @override
+  Future<TotauxFinanciers> statsFinancieresPeriodes({String? restaurantId}) =>
+      executerRequete(() async => ManagerModels.totauxFinanciers(
+            _objet(await _rpc('stats_financieres_periodes',
+                restaurantId != null ? {'p_restaurant_id': restaurantId} : null)),
+          ));
+
+  // --- Module Rapport mensuel ---
+
+  @override
+  Future<RapportMensuel> rapportMensuel(int annee, int mois, {String? restaurantId}) =>
+      executerRequete(() async => ManagerModels.rapportMensuel(
+            _objet(await _rpc('rapport_mensuel', {
+              'p_annee': annee,
+              'p_mois': mois,
+              if (restaurantId != null) 'p_restaurant_id': restaurantId,
+            })),
+          ));
+
+  @override
+  Future<List<PointTendance>> tendances30j({String? restaurantId}) =>
+      executerRequete(() async {
+        final raw = await _rpc('tendances_30j',
+            restaurantId != null ? {'p_restaurant_id': restaurantId} : null);
+        return _liste(raw).map(ManagerModels.pointTendance).toList();
+      });
+
+  // --- Multi-restaurant ---
+
+  @override
+  Future<List<Restaurant>> restaurantsAccessibles() => executerRequete(
+      () async => _liste(await _rpc('mes_restaurants_accessibles')).map(ManagerModels.restaurant).toList());
+
+  // --- Alertes automatiques ---
+
+  @override
+  Future<SeuilsAlertes> mesSeuils() =>
+      executerRequete(() async => ManagerModels.seuilsAlertes(_objet(await _rpc('mes_seuils_alertes'))));
+
+  @override
+  Future<void> enregistrerSeuils(SeuilsAlertes seuils) => executerRequete(
+      () => _rpc('enregistrer_seuils_alertes', {
+            'p_seuil_achats': seuils.seuilAchatsMensuel,
+            'p_alerte_solde': seuils.alerteSoldeNegatif,
+          }));
 }

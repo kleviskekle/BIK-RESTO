@@ -5,6 +5,9 @@ allprojects {
     }
 }
 
+// Force compileSdk 36 for sub-modules that use safeExtGet (e.g. agora_rtc_engine defaults to 31)
+ext["compileSdkVersion"] = 36
+
 val newBuildDir: Directory =
     rootProject.layout.buildDirectory
         .dir("../../build")

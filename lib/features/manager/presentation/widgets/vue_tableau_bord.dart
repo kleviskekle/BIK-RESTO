@@ -45,6 +45,8 @@ class VueTableauBord extends ConsumerWidget {
             BarreObjectif(marge: 0, onModifier: () => ouvrirParametresJeu(context)),
             const SizedBox(height: 8),
             _GrilleKpi(t),
+            const SizedBox(height: 12),
+            const _CarteSolde(),
             const SizedBox(height: 16),
             LayoutBuilder(builder: (context, c) {
               final blocs = [
@@ -527,6 +529,83 @@ class _Jauge extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Carte Solde net (CA - Achats)
+// ---------------------------------------------------------------------------
+
+class _CarteSolde extends ConsumerWidget {
+  const _CarteSolde();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ref.watch(totauxFinanciersProvider).when(
+      skipLoadingOnReload: true,
+      skipLoadingOnRefresh: true,
+      loading: () => const SizedBox.shrink(),
+      error: (_, __) => const SizedBox.shrink(),
+      data: (t) {
+        final accentMois = t.soldeMois >= 0 ? Neon.emeraude : Neon.crimson;
+        return DecoratedBox(
+          decoration: _verre(accentMois, lueur: 0.08),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Icon(Icons.balance_outlined, size: 14, color: accentMois),
+                  const SizedBox(width: 6),
+                  Text(
+                    'SOLDE NET  (CA - ACHATS)',
+                    style: TextStyle(
+                      fontSize: 11,
+                      letterSpacing: 1.2,
+                      fontWeight: FontWeight.w700,
+                      color: accentMois,
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                _LigneSolde(label: "Aujourd'hui", solde: t.soldeJour),
+                _LigneSolde(label: 'Ce mois', solde: t.soldeMois),
+                _LigneSolde(label: "Cette année", solde: t.soldeAnnee),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _LigneSolde extends StatelessWidget {
+  const _LigneSolde({required this.label, required this.solde});
+  final String label;
+  final int solde;
+
+  @override
+  Widget build(BuildContext context) {
+    final couleur =
+        solde > 0 ? Neon.emeraude : solde < 0 ? Neon.crimson : Neon.gris;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: Row(children: [
+        Expanded(
+          child: Text(label, style: const TextStyle(fontSize: 12, color: Neon.gris)),
+        ),
+        Text(
+          solde < 0 ? '-${Fcfa.formater(-solde)}' : Fcfa.formater(solde),
+          style: Neon.chiffres.copyWith(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: couleur,
+          ),
+        ),
+      ]),
     );
   }
 }

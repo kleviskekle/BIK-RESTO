@@ -11,12 +11,18 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/confirmation_sortie.dart';
 import '../../../../shared/widgets/ecran_module.dart';
 import '../controllers/manager_providers.dart';
+import '../widgets/vue_achats.dart';
+import '../widgets/vue_alertes.dart';
 import '../widgets/vue_caisses.dart';
+import '../widgets/vue_charges_fixes.dart';
 import '../widgets/vue_analyses.dart';
+import '../widgets/vue_benefices.dart';
 import '../widgets/vue_catalogue.dart';
 import '../widgets/vue_commandes.dart';
 import '../widgets/vue_personnel.dart';
+import '../widgets/vue_rapport.dart';
 import '../widgets/vue_tableau_bord.dart';
+import '../widgets/vue_tendances.dart';
 
 /// Interface 3 — Web manager : tableau de bord, commandes, caisses.
 class TableauBordManagerPage extends ConsumerStatefulWidget {
@@ -70,6 +76,12 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
     (Icons.menu_book_outlined, Icons.menu_book, 'Catalogue'),
     (Icons.manage_accounts_outlined, Icons.manage_accounts, 'Utilisateurs'),
     (Icons.insights_outlined, Icons.insights, 'Analyses'),
+    (Icons.trending_up_outlined, Icons.trending_up, 'Bénéfices & Marges'),
+    (Icons.account_balance_wallet_outlined, Icons.account_balance_wallet, 'Charges fixes'),
+    (Icons.shopping_cart_outlined, Icons.shopping_cart, 'Achats'),
+    (Icons.show_chart_outlined, Icons.show_chart, 'Tendances 30j'),
+    (Icons.summarize_outlined, Icons.summarize, 'Rapport mensuel'),
+    (Icons.notifications_outlined, Icons.notifications, 'Alertes'),
   ];
 
   @override
@@ -93,13 +105,64 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
       return i == 1 && aEncaisser > 0 ? Badge(label: Text('$aEncaisser'), child: icon) : icon;
     }
 
+    void ouvrirPlus() {
+      showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (_) => SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 4, 16, 4),
+                  child: Text('ANALYSE & FINANCE',
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700,
+                          letterSpacing: 1.2, color: Neon.gris)),
+                ),
+                for (final i in [5, 6, 8, 9, 10])
+                  ListTile(
+                    leading: Icon(_section == i ? _sections[i].$2 : _sections[i].$1),
+                    title: Text(_sections[i].$3),
+                    selected: _section == i,
+                    onTap: () { Navigator.pop(context); setState(() => _section = i); },
+                  ),
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 12, 16, 4),
+                  child: Text('GESTION',
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700,
+                          letterSpacing: 1.2, color: Neon.gris)),
+                ),
+                for (final i in [4, 7, 11])
+                  ListTile(
+                    leading: Icon(_section == i ? _sections[i].$2 : _sections[i].$1),
+                    title: Text(_sections[i].$3),
+                    selected: _section == i,
+                    onTap: () { Navigator.pop(context); setState(() => _section = i); },
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     final contenu = switch (_section) {
-      0 => const VueTableauBord(),
-      1 => const VueCommandes(),
-      2 => const VueCaisses(),
-      3 => const VueCatalogue(),
-      4 => const VuePersonnel(),
-      _ => const VueAnalyses(),
+      0  => const VueTableauBord(),
+      1  => const VueCommandes(),
+      2  => const VueCaisses(),
+      3  => const VueCatalogue(),
+      4  => const VuePersonnel(),
+      5  => const VueAnalyses(),
+      6  => const VueBenefices(),
+      7  => const VueChargesFixes(),
+      8  => const VueAchats(),
+      9  => const VueTendances(),
+      10 => const VueRapport(),
+      11 => const VueAlertes(),
+      _  => const VueTableauBord(),
     };
 
     // Bouton retour : section -> tableau de bord ; admin -> son interface ;
@@ -114,6 +177,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
       child: EcranModule(
         titre: _sections[_section].$3,
         actions: [
+          const _SwitcherEtablissement(),
           TextButton.icon(
             onPressed: () => context.go(Routes.serveuse),
             icon: const Icon(Icons.add_shopping_cart),
@@ -139,17 +203,28 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
         barreNavigation: large
             ? null
             : NavigationBar(
-                selectedIndex: _section,
-                // 6 sections : libellé seulement sous l'onglet actif (pas de texte coupé).
+                selectedIndex: _section < 4 ? _section : 4,
                 labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-                onDestinationSelected: (i) => setState(() => _section = i),
+                onDestinationSelected: (i) {
+                  if (i == 4) { ouvrirPlus(); return; }
+                  setState(() => _section = i);
+                },
                 destinations: [
-                  for (var i = 0; i < _sections.length; i++)
+                  for (var i = 0; i < 4; i++)
                     NavigationDestination(
                       icon: icone(i, active: false),
                       selectedIcon: icone(i, active: true),
                       label: _sections[i].$3,
                     ),
+                  NavigationDestination(
+                    icon: _section >= 4
+                        ? Icon(_sections[_section].$2)
+                        : const Icon(Icons.more_horiz),
+                    selectedIcon: _section >= 4
+                        ? Icon(_sections[_section].$2)
+                        : const Icon(Icons.more_horiz),
+                    label: _section >= 4 ? _sections[_section].$3 : 'Plus',
+                  ),
                 ],
               ),
         corps: large
@@ -174,6 +249,50 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
               )
             : contenu,
       ),
+      ),
+    );
+  }
+}
+
+/// Dropdown qui n'apparaît que si le manager a accès à plus d'un établissement.
+class _SwitcherEtablissement extends ConsumerWidget {
+  const _SwitcherEtablissement();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final restos = ref.watch(restaurantsAccessiblesProvider).valueOrNull ?? [];
+    if (restos.length <= 1) return const SizedBox.shrink();
+
+    final actif = ref.watch(restaurantActifManagerProvider);
+    final nomActif = actif == null
+        ? restos.first.nom
+        : restos.firstWhere((r) => r.id == actif, orElse: () => restos.first).nom;
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: PopupMenuButton<String?>(
+        tooltip: 'Changer d\'établissement',
+        initialValue: actif,
+        onSelected: (id) {
+          ref.read(restaurantActifManagerProvider.notifier).state = id;
+          ref.invalidate(tableauBordProvider);
+          ref.invalidate(totauxFinanciersProvider);
+          ref.invalidate(tendances30jProvider);
+          ref.invalidate(rapportMensuelProvider);
+        },
+        itemBuilder: (_) => [
+          for (final r in restos)
+            PopupMenuItem(
+              value: r.id == restos.first.id && actif == null ? null : r.id,
+              child: Text(r.nom),
+            ),
+        ],
+        child: Chip(
+          avatar: const Icon(Icons.store_outlined, size: 16),
+          label: Text(nomActif, style: const TextStyle(fontSize: 12)),
+          padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.compact,
+        ),
       ),
     );
   }

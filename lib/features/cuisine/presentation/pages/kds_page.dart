@@ -98,6 +98,7 @@ class KdsPage extends ConsumerWidget {
       ambiance: grill ? Ambiance.grill : Ambiance.cuisine,
       child: EcranModule(
         titre: posteImpose?.libelle ?? 'Préparation · tous postes',
+        masquerDeconnexion: true,
         actions: [
           if (role == RoleEmploye.brochettier)
             MediaQuery.sizeOf(context).width >= 600

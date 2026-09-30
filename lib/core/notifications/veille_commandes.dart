@@ -180,9 +180,8 @@ final veilleCommandesProvider = Provider<void>((ref) {
     // Canal temps réel dédié (nom unique : n'interfère pas avec ceux des écrans).
     evenements: _fusion([
       if (preparation || vente)
-        suivreCommandesEtablissement(ref.read(supabaseClientProvider), session.restaurant.id, nomCanal: 'veille'),
-      suivreTableEtablissement(ref.read(supabaseClientProvider), session.restaurant.id,
-          table: 'appels', nomCanal: 'veille-appels'),
+        suivreCommandesEtablissement(ref.read(supabaseClientProvider), session.restaurant.id),
+      suivreTableEtablissement(ref.read(supabaseClientProvider), session.restaurant.id, table: 'appels'),
     ]).where((e) => e == EvenementTempsReel.changement),
   );
   final cycle = AppLifecycleListener(onStateChange: veille.changerEtat);

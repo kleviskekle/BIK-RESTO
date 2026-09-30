@@ -6,16 +6,30 @@ import 'package:resto_manager/shared/domain/evenement_temps_reel.dart';
 import 'package:resto_manager/shared/domain/mode_paiement.dart';
 
 import '../../../../core/di/providers.dart';
+import '../../../auth/domain/entities/restaurant.dart';
 import '../../../auth/presentation/controllers/session_controller.dart';
 import '../../../serveuse/domain/entities/produit.dart';
+import '../../domain/entities/achats_entities.dart';
+import '../../domain/entities/alertes_entities.dart';
 import '../../domain/entities/analyses.dart';
 import '../../domain/entities/arrete_caisse.dart';
+import '../../domain/entities/benefices_entities.dart';
 import '../../domain/entities/catalogue_entities.dart';
+import '../../domain/entities/charges_fixes_entities.dart';
 import '../../domain/entities/manager_entities.dart';
+import '../../domain/entities/rapport_entities.dart';
 
-final tableauBordProvider = FutureProvider.autoDispose<TableauBord>(
-  (ref) => ref.watch(managerRepositoryProvider).tableauBord(),
+/// Établissement actif dans le switcher multi-restaurant (null = le propre établissement).
+final restaurantActifManagerProvider = StateProvider.autoDispose<String?>((ref) => null);
+
+final restaurantsAccessiblesProvider = FutureProvider.autoDispose<List<Restaurant>>(
+  (ref) => ref.watch(managerRepositoryProvider).restaurantsAccessibles(),
 );
+
+final tableauBordProvider = FutureProvider.autoDispose<TableauBord>((ref) {
+  final rid = ref.watch(restaurantActifManagerProvider);
+  return ref.watch(managerRepositoryProvider).tableauBord(restaurantId: rid);
+});
 
 final commandesManagerProvider = FutureProvider.autoDispose<List<CommandeManager>>(
   (ref) => ref.watch(managerRepositoryProvider).commandes(),
@@ -69,6 +83,18 @@ final analysesProvider = FutureProvider.autoDispose<Analyses>((ref) {
   final p = ref.watch(periodeAnalyseProvider);
   return ref.watch(managerRepositoryProvider).analyses(p.debut, p.fin);
 });
+
+final statsChargesFixesProvider = FutureProvider.autoDispose<StatsChargesFixes>(
+  (ref) => ref.watch(managerRepositoryProvider).statsChargesFixes(),
+);
+
+final categoriesAchatsProvider = FutureProvider.autoDispose<List<CategorieAchat>>(
+  (ref) => ref.watch(managerRepositoryProvider).categoriesAchats(),
+);
+
+final achatsAnneeProvider = FutureProvider.autoDispose<List<Achat>>(
+  (ref) => ref.watch(managerRepositoryProvider).listerAchatsAnnee(),
+);
 
 final filtreCommandesProvider =
     StateProvider.autoDispose<FiltreCommandes>((ref) => FiltreCommandes.aEncaisser);
@@ -207,4 +233,142 @@ class ActionsManager {
       _catalogueModifie(_ref);
     }
   }
+
+  // --- Module Achats ---
+
+  Future<void> enregistrerAchat({
+    required String categorieId,
+    required int montant,
+    String? note,
+    required DateTime acheteLe,
+  }) async {
+    try {
+      await _ref.read(managerRepositoryProvider).enregistrerAchat(
+            categorieId: categorieId,
+            montant: montant,
+            note: note,
+            acheteLe: acheteLe,
+          );
+    } finally {
+      _ref.invalidate(achatsAnneeProvider);
+      _ref.invalidate(tableauBordProvider);
+    }
+  }
+
+  Future<void> supprimerAchat(String id) async {
+    try {
+      await _ref.read(managerRepositoryProvider).supprimerAchat(id);
+    } finally {
+      _ref.invalidate(achatsAnneeProvider);
+    }
+  }
+
+  Future<CategorieAchat> enregistrerCategorieAchat({
+    required String nom,
+    required String emoji,
+  }) async {
+    final cat = await _ref
+        .read(managerRepositoryProvider)
+        .enregistrerCategorieAchat(nom: nom, emoji: emoji);
+    _ref.invalidate(categoriesAchatsProvider);
+    return cat;
+  }
+
+  // --- Module Charges Fixes ---
+
+  Future<void> enregistrerChargeFixe({
+    String? id,
+    required String libelle,
+    required int montantMensuel,
+    required int ordrePriorite,
+  }) async {
+    try {
+      await _ref.read(managerRepositoryProvider).enregistrerChargeFixe(
+            id: id,
+            libelle: libelle,
+            montantMensuel: montantMensuel,
+            ordrePriorite: ordrePriorite,
+          );
+    } finally {
+      _ref.invalidate(statsChargesFixesProvider);
+    }
+  }
+
+  Future<void> supprimerChargeFixe(String id) async {
+    try {
+      await _ref.read(managerRepositoryProvider).supprimerChargeFixe(id);
+    } finally {
+      _ref.invalidate(statsChargesFixesProvider);
+    }
+  }
+
+  // --- Alertes automatiques ---
+
+  Future<void> enregistrerSeuils(SeuilsAlertes seuils) async {
+    try {
+      await _ref.read(managerRepositoryProvider).enregistrerSeuils(seuils);
+    } finally {
+      _ref.invalidate(seuilsAlertesProvider);
+    }
+  }
 }
+
+// --- Module Bénéfices & Marges ---
+
+/// Filtre temporel actif sur la page Bénéfices.
+final periodeBeneficesProvider =
+    StateProvider.autoDispose<PeriodeBenefices>((ref) => PeriodeBenefices.mois);
+
+/// Catégorie sélectionnée (null = toutes).
+final categorieBeneficesProvider = StateProvider.autoDispose<String?>((ref) => null);
+
+/// Résultats pour la période et la catégorie sélectionnées.
+final analyseBeneficesProvider =
+    FutureProvider.autoDispose<AnalyseBenefices>((ref) {
+  final periode = ref.watch(periodeBeneficesProvider);
+  final (debut, fin) = periode.plage(DateTime.now());
+  return ref.watch(managerRepositoryProvider).analyseBenefices(debut, fin);
+});
+
+/// KPIs financiers statiques : bénéfices + achats pour jour / mois / année.
+final totauxFinanciersProvider = FutureProvider.autoDispose<TotauxFinanciers>((ref) {
+  final rid = ref.watch(restaurantActifManagerProvider);
+  return ref.watch(managerRepositoryProvider).statsFinancieresPeriodes(restaurantId: rid);
+});
+
+/// Bénéfices par catégorie pour la période sélectionnée dans la page Analyses.
+/// Suit automatiquement periodeAnalyseProvider.
+final analyseBeneficesAnalysesProvider =
+    FutureProvider.autoDispose<AnalyseBenefices>((ref) {
+  final p = ref.watch(periodeAnalyseProvider);
+  return ref.watch(managerRepositoryProvider).analyseBenefices(p.debut, p.fin);
+});
+
+// --- Module Rapport mensuel & Tendances ---
+
+/// Paramètres du rapport mensuel : (annee, mois).
+final rapportMensuelParamsProvider = StateProvider.autoDispose<(int, int)>(
+  (ref) {
+    final now = DateTime.now();
+    return (now.year, now.month);
+  },
+);
+
+/// Rapport mensuel chargé selon [rapportMensuelParamsProvider].
+final rapportMensuelProvider = FutureProvider.autoDispose<RapportMensuel>((ref) {
+  final (annee, mois) = ref.watch(rapportMensuelParamsProvider);
+  final rid = ref.watch(restaurantActifManagerProvider);
+  return ref.watch(managerRepositoryProvider).rapportMensuel(annee, mois, restaurantId: rid);
+});
+
+/// Courbes de tendance : CA / achats / bénéfice sur les 30 derniers jours.
+final tendances30jProvider = FutureProvider.autoDispose<List<PointTendance>>((ref) {
+  final rid = ref.watch(restaurantActifManagerProvider);
+  return ref.watch(managerRepositoryProvider).tendances30j(restaurantId: rid);
+});
+
+// --- Alertes automatiques ---
+
+final seuilsAlertesProvider = FutureProvider.autoDispose<SeuilsAlertes>(
+  (ref) => ref.watch(managerRepositoryProvider).mesSeuils(),
+);

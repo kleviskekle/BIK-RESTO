@@ -15,12 +15,17 @@ class EcranModule extends ConsumerWidget {
     required this.corps,
     this.actions = const [],
     this.barreNavigation,
+    this.masquerDeconnexion = false,
   });
 
   final String titre;
   final Widget corps;
   final List<Widget> actions;
   final Widget? barreNavigation;
+
+  /// Cache le bouton « Se déconnecter » de la barre pour éviter les
+  /// déconnexions accidentelles (usage : écran cuisine).
+  final bool masquerDeconnexion;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -58,7 +63,7 @@ class EcranModule extends ConsumerWidget {
           IconButton(
             tooltip: 'Appels & Équipes',
             icon: const Icon(Icons.notifications_active_outlined),
-            onPressed: () => ouvrirAppels(context),
+            onPressed: () => ouvrirAppels(context, ref),
           ),
           // Profil de l'employé + « À propos » (BIK Resto — Business Intelligence By Klevis)
           IconButton(
@@ -73,12 +78,12 @@ class EcranModule extends ConsumerWidget {
             ),
           ),
           // Téléphone : la déconnexion reste accessible depuis le profil.
-          if (ecranLarge)
+          if (ecranLarge && !masquerDeconnexion)
             IconButton(
-            tooltip: 'Se déconnecter',
-            icon: const Icon(Icons.logout),
-            onPressed: () => ref.read(sessionControllerProvider.notifier).deconnecter(),
-          ),
+              tooltip: 'Se déconnecter',
+              icon: const Icon(Icons.logout),
+              onPressed: () => ref.read(sessionControllerProvider.notifier).deconnecter(),
+            ),
         ],
       ),
       body: SafeArea(child: corps),

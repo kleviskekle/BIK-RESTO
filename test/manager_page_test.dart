@@ -11,10 +11,15 @@ import 'package:resto_manager/features/auth/domain/entities/restaurant.dart';
 import 'package:resto_manager/features/auth/domain/entities/role_employe.dart';
 import 'package:resto_manager/features/auth/presentation/controllers/session_controller.dart';
 import 'package:resto_manager/features/manager/data/models/manager_models.dart';
+import 'package:resto_manager/features/manager/domain/entities/achats_entities.dart';
+import 'package:resto_manager/features/manager/domain/entities/benefices_entities.dart';
+import 'package:resto_manager/features/manager/domain/entities/charges_fixes_entities.dart';
 import 'package:resto_manager/features/manager/domain/entities/analyses.dart';
 import 'package:resto_manager/features/manager/domain/entities/arrete_caisse.dart';
 import 'package:resto_manager/features/manager/domain/entities/catalogue_entities.dart';
+import 'package:resto_manager/features/manager/domain/entities/alertes_entities.dart';
 import 'package:resto_manager/features/manager/domain/entities/manager_entities.dart';
+import 'package:resto_manager/features/manager/domain/entities/rapport_entities.dart';
 import 'package:resto_manager/features/manager/domain/repositories/manager_repository.dart';
 import 'package:resto_manager/features/manager/presentation/pages/tableau_bord_manager_page.dart';
 import 'package:resto_manager/features/manager/presentation/widgets/vue_tableau_bord.dart';
@@ -33,8 +38,7 @@ class _FauxRepo implements ManagerRepository {
   final encaissements = <String, ModePaiement>{};
   final clotures = <String, int>{};
 
-  @override
-  Future<TableauBord> tableauBord() async => ManagerModels.tableauBord({
+  final tableauBordData = ManagerModels.tableauBord({
         'ca_encaisse': 125000,
         'nb_encaissees': 42,
         'nb_commandes': 47,
@@ -394,6 +398,50 @@ class _FauxRepo implements ManagerRepository {
 
   @override
   Stream<EvenementTempsReel> suivreChangements(String restaurantId) => const Stream.empty();
+
+  @override
+  Future<List<CategorieAchat>> categoriesAchats() async => const [];
+  @override
+  Future<void> enregistrerAchat({required String categorieId, required int montant, String? note, required DateTime acheteLe}) async {}
+  @override
+  Future<void> supprimerAchat(String id) async {}
+  @override
+  Future<List<Achat>> listerAchatsAnnee() async => const [];
+  @override
+  Future<CategorieAchat> enregistrerCategorieAchat({required String nom, required String emoji}) async =>
+      CategorieAchat(id: 'test', nom: nom, emoji: emoji, predefinies: false);
+
+  @override
+  Future<StatsChargesFixes> statsChargesFixes() async =>
+      const StatsChargesFixes(totalCharges: 0, caMois: 0, joursEcoules: 1, moyenneJour: 0, parCharge: []);
+  @override
+  Future<void> enregistrerChargeFixe({String? id, required String libelle, required int montantMensuel, required int ordrePriorite}) async {}
+  @override
+  Future<void> supprimerChargeFixe(String id) async {}
+  @override
+  Future<AnalyseBenefices> analyseBenefices(DateTime debut, DateTime fin) async =>
+      const AnalyseBenefices(resume: ResumeBenefices(caTotal: 0, coutTotal: 0, beneficeTotal: 0, margeMoyenne: 0), parProduit: [], parCategorie: []);
+  @override
+  Future<TotauxFinanciers> statsFinancieresPeriodes({String? restaurantId}) async =>
+      const TotauxFinanciers(beneficeJour: 0, beneficeMois: 0, beneficeAnnee: 0, achatsJour: 0, achatsMois: 0, achatsAnnee: 0);
+  @override
+  Future<TableauBord> tableauBord({String? restaurantId}) async => tableauBordData;
+  @override
+  Future<RapportMensuel> rapportMensuel(int annee, int mois, {String? restaurantId}) async =>
+      ManagerModels.rapportMensuel({
+        'annee': annee, 'mois': mois, 'restaurant_nom': 'Test', 'ca': 0,
+        'nb_commandes': 0, 'achats_total': 0, 'charges_fixes': 0,
+        'benefice_net': 0, 'solde': 0, 'achats_par_categorie': [], 'charges_detail': [],
+      });
+  @override
+  Future<List<PointTendance>> tendances30j({String? restaurantId}) async => const [];
+  @override
+  Future<List<Restaurant>> restaurantsAccessibles() async => const [];
+  @override
+  Future<SeuilsAlertes> mesSeuils() async =>
+      const SeuilsAlertes(seuilAchatsMensuel: 0, alerteSoldeNegatif: false);
+  @override
+  Future<void> enregistrerSeuils(SeuilsAlertes seuils) async {}
 }
 
 Future<_FauxRepo> _afficher(WidgetTester tester, Size taille) async {
@@ -693,7 +741,7 @@ void main() {
     await _afficher(tester, const Size(360, 740));
     expect(tester.takeException(), isNull, reason: 'Tableau de bord');
     // 6 onglets : libellé visible seulement sous l'onglet actif -> accès par l'info-bulle.
-    for (final section in ['Commandes', 'Caisses', 'Catalogue', 'Utilisateurs', 'Analyses']) {
+    for (final section in ['Commandes', 'Caisses', 'Catalogue', 'Utilisateurs', 'Analyses', 'Achats', 'Charges fixes']) {
       await tester.tap(find.byTooltip(section).last);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: section);

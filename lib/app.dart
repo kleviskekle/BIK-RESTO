@@ -13,8 +13,6 @@ class RestoApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Écrans bloquants ramenés au premier plan quand l'application est en
-    // arrière-plan ou l'écran verrouillé (Android).
     ref.watch(veilleCommandesProvider);
     return MaterialApp.router(
       title: AppConstants.nomApplication,
@@ -22,8 +20,9 @@ class RestoApp extends ConsumerWidget {
       theme: AppTheme.clair(),
       darkTheme: AppTheme.sombre(),
       routerConfig: ref.watch(routerProvider),
-      // Appels entre équipes au-dessus de tout, puis demande des autorisations.
-      builder: (_, enfant) => CoucheAppels(child: GardienAutorisations(child: enfant ?? const SizedBox())),
+      builder: (_, enfant) => CoucheAppels(
+        child: GardienAutorisations(child: enfant ?? const SizedBox()),
+      ),
     );
   }
 }

@@ -10,6 +10,8 @@ import '../widgets/vue_charges.dart';
 import '../widgets/vue_epargne.dart';
 import '../widgets/vue_performance.dart';
 import '../widgets/vue_previsions.dart';
+import '../../../manager/presentation/widgets/vue_benefices.dart';
+import '../../../manager/presentation/widgets/vue_charges_fixes.dart';
 
 /// Interface 4 — Administration : performance des activités, prévisions,
 /// charges et plan d'épargne, tous établissements consolidés ou un seul.
@@ -28,6 +30,8 @@ class _TableauBordAdminPageState extends ConsumerState<TableauBordAdminPage> {
     (Icons.query_stats_outlined, Icons.query_stats, 'Prévisions'),
     (Icons.receipt_outlined, Icons.receipt, 'Charges'),
     (Icons.savings_outlined, Icons.savings, 'Épargne'),
+    (Icons.account_balance_wallet_outlined, Icons.account_balance_wallet, 'Charges fixes'),
+    (Icons.trending_up_outlined, Icons.trending_up, 'Bénéfices & Marges'),
   ];
 
   @override
@@ -40,7 +44,9 @@ class _TableauBordAdminPageState extends ConsumerState<TableauBordAdminPage> {
       0 => const VuePerformance(),
       1 => const VuePrevisions(),
       2 => const VueCharges(),
-      _ => const VueEpargne(),
+      3 => const VueEpargne(),
+      4 => const VueChargesFixes(),
+      _ => const VueBenefices(),
     };
 
     // Ambiance : tableau de bord exécutif (bleu nuit / ardoise / blanc).

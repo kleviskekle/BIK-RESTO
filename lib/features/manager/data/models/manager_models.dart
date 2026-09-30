@@ -1,13 +1,19 @@
+import 'package:resto_manager/features/auth/domain/entities/restaurant.dart';
 import 'package:resto_manager/shared/domain/mode_paiement.dart';
 import 'package:resto_manager/shared/domain/statut_commande.dart';
 import 'package:resto_manager/shared/domain/type_commande.dart';
 
 import '../../../../core/utils/emojis_produits.dart';
 import '../../../auth/domain/entities/role_employe.dart';
+import '../../domain/entities/achats_entities.dart';
+import '../../domain/entities/alertes_entities.dart';
 import '../../domain/entities/analyses.dart';
 import '../../domain/entities/arrete_caisse.dart';
+import '../../domain/entities/benefices_entities.dart';
 import '../../domain/entities/catalogue_entities.dart';
+import '../../domain/entities/charges_fixes_entities.dart';
 import '../../domain/entities/manager_entities.dart';
+import '../../domain/entities/rapport_entities.dart';
 
 int _fcfa(Object? v) => (v as num? ?? 0).round();
 
@@ -142,6 +148,7 @@ abstract final class ManagerModels {
       montantAnnule: _fcfa(j['montant_annule']),
       nbAEncaisser: j['nb_a_encaisser'] as int? ?? 0,
       montantAEncaisser: _fcfa(j['montant_a_encaisser']),
+      totalAchatsJour: _fcfa(j['total_achats_jour']),
       parActivite: ventilation('par_activite', 'activite'),
       parMode: ventilation('par_mode', 'mode'),
       parServeuse: ventilation('par_serveuse', 'serveuse'),
@@ -208,9 +215,10 @@ abstract final class ManagerModels {
               activiteId: j['id'] as String,
               nom: a['nom'] as String,
               prix: _fcfa(a['prix']),
+              prixAchat: (a['prix_achat'] as num? ?? 0).toInt(),
               enVente: a['en_vente'] as bool? ?? true,
               suiviStock: a['suivi_stock'] as bool? ?? false,
-              stock: a['stock'] as int? ?? 0,
+              stock: (a['stock'] as num? ?? 0).toInt(),
               imageUrl: a['image_url'] as String?,
             ),
         ]..sort((x, y) => cleTriNom(x.nom).compareTo(cleTriNom(y.nom))), // émoji ignoré
@@ -286,5 +294,136 @@ abstract final class ManagerModels {
         theorique: _fcfa(j['total_theorique']),
         reel: _fcfa(j['total_reel']),
         ecart: _fcfa(j['ecart']),
+      );
+
+  // --- Module Achats ---
+
+  static CategorieAchat categorieAchat(Map<String, dynamic> j) => CategorieAchat(
+        id: j['id'] as String,
+        nom: j['nom'] as String? ?? '?',
+        emoji: j['emoji'] as String? ?? '🛒',
+        predefinies: j['predefinies'] as bool? ?? false,
+      );
+
+  static Achat achat(Map<String, dynamic> j) => Achat(
+        id: j['id'] as String,
+        nom: j['nom'] as String? ?? '?',
+        emoji: j['emoji'] as String? ?? '🛒',
+        montant: _fcfa(j['montant']),
+        note: j['note'] as String?,
+        acheteLe: _date(j['achete_le'])!,
+      );
+
+  // --- Module Charges Fixes ---
+
+  static CouvertureCharge couvertureCharge(Map<String, dynamic> j) => CouvertureCharge(
+        id: j['id'] as String,
+        libelle: j['libelle'] as String? ?? '?',
+        montantMensuel: _fcfa(j['montant_mensuel']),
+        ordrePriorite: (j['ordre_priorite'] as num? ?? 99).toInt(),
+        montantCouvert: _fcfa(j['montant_couvert']),
+        montantRestant: _fcfa(j['montant_restant']),
+        couverturePct: (j['couverture_pct'] as num? ?? 0).toInt(),
+        joursRestants: j['jours_restants'] == null ? null : (j['jours_restants'] as num).toInt(),
+      );
+
+  // --- Module Bénéfices & Marges ---
+
+  static BeneficeProduit beneficeProduit(Map<String, dynamic> j) => BeneficeProduit(
+        produit:   j['produit']   as String? ?? '?',
+        categorie: j['categorie'] as String? ?? '?',
+        poste:     j['poste']     as String? ?? 'cuisine',
+        quantite:  (j['quantite'] as num? ?? 0).toInt(),
+        ca:        _fcfa(j['ca']),
+        cout:      _fcfa(j['cout']),
+        benefice:  _fcfa(j['benefice']),
+        margePct:  (j['marge_pct'] as num? ?? 0).toInt(),
+      );
+
+  static BeneficeCategorie beneficeCategorie(Map<String, dynamic> j) => BeneficeCategorie(
+        categorie:  j['categorie']  as String? ?? '?',
+        poste:      j['poste']      as String? ?? 'cuisine',
+        quantite:   (j['quantite']  as num? ?? 0).toInt(),
+        ca:         _fcfa(j['ca']),
+        cout:       _fcfa(j['cout']),
+        benefice:   _fcfa(j['benefice']),
+        margePct:   (j['marge_pct']  as num? ?? 0).toInt(),
+        nbProduits: (j['nb_produits'] as num? ?? 0).toInt(),
+      );
+
+  static TotauxFinanciers totauxFinanciers(Map<String, dynamic> j) => TotauxFinanciers(
+        beneficeJour:  _fcfa(j['benefice_jour']),
+        beneficeMois:  _fcfa(j['benefice_mois']),
+        beneficeAnnee: _fcfa(j['benefice_annee']),
+        achatsJour:    _fcfa(j['achats_jour']),
+        achatsMois:    _fcfa(j['achats_mois']),
+        achatsAnnee:   _fcfa(j['achats_annee']),
+        caJour:        _fcfa(j['ca_jour']),
+        caMois:        _fcfa(j['ca_mois']),
+        caAnnee:       _fcfa(j['ca_annee']),
+      );
+
+  static AnalyseBenefices analyseBenefices(Map<String, dynamic> j) {
+    final r = Map<String, dynamic>.from(j['resume'] as Map? ?? const {});
+    return AnalyseBenefices(
+      resume: ResumeBenefices(
+        caTotal:       _fcfa(r['ca_total']),
+        coutTotal:     _fcfa(r['cout_total']),
+        beneficeTotal: _fcfa(r['benefice_total']),
+        margeMoyenne:  (r['marge_moyenne'] as num? ?? 0).toInt(),
+      ),
+      parProduit:   _liste(j['par_produit']).map(beneficeProduit).toList(),
+      parCategorie: _liste(j['par_categorie']).map(beneficeCategorie).toList(),
+    );
+  }
+
+  static StatsChargesFixes statsChargesFixes(Map<String, dynamic> j) => StatsChargesFixes(
+        totalCharges: _fcfa(j['total_charges']),
+        caMois: _fcfa(j['ca_mois']),
+        joursEcoules: (j['jours_ecoules'] as num? ?? 1).toInt(),
+        moyenneJour: _fcfa(j['moyenne_jour']),
+        parCharge: [for (final x in _liste(j['par_charge'])) couvertureCharge(x)],
+      );
+
+  static RapportMensuel rapportMensuel(Map<String, dynamic> j) => RapportMensuel(
+        annee:           (j['annee']         as num).toInt(),
+        mois:            (j['mois']          as num).toInt(),
+        restaurantNom:   j['restaurant_nom'] as String? ?? '',
+        ca:              _fcfa(j['ca']),
+        nbCommandes:     (j['nb_commandes']  as num? ?? 0).toInt(),
+        achatsTotal:     _fcfa(j['achats_total']),
+        chargesFixes:    _fcfa(j['charges_fixes']),
+        beneficeNet:     _fcfa(j['benefice_net']),
+        solde:           _fcfa(j['solde']),
+        achatParCategorie: [
+          for (final x in _liste(j['achats_par_categorie']))
+            AchatCategorieSomme(
+              nom:     x['nom']    as String? ?? '',
+              emoji:   x['emoji'] as String? ?? '🛒',
+              montant: _fcfa(x['montant']),
+            ),
+        ],
+        chargesDetail: [
+          for (final x in _liste(j['charges_detail']))
+            ChargeDetailRapport(
+              libelle: x['libelle'] as String? ?? '',
+              montant: _fcfa(x['montant']),
+            ),
+        ],
+      );
+
+  static PointTendance pointTendance(Map<String, dynamic> j) => PointTendance(
+        jour:     DateTime.parse(j['jour'] as String),
+        ca:       _fcfa(j['ca']),
+        achats:   _fcfa(j['achats']),
+        benefice: _fcfa(j['benefice']),
+      );
+
+  static Restaurant restaurant(Map<String, dynamic> j) =>
+      Restaurant(id: j['id'] as String, nom: j['nom'] as String? ?? '');
+
+  static SeuilsAlertes seuilsAlertes(Map<String, dynamic> j) => SeuilsAlertes(
+        seuilAchatsMensuel: _fcfa(j['seuil_achats_mensuel']),
+        alerteSoldeNegatif: j['alerte_solde_negatif'] as bool? ?? false,
       );
 }

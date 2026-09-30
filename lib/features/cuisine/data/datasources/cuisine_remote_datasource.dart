@@ -33,5 +33,5 @@ class CuisineRemoteDataSource {
       });
 
   Stream<EvenementTempsReel> suivreCommandes(String restaurantId) =>
-      suivreCommandesEtablissement(_client, restaurantId, nomCanal: 'kds');
+      suivreCommandesEtablissement(_client, restaurantId);
 }
