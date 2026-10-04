@@ -324,8 +324,9 @@ class _CarteState extends ConsumerState<_Carte> {
   // ── Douchette / scanner de codes-barres ──────────────────────────────────
   String _barcodeBuffer = '';
   int _derniereTouche = 0;
-  bool _ficheOuverte = false;   // true pendant qu'une _FicheProduitScan est affichée
-  Produit? _ficheActuelle;      // produit dont la fiche est ouverte
+  bool _ficheOuverte = false;      // true pendant qu'une _FicheProduitScan est affichée
+  Produit? _ficheActuelle;         // produit dont la fiche est ouverte
+  bool _pageArticleOuverte = false; // true pendant l'ouverture de PageArticle (création)
 
   @override
   void initState() {
@@ -342,6 +343,8 @@ class _CarteState extends ConsumerState<_Carte> {
 
   bool _gererTouche(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
+    // PageArticle ouverte en plein écran : ne pas interférer.
+    if (_pageArticleOuverte) return false;
 
     final maintenant = DateTime.now().millisecondsSinceEpoch;
     final intervalle = maintenant - _derniereTouche;
@@ -352,27 +355,13 @@ class _CarteState extends ConsumerState<_Carte> {
       final code = _barcodeBuffer;
       _barcodeBuffer = '';
 
-      if (code.length > 3) {
-        // Traiter si la route est courante OU si la fiche scan est ouverte
-        // (bottom sheet : ModalRoute.isCurrent == false mais on veut quand même
-        // ajouter le prochain article au panier sans fermer la fiche).
-        if (mounted && (ModalRoute.of(context)?.isCurrent == true || _ficheOuverte)) {
-          if (_recherche.text.isNotEmpty) _recherche.clear();
-          _traiterScan(code);
-        }
-        // Toujours consommer Enter pour une séquence scanner : empêche la
-        // navigation navigateur (PWA) même quand un bottom sheet est ouvert.
-        return true;
+      if (code.length > 3 && mounted) {
+        if (_recherche.text.isNotEmpty) _recherche.clear();
+        _traiterScan(code);
       }
-
-      // Buffer court (saisie manuelle) : consommer Enter seulement si la route
-      // est au premier plan, pour ne pas bloquer d'autres pages.
-      return ModalRoute.of(context)?.isCurrent == true;
+      // Toujours consommer Enter : empêche la navigation navigateur (PWA).
+      return true;
     }
-
-    // Ne pas accumuler si une autre page est au premier plan (ex. PageArticle),
-    // sauf si la fiche produit scan est ouverte.
-    if (ModalRoute.of(context)?.isCurrent != true && !_ficheOuverte) return false;
 
     // Réinitialiser le buffer si l'intervalle est trop long (saisie humaine lente).
     if (intervalle > 80) _barcodeBuffer = '';
@@ -381,13 +370,11 @@ class _CarteState extends ConsumerState<_Carte> {
     if (char == null || char.isEmpty) return false;
 
     _barcodeBuffer += char;
-    // Caractères de contrôle ASCII (LF, CR, etc. — code < 0x20) : jamais saisis
-    // manuellement ; toujours consommer pour bloquer les raccourcis navigateur
-    // (ex. LF = Ctrl+J → Chrome ouvre Téléchargements).
+    // Caractères de contrôle ASCII (LF, CR…) : toujours consommer pour bloquer
+    // les raccourcis navigateur (ex. LF = Ctrl+J → Chrome Téléchargements).
     if (char.codeUnits.first < 0x20) return true;
-    // Consommer les caractères qui arrivent vite (cadence scanner) pour
-    // empêcher qu'ils atterrissent dans le champ de recherche.
-    // Le tout premier caractère (intervalle long) est laissé passer pour
+    // Consommer les caractères rapides (cadence scanner).
+    // Le premier caractère (intervalle long) est laissé passer pour
     // ne pas bloquer la saisie manuelle normale.
     return intervalle <= 80;
   }
@@ -479,6 +466,7 @@ class _CarteState extends ConsumerState<_Carte> {
       );
       return;
     }
+    _pageArticleOuverte = true;
     await Navigator.of(context).push<void>(MaterialPageRoute(
       fullscreenDialog: true,
       builder: (_) => PageArticle(
@@ -491,6 +479,7 @@ class _CarteState extends ConsumerState<_Carte> {
         activites: activites,
       ),
     ));
+    _pageArticleOuverte = false;
     // Rafraîchir la carte après une éventuelle création.
     ref.invalidate(produitsProvider);
   }
