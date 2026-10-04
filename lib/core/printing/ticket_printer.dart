@@ -289,6 +289,7 @@ abstract final class TicketPrinter {
         'espece' => 'Espèces',
         'carte' => 'Carte bancaire',
         'mobile_money' => 'Mobile Money',
+        'en_attente' => 'À encaisser',
         _ => mode,
       };
 

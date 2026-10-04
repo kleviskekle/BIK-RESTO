@@ -7,6 +7,8 @@ import 'package:resto_manager/shared/domain/mode_paiement.dart';
 import 'package:resto_manager/shared/domain/statut_commande.dart';
 import 'package:resto_manager/shared/domain/type_commande.dart';
 
+import '../../../../core/printing/imprimante_config.dart';
+import '../../../../core/printing/ticket_printer.dart';
 import '../../../../core/utils/durees.dart';
 import '../../../../core/utils/fcfa.dart';
 import '../../../../shared/widgets/executer_action.dart';
@@ -674,9 +676,12 @@ class DetailCommande extends ConsumerWidget {
                   ),
                 ),
               ],
+              // ── Bouton Réimprimer ──────────────────────────────────────
+              const SizedBox(height: 16),
+              _BoutonReimprimer(c),
               // Annulation : admin uniquement, motif obligatoire
               if (admin && c.modifiable) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
@@ -700,6 +705,89 @@ class DetailCommande extends ConsumerWidget {
     );
   }
 }
+
+// ── Bouton Réimprimer ─────────────────────────────────────────────────────────
+
+class _BoutonReimprimer extends ConsumerStatefulWidget {
+  const _BoutonReimprimer(this.commande);
+  final CommandeManager commande;
+
+  @override
+  ConsumerState<_BoutonReimprimer> createState() => _BoutonReimprimerState();
+}
+
+class _BoutonReimprimerState extends ConsumerState<_BoutonReimprimer> {
+  bool _envoi = false;
+
+  String get _nomEtablissement {
+    final s = ref.read(sessionControllerProvider).valueOrNull;
+    return s is EmployeConnecte ? s.restaurant.nom : 'BIK Resto';
+  }
+
+  Future<void> _reimprimer() async {
+    setState(() => _envoi = true);
+    final c = widget.commande;
+    final imprimante = ref.read(imprimanteProvider);
+    try {
+      final lignes = [
+        for (final l in c.lignes)
+          (produit: l.produit, quantite: l.quantite, prixUnitaire: l.prixUnitaire),
+      ];
+      await TicketPrinter.imprimerTicketCaisseManager(
+        imprimante: imprimante,
+        nomEtablissement: _nomEtablissement,
+        numeroCommande: '${c.numero ?? ''}',
+        lignes: lignes,
+        total: c.total,
+        modePaiement: c.modePaiement?.code ?? 'en_attente',
+        date: c.encaisseLe ?? c.creeLe,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              imprimante == null
+                  ? 'Dialogue d\'impression ouvert'
+                  : 'Ticket envoyé à ${imprimante.name}',
+            ),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Impression échouée : $e'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _envoi = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: OutlinedButton.icon(
+        onPressed: _envoi ? null : _reimprimer,
+        icon: _envoi
+            ? const SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.print_outlined),
+        label: const Text('Réimprimer'),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 
 class _DialogueAnnulation extends ConsumerStatefulWidget {
   const _DialogueAnnulation({required this.commande});
