@@ -65,19 +65,19 @@ class VueCatalogue extends ConsumerWidget {
           ),
         ]),
         data: (activites) => ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
-            for (final a in activites)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _CarteActivite(activite: a, toutes: activites),
-              ),
-            const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: () => _nouvelleCategorie(context, activites),
               icon: const Icon(Icons.add),
               label: const Text('Nouvelle catégorie'),
             ),
+            const SizedBox(height: 12),
+            for (final a in activites)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _CarteActivite(activite: a, toutes: activites),
+              ),
           ],
         ),
       ),
