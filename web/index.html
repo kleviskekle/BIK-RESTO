@@ -31,6 +31,51 @@
 
   <title>BIK Resto</title>
   <link rel="manifest" href="manifest.json">
+
+  <!--
+    Empêche la touche ENTER envoyée par le lecteur de code-barres de déclencher
+    la soumission native du formulaire HTML (rechargement / nouvelle URL PWA).
+    Deux cas sont bloqués :
+      1. Enter sur un champ INPUT / TEXTAREA (saisie manuelle dans le champ).
+      2. Enter faisant suite à une séquence rapide (> 3 caractères en < 80 ms) :
+         signature d'un scanner douchette ; le focus peut être sur le canvas
+         Flutter (pas un INPUT), d'où un blocage explicite côté DOM aussi.
+  -->
+  <script>
+    var _bcLastKey = 0;
+    var _bcFastCount = 0;
+    document.addEventListener('keydown', function (e) {
+      var now = Date.now();
+      var interval = now - _bcLastKey;
+      _bcLastKey = now;
+
+      // Ctrl+J = raccourci Chrome « Téléchargements » (= LF ASCII 10).
+      // Certains scanners envoient LF comme terminateur → Chrome ouvre Downloads.
+      // On bloque systématiquement ce raccourci dans le contexte de l'application.
+      if (e.ctrlKey && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        _bcFastCount = 0;
+        return;
+      }
+
+      if (e.key === 'Enter') {
+        var isFormField = e.target &&
+            (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
+        var isScannerSeq = _bcFastCount >= 3;
+        if (isFormField || isScannerSeq) {
+          e.preventDefault();
+        }
+        _bcFastCount = 0;
+        return;
+      }
+
+      if (e.key.length === 1) {
+        _bcFastCount = interval < 80 ? _bcFastCount + 1 : 0;
+      } else {
+        _bcFastCount = 0;
+      }
+    }, true /* capture phase — avant que Flutter ne reçoive l'événement */);
+  </script>
 </head>
 <body>
   <!--

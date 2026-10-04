@@ -13,7 +13,10 @@ import '../../../../core/utils/fcfa.dart';
 import '../../../../shared/widgets/confirmation_sortie.dart';
 import '../../../../shared/widgets/ecran_module.dart';
 import '../../../auth/domain/entities/role_employe.dart';
-import '../../../equipe/presentation/barre_objectif.dart';
+import '../../../manager/domain/entities/catalogue_entities.dart';
+import '../../../manager/presentation/controllers/manager_providers.dart';
+import '../../../manager/presentation/widgets/vue_catalogue.dart';
+
 import '../../../auth/presentation/controllers/session_controller.dart';
 import '../../domain/entities/commande.dart';
 import '../../domain/entities/produit.dart';
@@ -23,9 +26,13 @@ import '../widgets/barre_panier.dart';
 import '../widgets/detail_panier_sheet.dart';
 import '../widgets/mes_commandes_vue.dart';
 import '../widgets/tuile_produit.dart';
+import '../../../../shared/widgets/image_produit.dart';
 import '../widgets/choix_type_commande.dart';
 import '../widgets/validation_commande_sheet.dart';
+import '../../../../shared/domain/type_commande.dart';
 import '../widgets/verrou_recuperation.dart';
+import '../widgets/vue_mes_taches_serveuse.dart';
+import '../../../taches/presentation/taches_providers.dart';
 
 /// Interface 1 — Mobile serveuses : prise de commande ultra-rapide.
 class PriseCommandePage extends ConsumerStatefulWidget {
@@ -70,6 +77,8 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
     final mesCommandes = ref.watch(mesCommandesProvider).valueOrNull ?? const <CommandeResume>[];
     final session = ref.watch(sessionControllerProvider).valueOrNull;
     final role = session is EmployeConnecte ? session.employe.role : null;
+    final nbTachesEnAttente =
+        ref.watch(tachesServeuseProvider).valueOrNull?.length ?? 0;
     ref.listen(mesCommandesProvider, (_, suivant) {
       final liste = suivant.valueOrNull;
       if (liste == null) return;
@@ -110,6 +119,22 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
               }
             : 'Mes commandes',
         actions: [
+          Badge.count(
+            count: nbTachesEnAttente,
+            isLabelVisible: nbTachesEnAttente > 0,
+            child: IconButton(
+              tooltip: 'Mes tâches',
+              icon: const Icon(Icons.assignment_outlined),
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                ),
+                builder: (_) => const MesTachesSheet(),
+              ),
+            ),
+          ),
           // Brochettier : retour à son écran de préparation ; manager / admin : à leur interface.
           if (role != null && role != RoleEmploye.serveuse)
             IconButton(
@@ -121,8 +146,6 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
         ],
         corps: Column(
           children: [
-            // Objectif collectif : compact pendant la prise de commande.
-            BarreObjectif(compacte: _onglet == 0),
             BandeauMesVentes(onTap: _onglet == 0 ? () => setState(() => _onglet = 1) : null),
             Expanded(child: _onglet == 0 ? const _PanneauCommande() : const MesCommandesVue()),
           ],
@@ -193,14 +216,16 @@ class _PanneauCommande extends ConsumerStatefulWidget {
 class _PanneauCommandeState extends ConsumerState<_PanneauCommande> {
   String? _activiteId; // null = toutes
 
-  /// « Valider » : 1) choix Sur place / À emporter (fenêtre dédiée),
-  /// 2) résumé + « Envoyer en cuisine ».
+  /// « Valider » : 1) choix Sur place / À emporter,
+  /// 2) résumé + encaissement direct ou envoi en cuisine.
   Future<void> _valider() async {
     final messager = ScaffoldMessenger.of(context);
+    final session = ref.read(sessionControllerProvider).valueOrNull;
+
     final type = await choisirTypeCommande(context);
-    if (type == null || !mounted) return; // retour au panier
+    if (type == null || !mounted) return;
     ref.read(panierProvider.notifier).changerType(type);
-    // Le panier est vidé après l'envoi : on note avant s'il s'agit d'une vente directe.
+
     final panierDirect = ref.read(panierProvider).venteDirecte;
     final creee = await showModalBottomSheet<CommandeCreee>(
       context: context,
@@ -209,9 +234,8 @@ class _PanneauCommandeState extends ConsumerState<_PanneauCommande> {
       builder: (_) => const ValidationCommandeSheet(),
     );
     if (creee == null) return;
-    final session = ref.read(sessionControllerProvider).valueOrNull;
-    final venteDirecte =
-        panierDirect || (session is EmployeConnecte && session.employe.role == RoleEmploye.brochettier);
+    final venteDirecte = panierDirect ||
+        (session is EmployeConnecte && session.employe.role == RoleEmploye.brochettier);
     final numero = creee.numero == null ? '' : ' n°${creee.numero}';
     messager
       ..hideCurrentSnackBar()
@@ -297,10 +321,178 @@ class _Carte extends ConsumerStatefulWidget {
 class _CarteState extends ConsumerState<_Carte> {
   final _recherche = TextEditingController();
 
+  // ── Douchette / scanner de codes-barres ──────────────────────────────────
+  String _barcodeBuffer = '';
+  int _derniereTouche = 0;
+  bool _ficheOuverte = false;   // true pendant qu'une _FicheProduitScan est affichée
+  Produit? _ficheActuelle;      // produit dont la fiche est ouverte
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_gererTouche);
+  }
+
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_gererTouche);
     _recherche.dispose();
     super.dispose();
+  }
+
+  bool _gererTouche(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
+
+    final maintenant = DateTime.now().millisecondsSinceEpoch;
+    final intervalle = maintenant - _derniereTouche;
+    _derniereTouche = maintenant;
+
+    if (event.logicalKey == LogicalKeyboardKey.enter ||
+        event.logicalKey == LogicalKeyboardKey.numpadEnter) {
+      final code = _barcodeBuffer;
+      _barcodeBuffer = '';
+
+      if (code.length > 3) {
+        // Traiter si la route est courante OU si la fiche scan est ouverte
+        // (bottom sheet : ModalRoute.isCurrent == false mais on veut quand même
+        // ajouter le prochain article au panier sans fermer la fiche).
+        if (mounted && (ModalRoute.of(context)?.isCurrent == true || _ficheOuverte)) {
+          if (_recherche.text.isNotEmpty) _recherche.clear();
+          _traiterScan(code);
+        }
+        // Toujours consommer Enter pour une séquence scanner : empêche la
+        // navigation navigateur (PWA) même quand un bottom sheet est ouvert.
+        return true;
+      }
+
+      // Buffer court (saisie manuelle) : consommer Enter seulement si la route
+      // est au premier plan, pour ne pas bloquer d'autres pages.
+      return ModalRoute.of(context)?.isCurrent == true;
+    }
+
+    // Ne pas accumuler si une autre page est au premier plan (ex. PageArticle),
+    // sauf si la fiche produit scan est ouverte.
+    if (ModalRoute.of(context)?.isCurrent != true && !_ficheOuverte) return false;
+
+    // Réinitialiser le buffer si l'intervalle est trop long (saisie humaine lente).
+    if (intervalle > 80) _barcodeBuffer = '';
+
+    final char = event.character;
+    if (char == null || char.isEmpty) return false;
+
+    _barcodeBuffer += char;
+    // Caractères de contrôle ASCII (LF, CR, etc. — code < 0x20) : jamais saisis
+    // manuellement ; toujours consommer pour bloquer les raccourcis navigateur
+    // (ex. LF = Ctrl+J → Chrome ouvre Téléchargements).
+    if (char.codeUnits.first < 0x20) return true;
+    // Consommer les caractères qui arrivent vite (cadence scanner) pour
+    // empêcher qu'ils atterrissent dans le champ de recherche.
+    // Le tout premier caractère (intervalle long) est laissé passer pour
+    // ne pas bloquer la saisie manuelle normale.
+    return intervalle <= 80;
+  }
+
+  void _traiterScan(String code) {
+    if (!mounted) return;
+    final produits = ref.read(produitsProvider).valueOrNull;
+    if (produits == null) return;
+
+    // Supprimer les caractères de contrôle ASCII (LF, CR…) qu'un scanner peut
+    // envoyer comme terminateurs, puis normaliser les espaces.
+    final codeNorm = code.replaceAll(RegExp(r'[\x00-\x1F\x7F]'), '').trim();
+    if (codeNorm.isEmpty) return;
+
+    final produit = produits
+        .where((p) => p.codeBarre != null && p.codeBarre == codeNorm)
+        .firstOrNull;
+
+    if (produit != null) {
+      // ── Ajout automatique au panier ──────────────────────────────────────
+      final qte = ref.read(panierProvider).quantiteDe(produit.id);
+      final maxAtteint = produit.quantiteMax != null && qte >= produit.quantiteMax!;
+      if (produit.disponible && !maxAtteint) {
+        HapticFeedback.selectionClick();
+        ref.read(panierProvider.notifier).ajouter(produit);
+      }
+
+      if (!_ficheOuverte) {
+        // Aucune fiche ouverte : ouvrir la fiche du produit scanné.
+        _afficherProduitScan(produit);
+      } else if (_ficheActuelle?.id != produit.id) {
+        // Fiche d'un autre produit déjà ouverte : confirmer via SnackBar
+        // (évite d'empiler les bottom sheets).
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+            content: Text('+ ${produit.nom}  ·  ${Fcfa.formater(produit.prix)}'),
+            duration: const Duration(seconds: 2),
+          ));
+      }
+      // Même produit : la fiche se rafraîchit seule via ref.watch(panierProvider).
+      return;
+    }
+
+    // Produit inconnu : SnackBar pour tous ; manager/admin ont un bouton "Créer".
+    final session = ref.read(sessionControllerProvider).valueOrNull;
+    final role = session is EmployeConnecte ? session.employe.role : null;
+    final peutCreer = role == RoleEmploye.manager || role == RoleEmploye.admin;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('Code « $codeNorm » inconnu dans la carte'),
+        action: peutCreer
+            ? SnackBarAction(
+                label: 'Créer',
+                onPressed: () => _ouvrirCreationRapide(codeNorm),
+              )
+            : null,
+      ));
+  }
+
+  Future<void> _afficherProduitScan(Produit produit) async {
+    HapticFeedback.mediumImpact();
+    _ficheOuverte = true;
+    _ficheActuelle = produit;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _FicheProduitScan(produit: produit),
+    );
+    if (mounted) {
+      _ficheOuverte = false;
+      _ficheActuelle = null;
+    }
+  }
+
+  Future<void> _ouvrirCreationRapide(String codeBarre) async {
+    List<ActiviteCatalogue> activites;
+    try {
+      activites = await ref.read(catalogueProvider.future);
+    } catch (_) {
+      activites = const [];
+    }
+    if (!mounted || activites.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Code « $codeBarre » inconnu dans la carte')),
+      );
+      return;
+    }
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) => PageArticle(
+        article: ArticleCatalogue(
+          activiteId: activites.first.id,
+          nom: '',
+          prix: 0,
+          codeBarre: codeBarre,
+        ),
+        activites: activites,
+      ),
+    ));
+    // Rafraîchir la carte après une éventuelle création.
+    ref.invalidate(produitsProvider);
   }
 
   @override
@@ -329,6 +521,7 @@ class _CarteState extends ConsumerState<_Carte> {
           child: TextField(
             controller: _recherche,
             onChanged: (_) => setState(() {}),
+            onSubmitted: (_) {}, // Empêche la soumission de formulaire HTML (PWA).
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               hintText: 'Rechercher un article…',
@@ -483,6 +676,178 @@ class _Message extends StatelessWidget {
             OutlinedButton(onPressed: onAction, child: Text(action)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Fiche produit affichée en bottom sheet après un scan de code-barres réussi.
+class _FicheProduitScan extends ConsumerWidget {
+  const _FicheProduitScan({required this.produit});
+
+  final Produit produit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final panier = ref.watch(panierProvider);
+    final ctrl = ref.read(panierProvider.notifier);
+    final qte = panier.quantiteDe(produit.id);
+    final maxAtteint = produit.quantiteMax != null && qte >= produit.quantiteMax!;
+    final peutAjouter = produit.disponible && !maxAtteint;
+    final couleurs = Theme.of(context).colorScheme;
+    final sombre = Theme.of(context).brightness == Brightness.dark;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: couleurs.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      padding: EdgeInsets.fromLTRB(24, 16, 24, 24 + MediaQuery.paddingOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Poignée
+          Container(
+            width: 40, height: 4,
+            decoration: BoxDecoration(
+              color: couleurs.outlineVariant,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Image + infos
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ImageProduit(
+                url: produit.imageUrl,
+                activite: produit.activiteNom,
+                taille: 80,
+                rayon: 14,
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      produit.nom,
+                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.2),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      produit.activiteNom,
+                      style: TextStyle(fontSize: 13, color: couleurs.onSurfaceVariant),
+                    ),
+                    if (produit.suiviStock) ...[
+                      const SizedBox(height: 6),
+                      Row(children: [
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: !produit.disponible
+                                ? const Color(0xFFEF4444)
+                                : produit.stock <= 5
+                                    ? Neutres.ambre
+                                    : const Color(0xFF22C55E),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const SizedBox.square(dimension: 8),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          produit.disponible ? '${produit.stock} en stock' : 'Rupture',
+                          style: TextStyle(fontSize: 13, color: couleurs.onSurfaceVariant),
+                        ),
+                      ]),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 20),
+          const Divider(),
+          const SizedBox(height: 16),
+
+          // Prix + contrôles
+          Row(
+            children: [
+              Text(
+                Fcfa.formater(produit.prix),
+                style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  color: sombre ? Colors.white : couleurs.onSurface,
+                ),
+              ),
+              const Spacer(),
+              if (qte > 0) ...[
+                _BoutonAction(
+                  icone: qte == 1 ? Icons.delete_outline : Icons.remove,
+                  plein: false,
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    ctrl.retirer(produit.id);
+                  },
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    '$qte',
+                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+              _BoutonAction(
+                icone: Icons.add,
+                plein: true,
+                onPressed: peutAjouter
+                    ? () {
+                        HapticFeedback.selectionClick();
+                        ctrl.ajouter(produit);
+                      }
+                    : null,
+              ),
+            ],
+          ),
+
+          if (!produit.disponible) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Article épuisé — impossible d\'ajouter',
+              style: TextStyle(fontSize: 13, color: couleurs.error),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _BoutonAction extends StatelessWidget {
+  const _BoutonAction({required this.icone, required this.plein, required this.onPressed});
+
+  final IconData icone;
+  final bool plein;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final couleurs = Theme.of(context).colorScheme;
+    return SizedBox.square(
+      dimension: 48,
+      child: IconButton(
+        padding: EdgeInsets.zero,
+        icon: Icon(icone, size: 22),
+        style: IconButton.styleFrom(
+          backgroundColor: plein ? Neutres.ambreFonce : couleurs.surfaceContainerHigh,
+          foregroundColor: plein ? Colors.white : couleurs.onSurface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        onPressed: onPressed,
       ),
     );
   }
