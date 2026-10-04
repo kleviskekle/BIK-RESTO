@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -168,6 +170,7 @@ class _PageArticleState extends ConsumerState<PageArticle> {
       text: widget.article.prixAchat > 0 ? '${widget.article.prixAchat}' : '');
   late final _stock = TextEditingController(text: '${widget.article.stock}');
   late final _image = TextEditingController(text: widget.article.imageUrl ?? '');
+  late final _codeBarre = TextEditingController(text: widget.article.codeBarre ?? '');
 
   late String _activiteId = widget.article.activiteId;
   late bool _enVente = widget.article.enVente;
@@ -177,9 +180,37 @@ class _PageArticleState extends ConsumerState<PageArticle> {
   bool _televersement = false;
   String? _erreurImage;
 
+  // ── Validation unicité ────────────────────────────────────────────────────
+  String? _erreurCodeBarre;
+  String? _erreurNom;
+  bool _verificationEnCours = false;
+  Timer? _debounce;
+
+  int _derniereEntree = 0;
+
   // Émoji
   bool _debut = true;
   String? _choix;
+
+  // ── Cycle de vie ─────────────────────────────────────────────────────────
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_gererEntree);
+  }
+
+  bool _gererEntree(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
+    if (event.logicalKey != LogicalKeyboardKey.enter &&
+        event.logicalKey != LogicalKeyboardKey.numpadEnter) return false;
+    final maintenant = DateTime.now().millisecondsSinceEpoch;
+    final intervalle = maintenant - _derniereEntree;
+    _derniereEntree = maintenant;
+    // Consommer les Enter rapides (second \n du CRLF des douchettes)
+    // et empêcher toute navigation navigateur (PWA).
+    return intervalle <= 150;
+  }
 
   // ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -201,7 +232,71 @@ class _PageArticleState extends ConsumerState<PageArticle> {
     if ((_prixVenteSaisi ?? 0) <= 0) return false;
     if ((_prixAchatSaisi ?? 0) <= 0) return false; // obligatoire pour tous
     if (_stockExige && _stockSaisi < 0) return false;
+    if (_erreurCodeBarre != null || _erreurNom != null) return false;
+    if (_verificationEnCours) return false;
     return true;
+  }
+
+  // ── Unicité : vérifie code-barres + nom contre le catalogue en cache ──────
+
+  void _planifierVerification() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 600), _verifierUnicite);
+  }
+
+  Future<void> _verifierUnicite() async {
+    if (!mounted) return;
+    setState(() => _verificationEnCours = true);
+
+    List<ArticleCatalogue> articles;
+    try {
+      final activites = await ref.read(catalogueProvider.future);
+      articles = activites.expand((a) => a.articles).toList();
+    } catch (_) {
+      if (mounted) setState(() => _verificationEnCours = false);
+      return;
+    }
+    if (!mounted) return;
+
+    final currentId = widget.article.id;
+    String? erreurCb;
+    String? erreurNom;
+
+    // Code-barres : exact, unique par établissement.
+    final cb = _codeBarre.text.trim();
+    if (cb.isNotEmpty) {
+      ArticleCatalogue? doublonCb;
+      for (final a in articles) {
+        if (a.codeBarre != null && a.codeBarre == cb && a.id != currentId) {
+          doublonCb = a;
+          break;
+        }
+      }
+      if (doublonCb != null) {
+        erreurCb = 'Code déjà attribué à « ${nomSansEmoji(doublonCb.nom)} »';
+      }
+    }
+
+    // Nom : insensible à la casse, sans émoji.
+    final nomPur = nomSansEmoji(_nom.text).trim().toLowerCase();
+    if (nomPur.length >= 2) {
+      ArticleCatalogue? doublon;
+      for (final a in articles) {
+        if (nomSansEmoji(a.nom).trim().toLowerCase() == nomPur && a.id != currentId) {
+          doublon = a;
+          break;
+        }
+      }
+      if (doublon != null) {
+        erreurNom = 'Un article « ${nomSansEmoji(doublon.nom)} » existe déjà';
+      }
+    }
+
+    setState(() {
+      _erreurCodeBarre = erreurCb;
+      _erreurNom = erreurNom;
+      _verificationEnCours = false;
+    });
   }
 
   // Bénéfice temps réel
@@ -309,6 +404,10 @@ class _PageArticleState extends ConsumerState<PageArticle> {
   // ── Actions ───────────────────────────────────────────────────────────────
 
   Future<void> _enregistrer() async {
+    _debounce?.cancel();
+    await _verifierUnicite();
+    if (!mounted) return;
+    if (!_valide) return;
     final nomFinal = _nomFinal;
     setState(() => _envoi = true);
     // Activer suiviStock automatiquement pour Bar/Glacier
@@ -326,6 +425,7 @@ class _PageArticleState extends ConsumerState<PageArticle> {
             suiviStock: effectifSuiviStock,
             stock: _stockSaisi,
             imageUrl: _image.text.trim().isEmpty ? null : _image.text.trim(),
+            codeBarre: _codeBarre.text.trim().isEmpty ? null : _codeBarre.text.trim(),
           )),
       messageSucces: _nouveau ? 'Article « $nomFinal » créé' : 'Article enregistré',
     );
@@ -384,11 +484,14 @@ class _PageArticleState extends ConsumerState<PageArticle> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
+    HardwareKeyboard.instance.removeHandler(_gererEntree);
     _nom.dispose();
     _prixVente.dispose();
     _prixAchat.dispose();
     _stock.dispose();
     _image.dispose();
+    _codeBarre.dispose();
     super.dispose();
   }
 
@@ -484,15 +587,55 @@ class _PageArticleState extends ConsumerState<PageArticle> {
             ),
             const SizedBox(height: 16),
 
+            // ── Code-barres (autofocus création : scan avant de nommer) ──
+            TextField(
+              controller: _codeBarre,
+              autofocus: _nouveau,
+              textInputAction: TextInputAction.next,
+              onChanged: (_) {
+                setState(() => _erreurCodeBarre = null);
+                _planifierVerification();
+              },
+              onSubmitted: (_) {
+                _verifierUnicite();
+                FocusScope.of(context).nextFocus();
+              },
+              decoration: InputDecoration(
+                labelText: 'Code-barres (optionnel)',
+                hintText: 'Scannez ou saisissez le code',
+                prefixIcon: const Icon(Icons.qr_code_scanner),
+                border: const OutlineInputBorder(),
+                helperText: 'EAN-8, EAN-13, QR… Unique par produit.',
+                errorText: _erreurCodeBarre,
+                suffixIcon: _verificationEnCours
+                    ? const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2)))
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 16),
+
             // ── Nom + émoji ──────────────────────────────────────────────
             TextField(
               controller: _nom,
-              autofocus: _nouveau,
+              autofocus: false,
               maxLength: 100,
-              onChanged: (_) => setState(() {}),
+              textInputAction: TextInputAction.next,
+              onChanged: (_) {
+                setState(() => _erreurNom = null);
+                _planifierVerification();
+              },
+              onSubmitted: (_) {
+                _verifierUnicite();
+                FocusScope.of(context).nextFocus();
+              },
               decoration: InputDecoration(
                 labelText: 'Nom de l\'article',
                 border: const OutlineInputBorder(),
+                errorText: _erreurNom,
                 suffixIcon: IconButton(
                   tooltip: propose == null
                       ? 'Choisir un émoji'
@@ -513,6 +656,7 @@ class _PageArticleState extends ConsumerState<PageArticle> {
               children: [
                 for (final e in suggestions)
                   ChoiceChip(
+                    key: ValueKey('suggestion-$e'),
                     label: Text(e, style: const TextStyle(fontSize: 18)),
                     visualDensity: VisualDensity.compact,
                     showCheckmark: false,
@@ -569,8 +713,10 @@ class _PageArticleState extends ConsumerState<PageArticle> {
                 child: TextField(
                   controller: _prixAchat,
                   keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.next,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   onChanged: (_) => setState(() {}),
+                  onSubmitted: (_) => FocusScope.of(context).nextFocus(),
                   decoration: InputDecoration(
                     labelText: 'Prix d\'achat *',
                     suffixText: 'FCFA',
@@ -587,8 +733,10 @@ class _PageArticleState extends ConsumerState<PageArticle> {
                 child: TextField(
                   controller: _prixVente,
                   keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.next,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   onChanged: (_) => setState(() {}),
+                  onSubmitted: (_) => FocusScope.of(context).nextFocus(),
                   decoration: InputDecoration(
                     labelText: 'Prix de vente *',
                     suffixText: 'FCFA',
@@ -674,8 +822,10 @@ class _PageArticleState extends ConsumerState<PageArticle> {
               TextField(
                 controller: _stock,
                 keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.done,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => FocusScope.of(context).unfocus(),
                 decoration: const InputDecoration(
                   labelText: 'Quantité en stock *',
                   suffixText: 'unités',
@@ -697,8 +847,10 @@ class _PageArticleState extends ConsumerState<PageArticle> {
                 TextField(
                   controller: _stock,
                   keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.done,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   onChanged: (_) => setState(() {}),
+                  onSubmitted: (_) => FocusScope.of(context).unfocus(),
                   decoration: const InputDecoration(
                     labelText: 'Stock actuel (unités)',
                     border: OutlineInputBorder(),
