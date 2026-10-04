@@ -35,6 +35,12 @@ abstract interface class ManagerRepository {
   /// Catégories et articles (non archivés), toutes catégories confondues.
   Future<List<ActiviteCatalogue>> catalogue();
 
+  /// Crée (id null) ou modifie une catégorie. Renvoie son id.
+  Future<String> enregistrerActivite(FicheActivite fiche);
+
+  /// Supprime une catégorie (refus si des produits actifs y sont rattachés).
+  Future<void> supprimerActivite(String id);
+
   /// Crée (id null) ou modifie un article.
   Future<void> enregistrerArticle(ArticleCatalogue article);
 
@@ -78,6 +84,11 @@ abstract interface class ManagerRepository {
 
   /// Module Analyses : commandes créées entre [debut] (inclus) et [fin] (exclue).
   Future<Analyses> analyses(DateTime debut, DateTime fin);
+
+  /// Marque une commande comme imprimée sur le poste Manager.
+  /// Idempotente : ne met à jour que si pas encore imprimée.
+  /// Retourne l'horodatage effectif de l'impression.
+  Future<DateTime> marquerImprimee(String commandeId);
 
   /// Signale chaque modification d'une commande de l'établissement.
   Stream<EvenementTempsReel> suivreChangements(String restaurantId);

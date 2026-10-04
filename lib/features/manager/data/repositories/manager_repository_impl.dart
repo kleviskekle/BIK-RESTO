@@ -75,6 +75,23 @@ class ManagerRepositoryImpl implements ManagerRepository {
       () async => _liste(await _rpc('catalogue_manager')).map(ManagerModels.activite).toList());
 
   @override
+  Future<String> enregistrerActivite(FicheActivite f) => executerRequete(() async {
+        final id = await _rpc('enregistrer_activite', {
+          'p_id': f.id,
+          'p_nom': f.nom,
+          'p_poste': f.poste,
+          'p_visible_service': f.visibleService,
+          'p_icone': f.icone,
+          'p_couleur': f.couleur,
+        });
+        return id as String;
+      });
+
+  @override
+  Future<void> supprimerActivite(String id) =>
+      executerRequete(() => _rpc('supprimer_activite', {'p_id': id}));
+
+  @override
   Future<void> enregistrerArticle(ArticleCatalogue a) => executerRequete(() => _rpc('enregistrer_produit', {
         'p_id': a.id,
         'p_activite_id': a.activiteId,
@@ -86,6 +103,8 @@ class ManagerRepositoryImpl implements ManagerRepository {
         'p_stock': a.stock,
         // '' retire l'image (le serveur la remet à null)
         'p_image_url': a.imageUrl ?? '',
+        // null = inchangé ; '' retire le code (le serveur le remet à null)
+        'p_code_barre': a.codeBarre,
       }));
 
   static const _typesImages = {
@@ -177,6 +196,12 @@ class ManagerRepositoryImpl implements ManagerRepository {
       }))));
 
   @override
+  @override
+  Future<DateTime> marquerImprimee(String commandeId) => executerRequete(() async {
+        final v = await _rpc('marquer_commande_imprimee', {'p_commande_id': commandeId});
+        return DateTime.parse(v as String).toLocal();
+      });
+
   Stream<EvenementTempsReel> suivreChangements(String restaurantId) =>
       suivreCommandesEtablissement(_client, restaurantId);
 

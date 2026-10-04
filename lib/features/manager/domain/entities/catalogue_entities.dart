@@ -13,10 +13,14 @@ class ArticleCatalogue extends Equatable {
     this.suiviStock = false,
     this.stock = 0,
     this.imageUrl,
+    this.codeBarre,
   });
 
   /// URL (Supabase Storage…) ou chemin « assets/… » ; null = vignette par défaut.
   final String? imageUrl;
+
+  /// Code-barres (EAN-8, EAN-13, QR…) ; null si non renseigné.
+  final String? codeBarre;
 
   /// null pour un nouvel article.
   final String? id;
@@ -40,7 +44,7 @@ class ArticleCatalogue extends Equatable {
   int get margePct => prix > 0 ? ((benefice / prix) * 100).round() : 0;
 
   @override
-  List<Object?> get props => [id, activiteId, nom, prix, prixAchat, enVente, suiviStock, stock, imageUrl];
+  List<Object?> get props => [id, activiteId, nom, prix, prixAchat, enVente, suiviStock, stock, imageUrl, codeBarre];
 }
 
 class ActiviteCatalogue extends Equatable {
@@ -50,15 +54,23 @@ class ActiviteCatalogue extends Equatable {
     required this.poste,
     required this.visibleService,
     required this.articles,
+    this.icone = '🍽️',
+    this.couleur = '#607D8B',
   });
 
   final String id;
   final String nom;
 
-  /// 'cuisine' | 'bar' | 'grill' | 'aucun'
+  /// 'cuisine' | 'bar' | 'glacier' | 'grill' | 'aucun'
   final String poste;
   final bool visibleService;
   final List<ArticleCatalogue> articles;
+
+  /// Emoji affiché dans l'interface.
+  final String icone;
+
+  /// Couleur d'accent au format hex (ex. '#FF5722').
+  final String couleur;
 
   String get libellePoste => switch (poste) {
         'cuisine' => 'préparé en cuisine',
@@ -69,7 +81,31 @@ class ActiviteCatalogue extends Equatable {
       };
 
   @override
-  List<Object?> get props => [id, nom, poste, visibleService, articles];
+  List<Object?> get props => [id, nom, poste, visibleService, articles, icone, couleur];
+}
+
+/// Saisie du formulaire « catégorie » (création si [id] est null).
+class FicheActivite extends Equatable {
+  const FicheActivite({
+    this.id,
+    required this.nom,
+    required this.poste,
+    required this.visibleService,
+    required this.icone,
+    required this.couleur,
+  });
+
+  final String? id;
+  final String nom;
+
+  /// 'cuisine' | 'bar' | 'glacier' | 'grill' | 'aucun'
+  final String poste;
+  final bool visibleService;
+  final String icone;
+  final String couleur;
+
+  @override
+  List<Object?> get props => [id, nom, poste, visibleService, icone, couleur];
 }
 
 class MembrePersonnel extends Equatable {

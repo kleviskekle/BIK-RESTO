@@ -170,6 +170,7 @@ abstract final class ManagerModels {
         preteLe: _date(j['prete_le']),
         recupereeLe: _date(j['recuperee_le']),
         emetteurRole: j['emetteur_role'] as String?,
+        imprimeLe: _date(j['imprime_le']),
         lignes: [
           for (final l in _liste(j['lignes']))
             LigneManager(
@@ -208,6 +209,8 @@ abstract final class ManagerModels {
         nom: j['nom'] as String,
         poste: j['poste'] as String? ?? 'cuisine',
         visibleService: j['visible_service'] as bool? ?? true,
+        icone: j['icone'] as String? ?? '🍽️',
+        couleur: j['couleur'] as String? ?? '#607D8B',
         articles: [
           for (final a in _liste(j['articles']))
             ArticleCatalogue(
@@ -220,6 +223,7 @@ abstract final class ManagerModels {
               suiviStock: a['suivi_stock'] as bool? ?? false,
               stock: (a['stock'] as num? ?? 0).toInt(),
               imageUrl: a['image_url'] as String?,
+              codeBarre: a['code_barre'] as String?,
             ),
         ]..sort((x, y) => cleTriNom(x.nom).compareTo(cleTriNom(y.nom))), // émoji ignoré
       );

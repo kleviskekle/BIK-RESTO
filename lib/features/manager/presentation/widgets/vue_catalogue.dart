@@ -26,8 +26,27 @@ bool _stockObligatoire(String poste) => poste == 'bar' || poste == 'glacier';
 // Widget principal : liste des activités + articles
 // ---------------------------------------------------------------------------
 
+// Convertit '#RRGGBB' en Color Flutter.
+Color _couleurHex(String hex) {
+  final h = hex.replaceAll('#', '');
+  return Color(int.parse('FF$h', radix: 16));
+}
+
 class VueCatalogue extends ConsumerWidget {
   const VueCatalogue({super.key});
+
+  void _nouvelleCategorie(BuildContext context, List<ActiviteCatalogue> toutes) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => PageActivite(
+        activite: const ActiviteCatalogue(
+          id: '', nom: '', poste: 'aucun', visibleService: true, articles: [],
+          icone: '🍽️', couleur: '#607D8B',
+        ),
+        estNouvelle: true,
+      ),
+    ));
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -46,13 +65,19 @@ class VueCatalogue extends ConsumerWidget {
           ),
         ]),
         data: (activites) => ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
           children: [
             for (final a in activites)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: _CarteActivite(activite: a, toutes: activites),
               ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => _nouvelleCategorie(context, activites),
+              icon: const Icon(Icons.add),
+              label: const Text('Nouvelle catégorie'),
+            ),
           ],
         ),
       ),
@@ -70,77 +95,397 @@ class _CarteActivite extends StatelessWidget {
   final ActiviteCatalogue activite;
   final List<ActiviteCatalogue> toutes;
 
-  void _ouvrir(BuildContext context, ArticleCatalogue article) {
+  void _ouvrirArticle(BuildContext context, ArticleCatalogue article) {
     Navigator.of(context).push(MaterialPageRoute<void>(
       fullscreenDialog: true,
       builder: (_) => PageArticle(article: article, activites: toutes),
     ));
   }
 
+  void _modifierCategorie(BuildContext context) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => PageActivite(activite: activite, estNouvelle: false),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final couleurs = theme.colorScheme;
     final a = activite;
     final avecStock = _stockObligatoire(a.poste);
+    final accent = _couleurHex(a.couleur);
 
     return Card(
       margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(children: [
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // ── En-tête colorée ────────────────────────────────────────────
+          Container(
+            decoration: BoxDecoration(
+              color: accent.withOpacity(0.12),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+            ),
+            padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+            child: Row(children: [
+              // Badge icône
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: accent.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                alignment: Alignment.center,
+                child: Text(a.icone, style: const TextStyle(fontSize: 22)),
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(a.nom, style: theme.textTheme.titleMedium),
+                    Text(a.nom,
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(color: accent, fontWeight: FontWeight.w700)),
                     Text(
                       '${a.libellePoste} · '
-                      '${a.visibleService ? 'vendu par les serveuses' : 'vente au comptoir uniquement'}',
-                      style: theme.textTheme.bodySmall,
+                      '${a.visibleService ? 'serveuses' : 'comptoir uniquement'}',
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: couleurs.onSurface.withOpacity(0.6)),
                     ),
                   ],
                 ),
               ),
+              // Modifier la catégorie
+              IconButton(
+                icon: const Icon(Icons.tune_outlined),
+                tooltip: 'Modifier la catégorie',
+                onPressed: () => _modifierCategorie(context),
+              ),
+              // Ajouter un article
               TextButton.icon(
-                onPressed: () =>
-                    _ouvrir(context, ArticleCatalogue(activiteId: a.id, nom: '', prix: 0)),
-                icon: const Icon(Icons.add),
+                onPressed: () => _ouvrirArticle(
+                    context, ArticleCatalogue(activiteId: a.id, nom: '', prix: 0)),
+                icon: const Icon(Icons.add, size: 18),
                 label: const Text('Ajouter'),
+                style: TextButton.styleFrom(foregroundColor: accent),
               ),
             ]),
-            const Divider(),
-            if (a.articles.isEmpty)
-              const Padding(padding: EdgeInsets.all(8), child: Text('Aucun article.'))
-            else
-              for (final p in a.articles)
-                ListTile(
-                  dense: true,
-                  contentPadding: const EdgeInsets.only(right: 8),
-                  leading: ImageProduit(url: p.imageUrl, activite: a.nom, taille: 40, rayon: 8),
-                  onTap: () => _ouvrir(context, p),
-                  title: Text(
-                    p.nom,
-                    style: TextStyle(
-                        decoration: p.enVente ? null : TextDecoration.lineThrough),
-                  ),
-                  subtitle: Text([
-                    if (!p.enVente) 'hors vente',
-                    // Badge stock pour Bar & Glacier
-                    if (avecStock || p.suiviStock)
-                      'stock : ${p.stock}${p.stock == 0 ? ' ⚠️' : ''}',
-                    // Marge si prix d'achat renseigné
-                    if (p.prixAchat > 0) 'marge : ${p.margePct} %',
-                  ].join(' · ')),
-                  trailing: Text(
-                    Fcfa.formater(p.prix),
-                    style: theme.textTheme.titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
+          ),
+          // ── Articles ───────────────────────────────────────────────────
+          Padding(
+            padding: const EdgeInsets.fromLTRB(0, 0, 0, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (a.articles.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: Text('Aucun article.'),
+                  )
+                else
+                  for (final p in a.articles)
+                    ListTile(
+                      dense: true,
+                      contentPadding:
+                          const EdgeInsets.only(left: 16, right: 8),
+                      leading:
+                          ImageProduit(url: p.imageUrl, activite: a.nom, taille: 40, rayon: 8),
+                      onTap: () => _ouvrirArticle(context, p),
+                      title: Text(
+                        p.nom,
+                        style: TextStyle(
+                            decoration:
+                                p.enVente ? null : TextDecoration.lineThrough),
+                      ),
+                      subtitle: Text([
+                        if (!p.enVente) 'hors vente',
+                        if (avecStock || p.suiviStock)
+                          'stock : ${p.stock}${p.stock == 0 ? ' ⚠️' : ''}',
+                        if (p.prixAchat > 0) 'marge : ${p.margePct} %',
+                      ].join(' · ')),
+                      trailing: Text(
+                        Fcfa.formater(p.prix),
+                        style: theme.textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Page plein écran : créer / modifier une catégorie
+// ---------------------------------------------------------------------------
+
+/// Palette de couleurs proposées pour les catégories.
+const _paletteCouleursActivite = [
+  '#F44336', '#E91E63', '#9C27B0', '#3F51B5',
+  '#2196F3', '#00BCD4', '#009688', '#4CAF50',
+  '#FF9800', '#FF5722', '#795548', '#607D8B',
+];
+
+/// Emojis proposés pour les catégories.
+const _emojisActivite = [
+  '🍔', '🍕', '🍝', '🍗', '🥩', '🌮', '🥗', '🥙', '🍜', '🍛', '🍲',
+  '🍹', '🍺', '☕', '🧃', '🥤', '🍷', '🧋', '🍸', '🍶',
+  '🍦', '🍰', '🧁', '🍫', '🍮',
+  '🔥', '🛒', '⭐', '🍽️', '🎯',
+];
+
+class PageActivite extends ConsumerStatefulWidget {
+  const PageActivite({super.key, required this.activite, required this.estNouvelle});
+
+  final ActiviteCatalogue activite;
+  final bool estNouvelle;
+
+  @override
+  ConsumerState<PageActivite> createState() => _PageActiviteState();
+}
+
+class _PageActiviteState extends ConsumerState<PageActivite> {
+  late final _nom = TextEditingController(
+      text: widget.estNouvelle ? '' : widget.activite.nom);
+  late String _poste = widget.activite.poste;
+  late bool _visibleService = widget.activite.visibleService;
+  late String _icone = widget.activite.icone;
+  late String _couleur = widget.activite.couleur;
+
+  bool _envoi = false;
+
+  bool get _nouveau => widget.estNouvelle;
+
+  bool get _valide => _nom.text.trim().length >= 2 && !_envoi;
+
+  @override
+  void dispose() {
+    _nom.dispose();
+    super.dispose();
+  }
+
+  Future<void> _enregistrer() async {
+    if (!_valide) return;
+    setState(() => _envoi = true);
+    final ok = await executerAction(
+      context,
+      ref,
+      () => ref.read(actionsManagerProvider).enregistrerActivite(FicheActivite(
+            id: _nouveau ? null : widget.activite.id,
+            nom: _nom.text.trim(),
+            poste: _poste,
+            visibleService: _visibleService,
+            icone: _icone,
+            couleur: _couleur,
+          )),
+      messageSucces: _nouveau
+          ? 'Catégorie « ${_nom.text.trim()} » créée'
+          : 'Catégorie enregistrée',
+    );
+    if (!mounted) return;
+    setState(() => _envoi = false);
+    if (ok) Navigator.pop(context);
+  }
+
+  Future<void> _supprimer() async {
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Supprimer « ${widget.activite.nom} » ?'),
+        content: const Text(
+            'La catégorie sera supprimée définitivement. '
+            'Tous ses articles doivent être supprimés ou déplacés au préalable.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Retour')),
+          FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (confirme != true || !mounted) return;
+    setState(() => _envoi = true);
+    final ok = await executerAction(
+      context,
+      ref,
+      () => ref.read(actionsManagerProvider).supprimerActivite(widget.activite),
+    );
+    if (!mounted) return;
+    setState(() => _envoi = false);
+    if (ok) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final couleurs = theme.colorScheme;
+    final accent = _couleurHex(_couleur);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_nouveau ? 'Nouvelle catégorie' : 'Modifier la catégorie'),
+        leading: IconButton(
+          icon: const Icon(Icons.close),
+          onPressed: () => Navigator.pop(context),
+        ),
+        actions: [
+          if (!_nouveau)
+            IconButton(
+              icon: Icon(Icons.delete_outline, color: couleurs.error),
+              tooltip: 'Supprimer',
+              onPressed: _envoi ? null : _supprimer,
+            ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // ── Aperçu ──────────────────────────────────────────────────
+            Center(
+              child: Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  color: accent.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(18),
                 ),
+                alignment: Alignment.center,
+                child: Text(_icone, style: const TextStyle(fontSize: 38)),
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // ── Nom ──────────────────────────────────────────────────────
+            TextField(
+              controller: _nom,
+              autofocus: _nouveau,
+              maxLength: 100,
+              textInputAction: TextInputAction.next,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                labelText: 'Nom de la catégorie',
+                hintText: 'ex. Pizzeria, Grillades, Shisha…',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // ── Poste de préparation ─────────────────────────────────────
+            DropdownButtonFormField<String>(
+              initialValue: _poste,
+              decoration: const InputDecoration(
+                labelText: 'Poste de préparation',
+                border: OutlineInputBorder(),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'cuisine', child: Text('Cuisine')),
+                DropdownMenuItem(value: 'bar',     child: Text('Bar')),
+                DropdownMenuItem(value: 'glacier', child: Text('Glacier')),
+                DropdownMenuItem(value: 'grill',   child: Text('Grill / Brochettier')),
+                DropdownMenuItem(value: 'aucun',   child: Text('Sans préparation')),
+              ],
+              onChanged: (v) => setState(() => _poste = v ?? _poste),
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Visible par les serveuses'),
+              subtitle: const Text('Peut être commandé depuis l\'écran de prise de commande'),
+              value: _visibleService,
+              onChanged: (v) => setState(() => _visibleService = v),
+            ),
+            const Divider(height: 32),
+
+            // ── Icône ────────────────────────────────────────────────────
+            Text('Icône', style: theme.textTheme.labelLarge),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final e in _emojisActivite)
+                  GestureDetector(
+                    onTap: () => setState(() => _icone = e),
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: _icone == e
+                            ? accent.withOpacity(0.25)
+                            : couleurs.surface,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: _icone == e ? accent : couleurs.outlineVariant,
+                          width: _icone == e ? 2 : 1,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(e, style: const TextStyle(fontSize: 22)),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 24),
+
+            // ── Couleur ──────────────────────────────────────────────────
+            Text('Couleur d\'accent', style: theme.textTheme.labelLarge),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final c in _paletteCouleursActivite)
+                  GestureDetector(
+                    onTap: () => setState(() => _couleur = c),
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: _couleurHex(c),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: _couleur == c
+                              ? couleurs.onSurface
+                              : Colors.transparent,
+                          width: 2.5,
+                        ),
+                        boxShadow: _couleur == c
+                            ? [BoxShadow(color: _couleurHex(c).withOpacity(0.5), blurRadius: 6)]
+                            : null,
+                      ),
+                      child: _couleur == c
+                          ? const Icon(Icons.check, color: Colors.white, size: 20)
+                          : null,
+                    ),
+                  ),
+              ],
+            ),
           ],
+        ),
+      ),
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+        child: FilledButton.icon(
+          onPressed: _valide ? _enregistrer : null,
+          icon: _envoi
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              : const Icon(Icons.check),
+          label: Text(_nouveau ? 'Créer la catégorie' : 'Enregistrer'),
         ),
       ),
     );

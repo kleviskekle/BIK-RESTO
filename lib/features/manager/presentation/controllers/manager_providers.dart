@@ -186,6 +186,22 @@ class ActionsManager {
   Future<ResultatCloture> cloturer(SessionCaisse s, int montantReel) =>
       _puisActualiser(() => _ref.read(managerRepositoryProvider).cloturer(s.id, montantReel));
 
+  Future<String> enregistrerActivite(FicheActivite f) async {
+    try {
+      return await _ref.read(managerRepositoryProvider).enregistrerActivite(f);
+    } finally {
+      _catalogueModifie(_ref);
+    }
+  }
+
+  Future<void> supprimerActivite(ActiviteCatalogue a) async {
+    try {
+      await _ref.read(managerRepositoryProvider).supprimerActivite(a.id);
+    } finally {
+      _catalogueModifie(_ref);
+    }
+  }
+
   Future<void> enregistrerArticle(ArticleCatalogue a) async {
     try {
       await _ref.read(managerRepositoryProvider).enregistrerArticle(a);
