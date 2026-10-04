@@ -4,9 +4,12 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/di/providers.dart';
 import '../../../../core/errors/failures.dart';
+import '../../../../core/printing/imprimante_config.dart';
+import '../../../../core/printing/ticket_printer.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/fcfa.dart';
 import 'package:resto_manager/shared/domain/mode_paiement.dart';
+import '../../../auth/presentation/controllers/session_controller.dart';
 import '../../domain/entities/commande.dart';
 import 'package:resto_manager/shared/domain/statut_commande.dart';
 import 'package:resto_manager/shared/domain/type_commande.dart';
@@ -233,6 +236,19 @@ class _BoutonEncaisser extends ConsumerWidget {
         ..showSnackBar(SnackBar(
           content: Text('💰 Commande #${c.numero ?? '–'} encaissée (${mode.libelle}) · ${Fcfa.formater(c.total)}'),
         ));
+      if (ref.read(autoImpressionProvider) && c.lignes.isNotEmpty) {
+        final etat = ref.read(sessionControllerProvider).valueOrNull;
+        final nom = etat is EmployeConnecte ? etat.restaurant.nom : 'BIK Resto';
+        TicketPrinter.imprimerTicketCaisseManager(
+          imprimante: ref.read(imprimanteProvider),
+          nomEtablissement: nom,
+          numeroCommande: '${c.numero ?? ''}',
+          lignes: [for (final l in c.lignes) (produit: l.$2, quantite: l.$1, prixUnitaire: 0)],
+          total: c.total,
+          modePaiement: mode.code,
+          date: DateTime.now(),
+        ).ignore();
+      }
     } on Failure catch (f) {
       messager.showSnackBar(SnackBar(content: Text(f.message)));
     } finally {

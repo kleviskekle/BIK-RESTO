@@ -5,6 +5,8 @@ import 'package:resto_manager/shared/domain/mode_paiement.dart';
 import 'package:resto_manager/shared/domain/type_commande.dart';
 
 import '../../../../core/errors/failures.dart';
+import '../../../../core/printing/imprimante_config.dart';
+import '../../../../core/printing/ticket_printer.dart';
 import '../../../../core/utils/fcfa.dart';
 import '../../../auth/domain/entities/role_employe.dart';
 import '../../../auth/presentation/controllers/session_controller.dart';
@@ -30,10 +32,11 @@ class _ValidationCommandeSheetState extends ConsumerState<ValidationCommandeShee
   /// Vente directe du brochettier : mode de paiement reçu (espèces par défaut).
   ModePaiement _mode = ModePaiement.espece;
 
-  /// Vente directe : brochettier, ou panier sans aucun article à préparer.
+  /// Vente directe : brochettier ou panier sans préparation.
   bool get _venteDirecte {
     final s = ref.read(sessionControllerProvider).valueOrNull;
-    return (s is EmployeConnecte && s.employe.role == RoleEmploye.brochettier) ||
+    if (s is! EmployeConnecte) return false;
+    return s.employe.role == RoleEmploye.brochettier ||
         ref.read(panierProvider).venteDirecte;
   }
 
@@ -45,10 +48,29 @@ class _ValidationCommandeSheetState extends ConsumerState<ValidationCommandeShee
       _erreur = null;
     });
     try {
-      final creee =
-          await ref.read(panierProvider.notifier).envoyer(modePaiement: _venteDirecte ? _mode : null);
+      final estVenteDirecte = _venteDirecte;
+      final panierAvant = ref.read(panierProvider);
+      final modeAvant = _mode;
+      final creee = await ref.read(panierProvider.notifier).envoyer(
+          modePaiement: estVenteDirecte ? modeAvant : null);
       HapticFeedback.mediumImpact();
       if (mounted) Navigator.pop(context, creee);
+      if (estVenteDirecte && ref.read(autoImpressionProvider)) {
+        final etat = ref.read(sessionControllerProvider).valueOrNull;
+        final nom = etat is EmployeConnecte ? etat.restaurant.nom : 'BIK Resto';
+        TicketPrinter.imprimerTicketCaisseManager(
+          imprimante: ref.read(imprimanteProvider),
+          nomEtablissement: nom,
+          numeroCommande: '${creee.numero ?? ''}',
+          lignes: [
+            for (final l in panierAvant.lignes)
+              (produit: l.produit.nom, quantite: l.quantite, prixUnitaire: l.produit.prix),
+          ],
+          total: panierAvant.total,
+          modePaiement: modeAvant.code,
+          date: DateTime.now(),
+        ).ignore();
+      }
     } on SessionExpireeFailure catch (f) {
       if (mounted) Navigator.pop(context);
       messager.showSnackBar(SnackBar(content: Text(f.message)));
