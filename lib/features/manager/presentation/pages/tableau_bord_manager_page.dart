@@ -125,7 +125,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
       if (_commandesVues.add(c.id)) {
         // Priorité au flag serveur ; fallback sur historique local
         final dejaImprime = c.dejaImprime || historique.estImprime(c.id);
-        if (!estPremiere && !c.annulee && !dejaImprime) {
+        if (!estPremiere && !dejaImprime) {
           _imprimerTicket(c);
         }
       }

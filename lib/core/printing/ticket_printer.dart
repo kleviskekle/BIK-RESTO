@@ -463,16 +463,8 @@ abstract final class TicketPrinter {
         ),
         pw.SizedBox(height: 2),
         pw.Text(_libelleMode(modePaiement), style: const pw.TextStyle(fontSize: 10)),
-        pw.SizedBox(height: 10),
-        // ── QR Code ───────────────────────────────────────────────────────────
-        pw.BarcodeWidget(
-          barcode: pw.Barcode.qrCode(),
-          data: numero,
-          width: 72,
-          height: 72,
-        ),
-        pw.SizedBox(height: 6),
         // ── Message de fin ────────────────────────────────────────────────────
+        pw.SizedBox(height: 10),
         pw.Text(
           'Merci pour votre achat\nque Dieu vous bénisse !',
           style: const pw.TextStyle(fontSize: 9),
@@ -591,16 +583,8 @@ abstract final class TicketPrinter {
         ),
         pw.SizedBox(height: 2),
         pw.Text(_libelleMode(modePaiement), style: const pw.TextStyle(fontSize: 10)),
-        pw.SizedBox(height: 10),
-        // ── QR Code ───────────────────────────────────────────────────────────
-        pw.BarcodeWidget(
-          barcode: pw.Barcode.qrCode(),
-          data: numero,
-          width: 72,
-          height: 72,
-        ),
-        pw.SizedBox(height: 6),
         // ── Message de fin ────────────────────────────────────────────────────
+        pw.SizedBox(height: 10),
         pw.Text(
           'Merci pour votre achat\nque Dieu vous bénisse !',
           style: const pw.TextStyle(fontSize: 9),
