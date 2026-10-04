@@ -403,19 +403,16 @@ class _CarteState extends ConsumerState<_Carte> {
       }
 
       if (!_ficheOuverte) {
-        // Aucune fiche ouverte : ouvrir la fiche du produit scanné.
         _afficherProduitScan(produit);
       } else if (_ficheActuelle?.id != produit.id) {
-        // Fiche d'un autre produit déjà ouverte : confirmer via SnackBar
-        // (évite d'empiler les bottom sheets).
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(
-            content: Text('+ ${produit.nom}  ·  ${Fcfa.formater(produit.prix)}'),
-            duration: const Duration(seconds: 2),
-          ));
+        // Produit différent : fermer la fiche courante, ouvrir celle du nouveau.
+        // (évite que le SnackBar soit caché derrière le bottom sheet)
+        Navigator.of(context).pop();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _afficherProduitScan(produit);
+        });
       }
-      // Même produit : la fiche se rafraîchit seule via ref.watch(panierProvider).
+      // Même produit : la fiche se rafraîchit via ref.watch(panierProvider).
       return;
     }
 
@@ -439,6 +436,10 @@ class _CarteState extends ConsumerState<_Carte> {
 
   Future<void> _afficherProduitScan(Produit produit) async {
     HapticFeedback.mediumImpact();
+    // Libérer le focus du TextField de recherche : en Flutter web, un <input>
+    // DOM focusé intercepte les événements clavier avant HardwareKeyboard,
+    // ce qui empêche le scanner d'être détecté pendant que la fiche est ouverte.
+    FocusManager.instance.primaryFocus?.unfocus();
     _ficheOuverte = true;
     _ficheActuelle = produit;
     await showModalBottomSheet<void>(
@@ -447,7 +448,9 @@ class _CarteState extends ConsumerState<_Carte> {
       backgroundColor: Colors.transparent,
       builder: (_) => _FicheProduitScan(produit: produit),
     );
-    if (mounted) {
+    // Cleanup uniquement si cette fiche est encore la fiche active
+    // (évite d'écraser l'état d'une fiche ouverte par un scan suivant).
+    if (mounted && _ficheActuelle?.id == produit.id) {
       _ficheOuverte = false;
       _ficheActuelle = null;
     }
