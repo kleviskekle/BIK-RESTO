@@ -11,7 +11,6 @@ import '../../../../core/printing/ticket_printer.dart';
 import '../../../../core/utils/fcfa.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../shared/domain/alertes_commandes.dart';
-import '../../../../shared/widgets/notifications.dart';
 import '../../domain/entities/manager_entities.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../features/auth/presentation/controllers/session_controller.dart';
@@ -29,6 +28,7 @@ import '../widgets/vue_commandes.dart';
 import '../widgets/vue_personnel.dart';
 import '../widgets/vue_rapport.dart';
 import '../widgets/vue_tableau_bord.dart';
+import '../widgets/verrou_commande_prete_manager.dart';
 import '../widgets/vue_impressions.dart';
 import '../widgets/vue_taches.dart';
 import '../widgets/vue_tendances.dart';
@@ -68,6 +68,8 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
   final _detecteur = DetecteurTransitions();
   final _commandesVues = <String>{};
   bool _premiereCharge = true;
+  final _pretesNotifiees = <String>{};
+  final _pretesEnAttente = <CommandeManager>[];
 
   @override
   void initState() {
@@ -95,20 +97,15 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
     final sons = ref.read(alertesSonoresProvider);
     sons.sonnerie();
     sons.vibrer();
-    afficherBandeau(
-      context,
-      icone: Icons.room_service,
-      couleur: Neon.emeraude,
-      message: pretes.length == 1
-          ? '${pretes.single.libelleNumero} prête, en attente de service'
-          : '${pretes.length} commandes prêtes, en attente de service',
-      action: 'Voir',
-      onAction: () {
-        ref.read(filtreCommandesProvider.notifier).state = FiltreCommandes.enCuisine;
-        setState(() => _section = 1);
-      },
-      duree: const Duration(seconds: 8),
-    );
+    final toutesCommandes =
+        ref.read(commandesManagerProvider).valueOrNull ?? [];
+    final nouvelles = <CommandeManager>[];
+    for (final a in pretes) {
+      if (!_pretesNotifiees.add(a.id)) continue;
+      final cmd = toutesCommandes.where((c) => c.id == a.id).firstOrNull;
+      if (cmd != null) nouvelles.add(cmd);
+    }
+    if (nouvelles.isNotEmpty) setState(() => _pretesEnAttente.addAll(nouvelles));
   }
 
   /// Détecte les nouvelles commandes (Realtime) et déclenche l'impression
@@ -304,7 +301,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
 
     final contenu = contenuSection(sectionSafe);
 
-    return ConfirmationSortie(
+    final page = ConfirmationSortie(
       onRetour: sectionSafe != 0
           ? () => setState(() => _section = 0)
           : retourVersAccueil(context, ref, Routes.manager),
@@ -403,6 +400,18 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
               : contenu,
         ),
       ),
+    );
+
+    if (_pretesEnAttente.isEmpty) return page;
+    return Stack(
+      children: [
+        page,
+        VerrouCommandePreteManager(
+          commande: _pretesEnAttente.first,
+          enAttente: _pretesEnAttente.length,
+          onDismiss: () => setState(() => _pretesEnAttente.removeAt(0)),
+        ),
+      ],
     );
   }
 }
