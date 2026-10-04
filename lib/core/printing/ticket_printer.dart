@@ -43,6 +43,7 @@ abstract final class TicketPrinter {
     final pdf = pw.Document();
     pdf.addPage(pw.Page(
       pageFormat: _format80,
+      orientation: pw.PageOrientation.portrait,
       build: (_) => _cuisinieTicket(
         etablissement: nomEtablissement,
         numero: numeroCommande,
@@ -70,6 +71,7 @@ abstract final class TicketPrinter {
     final pdf = pw.Document();
     pdf.addPage(pw.Page(
       pageFormat: _format58,
+      orientation: pw.PageOrientation.portrait,
       build: (_) => _caisseTicket(
         etablissement: nomEtablissement,
         numero: numeroCommande,
@@ -97,6 +99,7 @@ abstract final class TicketPrinter {
     final pdf = pw.Document();
     pdf.addPage(pw.Page(
       pageFormat: _format58,
+      orientation: pw.PageOrientation.portrait,
       build: (_) => _caisseTicketManager(
         etablissement: nomEtablissement,
         numero: numeroCommande,
@@ -127,6 +130,7 @@ abstract final class TicketPrinter {
     final pdf = pw.Document();
     pdf.addPage(pw.Page(
       pageFormat: _format80,
+      orientation: pw.PageOrientation.portrait,
       build: (_) => _cuisinieTicketManager(
         etablissement: nomEtablissement,
         numero: numeroCommande,
@@ -363,39 +367,90 @@ abstract final class TicketPrinter {
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.center,
       children: [
-        pw.Text(etablissement,
-            style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+        // ── En-tête ──────────────────────────────────────────────────────────
+        pw.Text(
+          'LA CAPITALE',
+          style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
+          textAlign: pw.TextAlign.center,
+        ),
         pw.SizedBox(height: 2),
-        pw.Text('TICKET DE CAISSE', style: const pw.TextStyle(fontSize: 10)),
-        pw.Text('${_ddmmyyyy(date)} ${_hhmm(date)}',
-            style: const pw.TextStyle(fontSize: 9)),
-        pw.SizedBox(height: 4),
-        pw.Text('Commande #$numero',
-            style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
-        pw.SizedBox(height: 6),
+        pw.Text('+228 97 39 58 16 / 97 28 14 14',
+            style: const pw.TextStyle(fontSize: 9), textAlign: pw.TextAlign.center),
+        pw.Text('Caisse N°1 : Gérant',
+            style: const pw.TextStyle(fontSize: 9), textAlign: pw.TextAlign.center),
         pw.Divider(thickness: 0.5),
-        // Lignes
+        // ── Infos commande (2 colonnes) ───────────────────────────────────────
+        pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          children: [
+            pw.Text('Billet N° : $numero', style: const pw.TextStyle(fontSize: 9)),
+            pw.Text(_ddmmyyyy(date), style: const pw.TextStyle(fontSize: 9)),
+          ],
+        ),
+        pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          children: [
+            pw.Text('', style: const pw.TextStyle(fontSize: 9)),
+            pw.Text(_hhmm(date), style: const pw.TextStyle(fontSize: 9)),
+          ],
+        ),
+        pw.SizedBox(height: 4),
+        pw.Divider(thickness: 0.5),
+        // ── En-tête tableau ───────────────────────────────────────────────────
+        pw.Row(
+          children: [
+            pw.Expanded(
+                flex: 5,
+                child: pw.Text('Article',
+                    style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold))),
+            pw.Container(
+                width: 18,
+                child: pw.Text('Qté',
+                    style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+                    textAlign: pw.TextAlign.center)),
+            pw.Expanded(
+                flex: 3,
+                child: pw.Text('P.U.',
+                    style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+                    textAlign: pw.TextAlign.right)),
+            pw.Expanded(
+                flex: 3,
+                child: pw.Text('Total',
+                    style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+                    textAlign: pw.TextAlign.right)),
+          ],
+        ),
+        pw.Divider(thickness: 0.5),
+        // ── Lignes articles ───────────────────────────────────────────────────
         for (final l in lignes)
           pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(vertical: 2),
+            padding: const pw.EdgeInsets.symmetric(vertical: 1),
             child: pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
                 pw.Expanded(
-                  child: pw.Text(
-                    '${l.quantite} x ${l.produit.nom}',
-                    style: const pw.TextStyle(fontSize: 10),
-                  ),
-                ),
-                pw.Text(
-                  _fmt(l.sousTotal),
-                  style: const pw.TextStyle(fontSize: 10),
-                ),
+                    flex: 5,
+                    child: pw.Text(l.produit.nom, style: const pw.TextStyle(fontSize: 9))),
+                pw.Container(
+                    width: 18,
+                    child: pw.Text('${l.quantite}',
+                        style: const pw.TextStyle(fontSize: 9),
+                        textAlign: pw.TextAlign.center)),
+                pw.Expanded(
+                    flex: 3,
+                    child: pw.Text(_fmt(l.produit.prix),
+                        style: const pw.TextStyle(fontSize: 9),
+                        textAlign: pw.TextAlign.right)),
+                pw.Expanded(
+                    flex: 3,
+                    child: pw.Text(_fmt(l.sousTotal),
+                        style: const pw.TextStyle(fontSize: 9),
+                        textAlign: pw.TextAlign.right)),
               ],
             ),
           ),
         pw.Divider(thickness: 0.5),
         pw.SizedBox(height: 4),
+        // ── Total & paiement ──────────────────────────────────────────────────
         pw.Row(
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
@@ -405,12 +460,24 @@ abstract final class TicketPrinter {
                 style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
           ],
         ),
-        pw.SizedBox(height: 4),
+        pw.SizedBox(height: 2),
         pw.Text(_libelleMode(modePaiement), style: const pw.TextStyle(fontSize: 10)),
-        pw.SizedBox(height: 8),
-        pw.Center(
-          child: pw.Text('Merci de votre visite !', style: const pw.TextStyle(fontSize: 9)),
+        pw.SizedBox(height: 10),
+        // ── QR Code ───────────────────────────────────────────────────────────
+        pw.BarcodeWidget(
+          barcode: pw.Barcode.qrCode(),
+          data: numero,
+          width: 72,
+          height: 72,
         ),
+        pw.SizedBox(height: 6),
+        // ── Message de fin ────────────────────────────────────────────────────
+        pw.Text(
+          'Merci pour votre achat\nque Dieu vous bénisse !',
+          style: const pw.TextStyle(fontSize: 9),
+          textAlign: pw.TextAlign.center,
+        ),
+        pw.SizedBox(height: 12),
       ],
     );
   }
@@ -426,39 +493,92 @@ abstract final class TicketPrinter {
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.center,
       children: [
-        pw.Text(etablissement,
-            style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+        // ── En-tête ──────────────────────────────────────────────────────────
+        pw.Text(
+          'LA CAPITALE',
+          style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
+          textAlign: pw.TextAlign.center,
+        ),
         pw.SizedBox(height: 2),
-        pw.Text('TICKET DE CAISSE', style: const pw.TextStyle(fontSize: 10)),
-        pw.Text('${_ddmmyyyy(date)} ${_hhmm(date)}',
-            style: const pw.TextStyle(fontSize: 9)),
-        pw.SizedBox(height: 4),
-        pw.Text('Commande #$numero',
-            style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
-        pw.SizedBox(height: 6),
+        pw.Text('+228 97 39 58 16 / 97 28 14 14',
+            style: const pw.TextStyle(fontSize: 9), textAlign: pw.TextAlign.center),
+        pw.Text('Caisse N°1 : Gérant',
+            style: const pw.TextStyle(fontSize: 9), textAlign: pw.TextAlign.center),
         pw.Divider(thickness: 0.5),
+        // ── Infos commande (2 colonnes) ───────────────────────────────────────
+        pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          children: [
+            pw.Text('Billet N° : $numero', style: const pw.TextStyle(fontSize: 9)),
+            pw.Text(_ddmmyyyy(date), style: const pw.TextStyle(fontSize: 9)),
+          ],
+        ),
+        pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          children: [
+            pw.Text('', style: const pw.TextStyle(fontSize: 9)),
+            pw.Text(_hhmm(date), style: const pw.TextStyle(fontSize: 9)),
+          ],
+        ),
+        pw.SizedBox(height: 4),
+        pw.Divider(thickness: 0.5),
+        // ── En-tête tableau ───────────────────────────────────────────────────
+        pw.Row(
+          children: [
+            pw.Expanded(
+                flex: 5,
+                child: pw.Text('Article',
+                    style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold))),
+            pw.Container(
+                width: 18,
+                child: pw.Text('Qté',
+                    style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+                    textAlign: pw.TextAlign.center)),
+            pw.Expanded(
+                flex: 3,
+                child: pw.Text('P.U.',
+                    style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+                    textAlign: pw.TextAlign.right)),
+            pw.Expanded(
+                flex: 3,
+                child: pw.Text('Total',
+                    style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+                    textAlign: pw.TextAlign.right)),
+          ],
+        ),
+        pw.Divider(thickness: 0.5),
+        // ── Lignes articles ───────────────────────────────────────────────────
         for (final l in lignes)
           pw.Padding(
-            padding: const pw.EdgeInsets.symmetric(vertical: 2),
+            padding: const pw.EdgeInsets.symmetric(vertical: 1),
             child: pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
                 pw.Expanded(
-                  child: pw.Text(
-                    '${l.quantite} x ${l.produit}',
-                    style: const pw.TextStyle(fontSize: 10),
-                  ),
-                ),
-                        if (l.prixUnitaire > 0)
-                  pw.Text(
-                    _fmt(l.quantite * l.prixUnitaire),
-                    style: const pw.TextStyle(fontSize: 10),
-                  ),
+                    flex: 5,
+                    child: pw.Text(l.produit, style: const pw.TextStyle(fontSize: 9))),
+                pw.Container(
+                    width: 18,
+                    child: pw.Text('${l.quantite}',
+                        style: const pw.TextStyle(fontSize: 9),
+                        textAlign: pw.TextAlign.center)),
+                pw.Expanded(
+                    flex: 3,
+                    child: pw.Text(
+                        l.prixUnitaire > 0 ? _fmt(l.prixUnitaire) : '-',
+                        style: const pw.TextStyle(fontSize: 9),
+                        textAlign: pw.TextAlign.right)),
+                pw.Expanded(
+                    flex: 3,
+                    child: pw.Text(
+                        l.prixUnitaire > 0 ? _fmt(l.quantite * l.prixUnitaire) : '-',
+                        style: const pw.TextStyle(fontSize: 9),
+                        textAlign: pw.TextAlign.right)),
               ],
             ),
           ),
         pw.Divider(thickness: 0.5),
         pw.SizedBox(height: 4),
+        // ── Total & paiement ──────────────────────────────────────────────────
         pw.Row(
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
@@ -468,12 +588,24 @@ abstract final class TicketPrinter {
                 style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
           ],
         ),
-        pw.SizedBox(height: 4),
+        pw.SizedBox(height: 2),
         pw.Text(_libelleMode(modePaiement), style: const pw.TextStyle(fontSize: 10)),
-        pw.SizedBox(height: 8),
-        pw.Center(
-          child: pw.Text('Merci de votre visite !', style: const pw.TextStyle(fontSize: 9)),
+        pw.SizedBox(height: 10),
+        // ── QR Code ───────────────────────────────────────────────────────────
+        pw.BarcodeWidget(
+          barcode: pw.Barcode.qrCode(),
+          data: numero,
+          width: 72,
+          height: 72,
         ),
+        pw.SizedBox(height: 6),
+        // ── Message de fin ────────────────────────────────────────────────────
+        pw.Text(
+          'Merci pour votre achat\nque Dieu vous bénisse !',
+          style: const pw.TextStyle(fontSize: 9),
+          textAlign: pw.TextAlign.center,
+        ),
+        pw.SizedBox(height: 12),
       ],
     );
   }
