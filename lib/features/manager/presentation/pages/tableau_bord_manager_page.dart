@@ -29,6 +29,7 @@ import '../widgets/vue_commandes.dart';
 import '../widgets/vue_personnel.dart';
 import '../widgets/vue_rapport.dart';
 import '../widgets/vue_tableau_bord.dart';
+import '../widgets/vue_impressions.dart';
 import '../widgets/vue_taches.dart';
 import '../widgets/vue_tendances.dart';
 
@@ -46,6 +47,7 @@ const _sections = [
   (Icons.summarize_outlined, Icons.summarize, 'Rapport mensuel'),         // 10
   (Icons.notifications_outlined, Icons.notifications, 'Alertes'),         // 11
   (Icons.assignment_outlined, Icons.assignment, 'Tâches d\'équipe'),       // 12
+  (Icons.print_outlined, Icons.print, 'Impressions'),                      // 13
 ];
 
 /// Interface 3 — Web manager : tableau de bord, commandes, caisses.
@@ -210,6 +212,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
 
     final connecte = ref.watch(tempsReelManagerProvider);
     final aEncaisser = ref.watch(tableauBordProvider).valueOrNull?.nbAEncaisser ?? 0;
+    final nbImpressions = ref.watch(nbCommandesJourProvider);
     final large = MediaQuery.sizeOf(context).width >= 900;
 
     final sectionSafe = _section.clamp(0, _sections.length - 1);
@@ -218,6 +221,9 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
       final icon = Icon(active ? _sections[i].$2 : _sections[i].$1);
       if (i == 1 && aEncaisser > 0) {
         return Badge(label: Text('$aEncaisser'), child: icon);
+      }
+      if (i == 13 && nbImpressions > 0) {
+        return Badge(label: Text('$nbImpressions'), child: icon);
       }
       return icon;
     }
@@ -261,7 +267,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
                           letterSpacing: 1.2,
                           color: Neon.gris)),
                 ),
-                for (final i in [4, 7, 11, 12])
+                for (final i in [4, 7, 11, 12, 13])
                   ListTile(
                     leading: Icon(sectionSafe == i ? _sections[i].$2 : _sections[i].$1),
                     title: Text(_sections[i].$3),
@@ -292,6 +298,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
       10 => const VueRapport(),
       11 => const VueAlertes(),
       12 => const VueTaches(),
+      13 => const VueImpressions(),
       _ => const VueTableauBord(),
     };
 
