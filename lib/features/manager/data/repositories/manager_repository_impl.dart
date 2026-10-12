@@ -18,6 +18,7 @@ import '../../domain/entities/catalogue_entities.dart';
 import '../../domain/entities/charges_fixes_entities.dart';
 import '../../domain/entities/manager_entities.dart';
 import '../../domain/entities/rapport_entities.dart';
+import '../../domain/entities/ventes_entities.dart';
 import '../../domain/repositories/manager_repository.dart';
 import '../models/manager_models.dart';
 
@@ -356,4 +357,11 @@ class ManagerRepositoryImpl implements ManagerRepository {
   @override
   Future<List<RemiseCaisseManager>> listeRemisesCaisse() => executerRequete(
       () async => _liste(await _rpc('liste_remises_caisse')).map(ManagerModels.remise).toList());
+
+  @override
+  Future<List<PeriodeVentes>> ventesHistorique(String granularite, {int? annee}) =>
+      executerRequete(() async => _liste(await _rpc('manager_ventes_historique', {
+            'p_granularite': granularite,
+            if (annee != null) 'p_annee': annee,
+          })).map(ManagerModels.periodeVentes).toList());
 }

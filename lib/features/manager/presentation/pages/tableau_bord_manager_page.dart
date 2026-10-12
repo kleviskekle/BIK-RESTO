@@ -36,6 +36,7 @@ import '../widgets/verrou_commande_prete_manager.dart';
 import '../widgets/vue_impressions.dart';
 import '../widgets/vue_taches.dart';
 import '../widgets/vue_tendances.dart';
+import '../widgets/vue_ventes.dart';
 
 const _sections = [
   (Icons.dashboard_outlined, Icons.dashboard, 'Tableau de bord'),        // 0
@@ -53,6 +54,7 @@ const _sections = [
   (Icons.assignment_outlined, Icons.assignment, 'Tâches d\'équipe'),       // 12
   (Icons.print_outlined, Icons.print, 'Impressions'),                      // 13
   (Icons.savings_outlined, Icons.savings, 'Remises caisse'),              // 14
+  (Icons.storefront_outlined, Icons.storefront, 'Ventes'),               // 15
 ];
 
 /// Interface 3 — Web manager : tableau de bord, commandes, caisses.
@@ -349,7 +351,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
                           letterSpacing: 1.2,
                           color: Neon.gris)),
                 ),
-                for (final i in [5, 6, 8, 9, 10])
+                for (final i in [5, 6, 8, 9, 10, 15])
                   ListTile(
                     leading: Icon(sectionSafe == i ? _sections[i].$2 : _sections[i].$1),
                     title: Text(_sections[i].$3),
@@ -406,6 +408,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
       12 => const VueTaches(),
       13 => const VueImpressions(),
       14 => const VueRemisesCaisse(),
+      15 => const VueVentes(),
       _ => const VueTableauBord(),
     };
 

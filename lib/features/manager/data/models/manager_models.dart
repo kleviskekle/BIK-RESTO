@@ -15,6 +15,7 @@ import '../../domain/entities/catalogue_entities.dart';
 import '../../domain/entities/charges_fixes_entities.dart';
 import '../../domain/entities/manager_entities.dart';
 import '../../domain/entities/rapport_entities.dart';
+import '../../domain/entities/ventes_entities.dart';
 
 int _fcfa(Object? v) => (v as num? ?? 0).round();
 
@@ -457,6 +458,15 @@ abstract final class ManagerModels {
         ca:       _fcfa(j['ca']),
         achats:   _fcfa(j['achats']),
         benefice: _fcfa(j['benefice']),
+      );
+
+  static PeriodeVentes periodeVentes(Map<String, dynamic> j) => PeriodeVentes(
+        label:        j['label'] as String? ?? '',
+        dateDebut:    DateTime.parse(j['date_debut'] as String),
+        ventes:       _fcfa(j['ventes']),
+        achats:       _fcfa(j['achats']),
+        marge:        _fcfa(j['marge']),
+        nbCommandes:  (j['nb_commandes'] as num? ?? 0).toInt(),
       );
 
   static Restaurant restaurant(Map<String, dynamic> j) =>

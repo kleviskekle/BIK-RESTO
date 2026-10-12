@@ -18,6 +18,7 @@ import '../../domain/entities/catalogue_entities.dart';
 import '../../domain/entities/charges_fixes_entities.dart';
 import '../../domain/entities/manager_entities.dart';
 import '../../domain/entities/rapport_entities.dart';
+import '../../domain/entities/ventes_entities.dart';
 
 /// Établissement actif dans le switcher multi-restaurant (null = le propre établissement).
 final restaurantActifManagerProvider = StateProvider.autoDispose<String?>((ref) => null);
@@ -474,3 +475,17 @@ final tendances30jProvider = FutureProvider.autoDispose<List<PointTendance>>((re
 final seuilsAlertesProvider = FutureProvider.autoDispose<SeuilsAlertes>(
   (ref) => ref.watch(managerRepositoryProvider).mesSeuils(),
 );
+
+// --- Module Ventes ---
+
+final granulariteVentesProvider =
+    StateProvider.autoDispose<GranulariteVentes>((ref) => GranulariteVentes.jour);
+
+final anneeVentesProvider =
+    StateProvider.autoDispose<int>((ref) => DateTime.now().year);
+
+final ventesHistoriqueProvider = FutureProvider.autoDispose<List<PeriodeVentes>>((ref) {
+  final g = ref.watch(granulariteVentesProvider);
+  final a = ref.watch(anneeVentesProvider);
+  return ref.watch(managerRepositoryProvider).ventesHistorique(g.code, annee: a);
+});

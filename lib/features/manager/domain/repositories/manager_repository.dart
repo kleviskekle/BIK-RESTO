@@ -13,6 +13,7 @@ import '../entities/catalogue_entities.dart';
 import '../entities/charges_fixes_entities.dart';
 import '../entities/manager_entities.dart';
 import '../entities/rapport_entities.dart';
+import '../entities/ventes_entities.dart';
 
 /// Toutes les méthodes lèvent une `Failure` en cas d'erreur.
 abstract interface class ManagerRepository {
@@ -168,4 +169,10 @@ abstract interface class ManagerRepository {
 
   /// Liste des 200 dernières remises de l'établissement (vue Manager).
   Future<List<RemiseCaisseManager>> listeRemisesCaisse();
+
+  // --- Module Ventes ---
+
+  /// Historique agrégé par [granularite] ('jour'|'semaine'|'mois'|'trimestre'|'annee').
+  /// [annee] null → année courante. Pour 'annee', retourne 5 ans glissants.
+  Future<List<PeriodeVentes>> ventesHistorique(String granularite, {int? annee});
 }
