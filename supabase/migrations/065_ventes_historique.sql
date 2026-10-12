@@ -57,7 +57,7 @@ begin
       ) g(d)
       left join public.commandes c
              on c.restaurant_id = v_rest_id
-            and c.statut = 'encaissee'
+            and c.statut <> 'annulee'
             and c.created_at::date = g.d
       left join public.lignes_commande lc on lc.commande_id = c.id
       group by g.d
@@ -95,7 +95,7 @@ begin
       ) g
       left join public.commandes c
              on c.restaurant_id = v_rest_id
-            and c.statut = 'encaissee'
+            and c.statut <> 'annulee'
             and c.created_at::date >= g.lundi
             and c.created_at::date <  g.lundi + 7
       left join public.lignes_commande lc on lc.commande_id = c.id
@@ -130,7 +130,7 @@ begin
       ) g(m)
       left join public.commandes c
              on c.restaurant_id = v_rest_id
-            and c.statut = 'encaissee'
+            and c.statut <> 'annulee'
             and date_trunc('month', c.created_at) = g.m
       left join public.lignes_commande lc on lc.commande_id = c.id
       group by g.m
@@ -164,7 +164,7 @@ begin
       ) g(t)
       left join public.commandes c
              on c.restaurant_id = v_rest_id
-            and c.statut = 'encaissee'
+            and c.statut <> 'annulee'
             and date_trunc('quarter', c.created_at) = g.t
       left join public.lignes_commande lc on lc.commande_id = c.id
       group by g.t
@@ -198,7 +198,7 @@ begin
       ) g(a)
       left join public.commandes c
              on c.restaurant_id = v_rest_id
-            and c.statut = 'encaissee'
+            and c.statut <> 'annulee'
             and date_trunc('year', c.created_at) = g.a
       left join public.lignes_commande lc on lc.commande_id = c.id
       group by g.a
