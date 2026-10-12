@@ -87,8 +87,9 @@ class PanierController extends AutoDisposeNotifier<Panier> {
     if (state.idCommande == panier.idCommande) {
       state = panier.suivant(_uuid.v4());
     }
-    ref.invalidate(produitsProvider); // stocks modifiés
+    ref.invalidate(produitsProvider);
     ref.invalidate(mesCommandesProvider);
     return creee;
   }
+
 }

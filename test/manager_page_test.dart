@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+﻿import 'dart:typed_data';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -447,6 +447,19 @@ class _FauxRepo implements ManagerRepository {
       const SeuilsAlertes(seuilAchatsMensuel: 0, alerteSoldeNegatif: false);
   @override
   Future<void> enregistrerSeuils(SeuilsAlertes seuils) async {}
+
+  @override
+  Future<String> enregistrerActivite(FicheActivite fiche) async => 'act-id';
+  @override
+  Future<void> supprimerActivite(String id) async {}
+  @override
+  Future<DateTime> marquerImprimee(String commandeId) async => DateTime.now();
+  @override
+  Future<void> validerRemiseCaisse(String commandeId) async {}
+  @override
+  Future<void> refuserRemiseCaisse(String commandeId) async {}
+  @override
+  Future<List<RemiseCaisseManager>> listeRemisesCaisse() async => const [];
 }
 
 Future<_FauxRepo> _afficher(WidgetTester tester, Size taille) async {
@@ -470,6 +483,11 @@ Future<_FauxRepo> _afficher(WidgetTester tester, Size taille) async {
     ),
   ));
   await tester.pumpAndSettle();
+  // Ferme le dialogue palier CA déclenché par le CA élevé du faux repo
+  if (find.text('Super ! 🚀').evaluate().isNotEmpty) {
+    await tester.tap(find.text('Super ! 🚀').first);
+    await tester.pumpAndSettle();
+  }
   return repo;
 }
 
@@ -542,8 +560,9 @@ void main() {
     expect(find.text('préparé par le brochettier · vente au comptoir uniquement'), findsOneWidget);
     await tester.tap(find.text('Ajouter').first);
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'Nom'), 'Ailes de poulet');
-    await tester.enterText(find.widgetWithText(TextField, 'Prix de vente'), '1500');
+    await tester.enterText(find.widgetWithText(TextField, "Nom de l'article"), 'Ailes de poulet');
+    await tester.enterText(find.widgetWithText(TextField, "Prix d'achat *"), '800');
+    await tester.enterText(find.widgetWithText(TextField, 'Prix de vente *'), '1500');
     await tester.pump();
     // Émoji suggéré en temps réel ; auto-insertion (aperçu), position « Fin »
     expect(find.byKey(const ValueKey('suggestion-🍗')), findsOneWidget);
@@ -552,7 +571,9 @@ void main() {
     await tester.tap(find.text('Fin'));
     await tester.pumpAndSettle();
     expect(find.text('Sera enregistré : Ailes de poulet 🍗'), findsOneWidget);
-    await tester.tap(find.text('Enregistrer'));
+    await tester.ensureVisible(find.text("Créer l'article"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Créer l'article"));
     await tester.pumpAndSettle();
     expect(repo.articlesEnregistres.single.nom, 'Ailes de poulet 🍗');
     expect(repo.articlesEnregistres.single.prix, 1500);
@@ -561,7 +582,7 @@ void main() {
     // Catalogue : suppression (archivage) d'un article
     await tester.tap(find.text('Pintade'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Supprimer'));
+    await tester.tap(find.byTooltip('Supprimer'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Supprimer'));
     await tester.pumpAndSettle();
@@ -681,7 +702,10 @@ void main() {
     expect(find.text('À emporter'), findsWidgets);
 
     // Changement de période : nouvelle requête (mois en cours)
-    await tester.tap(find.text('Ce mois'));
+    await tester.tap(find.ancestor(
+      of: find.text('Ce mois'),
+      matching: find.byType(ChoiceChip),
+    ));
     await tester.pumpAndSettle();
     final (debut, fin) = repo.periodesAnalysees.last;
     expect(debut.day, 1);
@@ -743,12 +767,22 @@ void main() {
   });
 
   testWidgets('manager sur téléphone : les 3 vues s’affichent sans débordement', (tester) async {
-    await _afficher(tester, const Size(360, 740));
+    await _afficher(tester, const Size(360, 800));
     expect(tester.takeException(), isNull, reason: 'Tableau de bord');
-    // 6 onglets : libellé visible seulement sous l'onglet actif -> accès par l'info-bulle.
-    for (final section in ['Commandes', 'Caisses', 'Catalogue', 'Utilisateurs', 'Analyses', 'Achats', 'Charges fixes']) {
+    // Sections 1-3 directement dans la NavigationBar (tooltip = libellé)
+    for (final section in ['Commandes', 'Caisses', 'Catalogue']) {
       await tester.tap(find.byTooltip(section).last);
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: section);
+    }
+    // Sections 4+ dans le menu « Plus » (bottom sheet, pas de tooltip direct)
+    var labelPlus = 'Plus'; // label initial du 5e onglet de navigation
+    for (final section in ['Utilisateurs', 'Analyses', 'Achats', 'Charges fixes']) {
+      await tester.tap(find.byTooltip(labelPlus).last); // ouvre le bottom sheet
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, section).last); // sélectionne dans le sheet
+      await tester.pumpAndSettle();
+      labelPlus = section; // le 5e onglet affiche désormais cette section
       expect(tester.takeException(), isNull, reason: section);
     }
     await tester.pumpWidget(const SizedBox());

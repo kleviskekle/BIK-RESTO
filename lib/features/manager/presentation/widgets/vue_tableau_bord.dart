@@ -559,13 +559,17 @@ class _CarteSolde extends ConsumerWidget {
                 Row(children: [
                   Icon(Icons.balance_outlined, size: 14, color: accentMois),
                   const SizedBox(width: 6),
-                  Text(
-                    'SOLDE NET  (CA - ACHATS)',
-                    style: TextStyle(
-                      fontSize: 11,
-                      letterSpacing: 1.2,
-                      fontWeight: FontWeight.w700,
-                      color: accentMois,
+                  Flexible(
+                    child: Text(
+                      'SOLDE NET  (CA - ACHATS)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        letterSpacing: 1.2,
+                        fontWeight: FontWeight.w700,
+                        color: accentMois,
+                      ),
                     ),
                   ),
                 ]),

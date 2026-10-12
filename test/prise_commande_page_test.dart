@@ -62,6 +62,9 @@ class _FauxRepo implements CommandeRepository {
     _tempsReel.add(EvenementTempsReel.changement);
   }
 
+  Future<CommandeCreee> venteDirecteExpress(Panier panier, ModePaiement mode) async =>
+      const CommandeCreee(id: 'x', numero: 1, total: 0);
+
   @override
   Future<List<Produit>> listerProduits() async => const [
         Produit(id: 'b', nom: 'Burger classique', prix: 2500, activiteId: 'ff', activiteNom: 'Fast-Food'),
@@ -112,6 +115,9 @@ class _FauxRepo implements CommandeRepository {
             lignes: [for (final l in p.lignes) (l.quantite, l.produit.nom)],
           ),
       ];
+
+  @override
+  Future<void> demanderRemiseCaisse(String commandeId, int montant) async {}
 }
 
 void main() {

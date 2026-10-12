@@ -63,4 +63,8 @@ class CommandeRepositoryImpl implements CommandeRepository {
   @override
   Stream<EvenementTempsReel> suivreMesCommandes(String restaurantId) =>
       _remote.suivreMesCommandes(restaurantId);
+
+  @override
+  Future<void> demanderRemiseCaisse(String commandeId, int montant) =>
+      executerRequete(() => _remote.demanderRemiseCaisse(commandeId, montant));
 }

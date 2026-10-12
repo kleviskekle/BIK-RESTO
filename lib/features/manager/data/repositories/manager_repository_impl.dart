@@ -202,6 +202,7 @@ class ManagerRepositoryImpl implements ManagerRepository {
         return DateTime.parse(v as String).toLocal();
       });
 
+  @override
   Stream<EvenementTempsReel> suivreChangements(String restaurantId) =>
       suivreCommandesEtablissement(_client, restaurantId);
 
@@ -341,4 +342,18 @@ class ManagerRepositoryImpl implements ManagerRepository {
             'p_seuil_achats': seuils.seuilAchatsMensuel,
             'p_alerte_solde': seuils.alerteSoldeNegatif,
           }));
+
+  // --- Remise de caisse ---
+
+  @override
+  Future<void> validerRemiseCaisse(String commandeId) =>
+      executerRequete(() => _rpc('valider_remise_caisse', {'p_commande_id': commandeId}));
+
+  @override
+  Future<void> refuserRemiseCaisse(String commandeId) =>
+      executerRequete(() => _rpc('refuser_remise_caisse', {'p_commande_id': commandeId}));
+
+  @override
+  Future<List<RemiseCaisseManager>> listeRemisesCaisse() => executerRequete(
+      () async => _liste(await _rpc('liste_remises_caisse')).map(ManagerModels.remise).toList());
 }

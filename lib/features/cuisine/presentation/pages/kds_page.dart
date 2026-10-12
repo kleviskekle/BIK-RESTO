@@ -8,7 +8,7 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/fcfa.dart';
 import '../../../auth/domain/entities/role_employe.dart';
-import '../../../equipe/presentation/barre_objectif.dart';
+
 import '../../../../shared/widgets/ecran_module.dart';
 import '../../../auth/presentation/controllers/session_controller.dart';
 import '../../domain/entities/commande_cuisine.dart';
@@ -222,7 +222,6 @@ class _Ecran extends ConsumerWidget {
               children: [
                 Column(
                   children: [
-                    const BarreObjectif(compacte: true),
                     if (lectureSeule) _BandeauTotalCuisine(commandes: actives),
                     if (grill) SyntheseGrill(commandes: actives),
                     Expanded(child: _EnCours(commandes: actives, postes: postes, lectureSeule: lectureSeule)),

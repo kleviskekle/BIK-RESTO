@@ -119,12 +119,17 @@ class _RepoServeuse implements CommandeRepository {
   final recuperations = <(String, ModePaiement)>[];
   @override
   Future<void> encaisserCommande(String commandeId, ModePaiement mode) async {}
+  Future<CommandeCreee> venteDirecteExpress(Panier panier, ModePaiement mode) async =>
+      const CommandeCreee(id: 'x', numero: 1, total: 0);
   @override
   Future<void> confirmerRecuperation(String commandeId, ModePaiement mode) async {
     recuperations.add((commandeId, mode));
     // Comme le serveur : récupérée + encaissée -> payée
     cuisine.changer(commandeId, StatutCommande.payee);
   }
+
+  @override
+  Future<void> demanderRemiseCaisse(String commandeId, int montant) async {}
 }
 
 class _RepoManager implements ManagerRepository {
@@ -243,6 +248,19 @@ class _RepoManager implements ManagerRepository {
       const SeuilsAlertes(seuilAchatsMensuel: 0, alerteSoldeNegatif: false);
   @override
   Future<void> enregistrerSeuils(SeuilsAlertes seuils) async {}
+
+  @override
+  Future<String> enregistrerActivite(FicheActivite fiche) async => 'act-id';
+  @override
+  Future<void> supprimerActivite(String id) async {}
+  @override
+  Future<DateTime> marquerImprimee(String commandeId) async => DateTime.now();
+  @override
+  Future<void> validerRemiseCaisse(String commandeId) async {}
+  @override
+  Future<void> refuserRemiseCaisse(String commandeId) async {}
+  @override
+  Future<List<RemiseCaisseManager>> listeRemisesCaisse() async => const [];
 }
 
 /// Laisse passer le regroupement des événements (300-400 ms) et le rechargement.

@@ -24,4 +24,22 @@ abstract interface class AdminRepository {
   Future<PlanEpargne> planEpargne(String? restaurantId, int taux);
 
   Future<void> enregistrerEpargne(String restaurantId, int montant, String? motif);
+
+  /// Crée un nouveau restaurant. Renvoie son UUID.
+  Future<String> creerRestaurant(String nom, {String? telephone, String? adresse});
+
+  /// Archive (désactive) un restaurant sans le supprimer.
+  Future<void> archiverRestaurant(String id);
+
+  /// Réactive un restaurant archivé.
+  Future<void> restaurerRestaurant(String id);
+
+  /// Supprime définitivement un restaurant (bloqué s'il a des employés).
+  Future<void> supprimerRestaurant(String id);
+
+  /// Exporte en JSON toutes les commandes + lignes des [jours] derniers jours.
+  Future<Map<String, dynamic>> archiverCommandes({String? restaurantId, int jours = 2});
+
+  /// Supprime DÉFINITIVEMENT tout l'historique des commandes d'un restaurant.
+  Future<Map<String, dynamic>> supprimerHistorique(String restaurantId);
 }

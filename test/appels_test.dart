@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -174,12 +174,13 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('appeler-a')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('appeler-a')));
-    await tester.pumpAndSettle();
+    await tester.pump(); // tap handled + setState(_restant['a'] = 10)
+    await tester.pump(); // microtask from await envoyer
     expect(repo.envoyes, [('a', 'Besoin de la serveuse d’urgence')]);
-    expect(find.textContaining('Patientez'), findsOneWidget); // anti-spam : bouton bloqué
+    expect(find.text('10s'), findsOneWidget); // anti-spam : decompte affiche
     await tester.pump(const Duration(seconds: 11));
-    expect(find.textContaining('Patientez'), findsNothing);
-    expect(find.text('Appeler 🔔'), findsNWidgets(3)); // réactivé
+    expect(find.text('10s'), findsNothing);
+    expect(find.text('🔔'), findsNWidgets(3)); // reactivé
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox());

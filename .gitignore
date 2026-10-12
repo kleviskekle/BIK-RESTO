@@ -24,3 +24,4 @@ ios/Flutter/ephemeral/
 **/Flutter/ephemeral/
 .DS_Store
 
+.vercel

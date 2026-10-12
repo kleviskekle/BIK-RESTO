@@ -6,12 +6,14 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/ecran_module.dart';
 import '../controllers/admin_providers.dart';
+import '../widgets/dialogue_gestion_etablissements.dart';
 import '../widgets/vue_charges.dart';
 import '../widgets/vue_epargne.dart';
 import '../widgets/vue_performance.dart';
 import '../widgets/vue_previsions.dart';
 import '../../../manager/presentation/widgets/vue_benefices.dart';
 import '../../../manager/presentation/widgets/vue_charges_fixes.dart';
+import '../widgets/vue_archivage.dart';
 
 /// Interface 4 — Administration : performance des activités, prévisions,
 /// charges et plan d'épargne, tous établissements consolidés ou un seul.
@@ -32,6 +34,7 @@ class _TableauBordAdminPageState extends ConsumerState<TableauBordAdminPage> {
     (Icons.savings_outlined, Icons.savings, 'Épargne'),
     (Icons.account_balance_wallet_outlined, Icons.account_balance_wallet, 'Charges fixes'),
     (Icons.trending_up_outlined, Icons.trending_up, 'Bénéfices & Marges'),
+    (Icons.archive_outlined, Icons.archive, 'Archivage'),
   ];
 
   @override
@@ -46,7 +49,8 @@ class _TableauBordAdminPageState extends ConsumerState<TableauBordAdminPage> {
       2 => const VueCharges(),
       3 => const VueEpargne(),
       4 => const VueChargesFixes(),
-      _ => const VueBenefices(),
+      5 => const VueBenefices(),
+      _ => const VueArchivage(),
     };
 
     // Ambiance : tableau de bord exécutif (bleu nuit / ardoise / blanc).
@@ -84,6 +88,11 @@ class _TableauBordAdminPageState extends ConsumerState<TableauBordAdminPage> {
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Center(child: Text(etablissements.first.nom)),
             ),
+          IconButton(
+            tooltip: 'Gérer les établissements',
+            icon: const Icon(Icons.store_outlined),
+            onPressed: () => ouvrirGestionEtablissements(context),
+          ),
           IconButton(
             tooltip: 'Analyses (Business Intelligence)',
             icon: const Icon(Icons.insights_outlined),

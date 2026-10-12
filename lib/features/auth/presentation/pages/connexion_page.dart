@@ -31,6 +31,19 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
   DateTime? _bloqueJusqua;
   Timer? _minuteur;
 
+  @override
+  void initState() {
+    super.initState();
+    // Lire le message d'expiration après le premier rendu (ref disponible via ConsumerStatefulWidget).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final etat = ref.read(sessionControllerProvider).valueOrNull;
+      if (etat is EmployeDeconnecte && etat.messageExpiration != null) {
+        setState(() => _erreur = etat.messageExpiration);
+      }
+    });
+  }
+
   bool get _bloque => _bloqueJusqua != null && DateTime.now().isBefore(_bloqueJusqua!);
 
   bool get _saisieComplete => telephoneValide(_telephone.text) && pinValide(_pin.text);
@@ -97,6 +110,13 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Écouter les transitions de session pour afficher le message d'expiration.
+    ref.listen<AsyncValue<EtatSession>>(sessionControllerProvider, (_, next) {
+      final etat = next.valueOrNull;
+      if (etat is EmployeDeconnecte && etat.messageExpiration != null && mounted) {
+        setState(() => _erreur = etat.messageExpiration);
+      }
+    });
     return AmbianceRole(
       ambiance: Ambiance.serveuse,
       child: Builder(builder: _contenu),

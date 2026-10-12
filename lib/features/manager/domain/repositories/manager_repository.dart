@@ -157,4 +157,15 @@ abstract interface class ManagerRepository {
 
   /// Enregistre les seuils d'alerte (crée ou met à jour).
   Future<void> enregistrerSeuils(SeuilsAlertes seuils);
+
+  // --- Remise de caisse ---
+
+  /// Valide la réception des fonds d'une commande envoyée par la serveuse.
+  Future<void> validerRemiseCaisse(String commandeId);
+
+  /// Refuse la remise (fonds non reçus ou erreur).
+  Future<void> refuserRemiseCaisse(String commandeId);
+
+  /// Liste des 200 dernières remises de l'établissement (vue Manager).
+  Future<List<RemiseCaisseManager>> listeRemisesCaisse();
 }

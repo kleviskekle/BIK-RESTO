@@ -35,6 +35,10 @@ final commandesManagerProvider = FutureProvider.autoDispose<List<CommandeManager
   (ref) => ref.watch(managerRepositoryProvider).commandes(),
 );
 
+final remisesCaisseProvider = FutureProvider.autoDispose<List<RemiseCaisseManager>>(
+  (ref) => ref.watch(managerRepositoryProvider).listeRemisesCaisse(),
+);
+
 final sessionsCaisseProvider = FutureProvider.autoDispose<List<SessionCaisse>>(
   (ref) => ref.watch(managerRepositoryProvider).sessionsCaisse(),
 );

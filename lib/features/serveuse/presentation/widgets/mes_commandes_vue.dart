@@ -9,6 +9,7 @@ import '../../../../core/printing/ticket_printer.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/fcfa.dart';
 import 'package:resto_manager/shared/domain/mode_paiement.dart';
+import 'package:resto_manager/shared/domain/remise_caisse_statut.dart';
 import '../../../auth/presentation/controllers/session_controller.dart';
 import '../../domain/entities/commande.dart';
 import 'package:resto_manager/shared/domain/statut_commande.dart';
@@ -157,34 +158,28 @@ class _CarteCommande extends StatelessWidget {
           ],
         ),
       );
-    // Sur place servie : l'employé récupère l'argent à table (fonds à son nom),
-    // bouton sur sa propre ligne sous la carte.
-    if (!c.argentARecuperer) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: couleurs.surfaceContainerLowest,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: couleurs.outlineVariant),
-          boxShadow: AppTheme.ombreCarte,
-        ),
-        child: contenu,
-      );
-    }
+    final montrerEncaisser = c.argentARecuperer;
+
     return DecoratedBox(
       decoration: BoxDecoration(
         color: couleurs.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFFED7AA)),
+        border: Border.all(
+          color: montrerEncaisser ? const Color(0xFFFED7AA) : couleurs.outlineVariant,
+        ),
         boxShadow: AppTheme.ombreCarte,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           contenu,
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-            child: Align(alignment: Alignment.centerRight, child: _BoutonEncaisser(c)),
-          ),
+          if (montrerEncaisser)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+              child: Align(alignment: Alignment.centerRight, child: _BoutonEncaisser(c)),
+            ),
+          if (c.encaissee && !c.annulee)
+            _BandeauRemiseCaisse(c),
         ],
       ),
     );
@@ -268,6 +263,125 @@ class _BoutonEncaisser extends ConsumerWidget {
       onPressed: () => _encaisser(context, ref),
       icon: const Icon(Icons.payments_outlined, size: 16),
       label: const Text('Récupérer l’argent 💰'),
+    );
+  }
+}
+
+/// Bandeau en bas d'une commande encaissée : gère les états de remise à la caisse.
+class _BandeauRemiseCaisse extends ConsumerStatefulWidget {
+  const _BandeauRemiseCaisse(this.c);
+  final CommandeResume c;
+
+  @override
+  ConsumerState<_BandeauRemiseCaisse> createState() => _BandeauRemiseCaisseState();
+}
+
+class _BandeauRemiseCaisseState extends ConsumerState<_BandeauRemiseCaisse> {
+  bool _chargement = false;
+
+  Future<void> _envoyer() async {
+    if (_chargement) return;
+    setState(() => _chargement = true);
+    final messager = ScaffoldMessenger.of(context);
+    try {
+      await ref
+          .read(commandeRepositoryProvider)
+          .demanderRemiseCaisse(widget.c.id, widget.c.total);
+      messager
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(
+            '💸 Commande #${widget.c.numero ?? '–'} · ${Fcfa.formater(widget.c.total)} envoyée à la caisse',
+          ),
+          backgroundColor: const Color(0xFF7C3AED),
+        ));
+    } on Failure catch (f) {
+      messager.showSnackBar(SnackBar(content: Text(f.message)));
+    } finally {
+      if (mounted) {
+        setState(() => _chargement = false);
+        ref.invalidate(mesCommandesProvider);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.c;
+    final statut = c.remiseCaisseStatut;
+
+    Widget contenu;
+
+    if (statut == RemiseCaisseStatut.enAttente) {
+      contenu = const Row(
+        children: [
+          Icon(Icons.hourglass_top, size: 14, color: Color(0xFFD97706)),
+          SizedBox(width: 6),
+          Text(
+            'En attente de réception',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFFD97706)),
+          ),
+        ],
+      );
+    } else if (statut == RemiseCaisseStatut.validee) {
+      contenu = const Row(
+        children: [
+          Icon(Icons.check_circle_outline, size: 14, color: Color(0xFF047857)),
+          SizedBox(width: 6),
+          Text(
+            'Argent reçu par la caisse',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF047857)),
+          ),
+        ],
+      );
+    } else {
+      // null = pas encore envoyé, refusee = à renvoyer
+      final estRefus = statut == RemiseCaisseStatut.refusee;
+      contenu = Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          if (estRefus)
+            const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.cancel_outlined, size: 14, color: Color(0xFFB91C1C)),
+                SizedBox(width: 4),
+                Text(
+                  'Remise refusée',
+                  style: TextStyle(fontSize: 12, color: Color(0xFFB91C1C), fontWeight: FontWeight.w600),
+                ),
+              ],
+            )
+          else
+            const SizedBox.shrink(),
+          if (_chargement)
+            const SizedBox(
+              height: 36,
+              width: 36,
+              child: Padding(
+                padding: EdgeInsets.all(8),
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            )
+          else
+            FilledButton.tonalIcon(
+              key: ValueKey('envoi-caisse-${c.id}'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+              onPressed: _envoyer,
+              icon: const Icon(Icons.savings_outlined, size: 16),
+              label: Text(estRefus ? 'Renvoyer à la caisse' : 'Envoi à la caisse'),
+            ),
+        ],
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+      child: contenu,
     );
   }
 }

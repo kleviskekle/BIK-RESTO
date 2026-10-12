@@ -11,12 +11,15 @@ import '../../../../core/printing/ticket_printer.dart';
 import '../../../../core/utils/fcfa.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../shared/domain/alertes_commandes.dart';
+import '../../../../shared/domain/remise_caisse_statut.dart';
+import '../../../../shared/domain/type_commande.dart';
 import '../../domain/entities/manager_entities.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../features/auth/presentation/controllers/session_controller.dart';
 import '../../../../shared/widgets/confirmation_sortie.dart';
 import '../../../../shared/widgets/ecran_module.dart';
 import '../controllers/manager_providers.dart';
+import '../widgets/dialogue_remise_caisse.dart';
 import '../widgets/vue_achats.dart';
 import '../widgets/vue_alertes.dart';
 import '../widgets/vue_caisses.dart';
@@ -27,6 +30,7 @@ import '../widgets/vue_catalogue.dart';
 import '../widgets/vue_commandes.dart';
 import '../widgets/vue_personnel.dart';
 import '../widgets/vue_rapport.dart';
+import '../widgets/vue_remises_caisse.dart';
 import '../widgets/vue_tableau_bord.dart';
 import '../widgets/verrou_commande_prete_manager.dart';
 import '../widgets/vue_impressions.dart';
@@ -48,6 +52,7 @@ const _sections = [
   (Icons.notifications_outlined, Icons.notifications, 'Alertes'),         // 11
   (Icons.assignment_outlined, Icons.assignment, 'Tâches d\'équipe'),       // 12
   (Icons.print_outlined, Icons.print, 'Impressions'),                      // 13
+  (Icons.savings_outlined, Icons.savings, 'Remises caisse'),              // 14
 ];
 
 /// Interface 3 — Web manager : tableau de bord, commandes, caisses.
@@ -70,6 +75,11 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
   bool _premiereCharge = true;
   final _pretesNotifiees = <String>{};
   final _pretesEnAttente = <CommandeManager>[];
+  final _ventesNotifiees = <String>{};
+  bool _premiereNotifVente = true;
+  bool _premiereRemise = true;
+  final _remisesNotifiees = <String>{};
+  final _remisesEnAttente = <CommandeManager>[];
 
   @override
   void initState() {
@@ -108,10 +118,96 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
     if (nouvelles.isNotEmpty) setState(() => _pretesEnAttente.addAll(nouvelles));
   }
 
-  /// Détecte les nouvelles commandes (Realtime) et déclenche l'impression
-  /// automatique du ticket complet sur l'imprimante thermique du Manager.
-  /// Ignore le chargement initial pour ne pas réimprimer les tickets de la
-  /// session précédente.
+  void _notifierNouvellesVentes(List<CommandeManager> commandes) {
+    if (_premiereNotifVente) {
+      _premiereNotifVente = false;
+      for (final c in commandes) {
+        _ventesNotifiees.add(c.id);
+      }
+      return;
+    }
+    if (!mounted) return;
+    for (final c in commandes) {
+      if (_ventesNotifiees.add(c.id) && !c.annulee) {
+        _afficherNotifNouvelleVente(c);
+      }
+    }
+  }
+
+  void _detecterRemisesEnAttente(List<CommandeManager> commandes) {
+    if (_premiereRemise) {
+      _premiereRemise = false;
+      for (final c in commandes) {
+        if (c.remiseCaisseStatut == RemiseCaisseStatut.enAttente) {
+          _remisesNotifiees.add(c.id);
+        }
+      }
+      return;
+    }
+    if (!mounted) return;
+    // Nettoyer les IDs qui ne sont plus en_attente (validés ou refusés)
+    // pour permettre une nouvelle notification si la serveuse renvoie.
+    final enAttenteIds = {
+      for (final c in commandes)
+        if (c.remiseCaisseStatut == RemiseCaisseStatut.enAttente) c.id,
+    };
+    _remisesNotifiees.removeWhere((id) => !enAttenteIds.contains(id));
+    // Déclencher une popup pour chaque nouvelle remise en attente.
+    for (final c in commandes) {
+      if (c.remiseCaisseStatut == RemiseCaisseStatut.enAttente &&
+          _remisesNotifiees.add(c.id)) {
+        setState(() => _remisesEnAttente.add(c));
+      }
+    }
+  }
+
+  void _afficherNotifNouvelleVente(CommandeManager c) {
+    ref.read(alertesSonoresProvider).bip();
+    final table = c.numTable?.trim() ?? '';
+    final lieu = c.type == TypeCommande.surPlace
+        ? (table.isEmpty ? 'Sur place' : 'Table $table')
+        : 'À emporter';
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 6),
+      backgroundColor: const Color(0xFF0F2A1A),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: Neon.emeraude, width: 1),
+      ),
+      content: Row(
+        children: [
+          const Icon(Icons.receipt_long, color: Neon.emeraude, size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '${c.serveuse ?? 'Serveuse'} · $lieu',
+                  style: const TextStyle(
+                    color: Neon.texte,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+                Text(
+                  Fcfa.formater(c.total),
+                  style: const TextStyle(
+                    color: Neon.emeraude,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ));
+  }
+
   void _impresisonAuto(List<CommandeManager> commandes) {
     final estPremiere = _premiereCharge;
     _premiereCharge = false;
@@ -205,11 +301,17 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
         for (final c in liste) EtatCommande(c.id, c.numero, c.type, c.statut),
       ]));
       _impresisonAuto(liste);
+      _notifierNouvellesVentes(liste);
+      _detecterRemisesEnAttente(liste);
     });
 
     final connecte = ref.watch(tempsReelManagerProvider);
     final aEncaisser = ref.watch(tableauBordProvider).valueOrNull?.nbAEncaisser ?? 0;
     final nbImpressions = ref.watch(nbCommandesJourProvider);
+    final nbRemisesEnAttente = ref.watch(commandesManagerProvider).valueOrNull
+            ?.where((c) => c.remiseCaisseStatut == RemiseCaisseStatut.enAttente)
+            .length ??
+        0;
     final large = MediaQuery.sizeOf(context).width >= 900;
 
     final sectionSafe = _section.clamp(0, _sections.length - 1);
@@ -221,6 +323,9 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
       }
       if (i == 13 && nbImpressions > 0) {
         return Badge(label: Text('$nbImpressions'), child: icon);
+      }
+      if (i == 14 && nbRemisesEnAttente > 0) {
+        return Badge(label: Text('$nbRemisesEnAttente'), child: icon);
       }
       return icon;
     }
@@ -264,9 +369,13 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
                           letterSpacing: 1.2,
                           color: Neon.gris)),
                 ),
-                for (final i in [4, 7, 11, 12, 13])
+                for (final i in [4, 7, 11, 12, 13, 14])
                   ListTile(
-                    leading: Icon(sectionSafe == i ? _sections[i].$2 : _sections[i].$1),
+                    leading: Badge(
+                      isLabelVisible: i == 14 && nbRemisesEnAttente > 0,
+                      label: Text('$nbRemisesEnAttente'),
+                      child: Icon(sectionSafe == i ? _sections[i].$2 : _sections[i].$1),
+                    ),
                     title: Text(_sections[i].$3),
                     selected: sectionSafe == i,
                     onTap: () {
@@ -296,6 +405,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
       11 => const VueAlertes(),
       12 => const VueTaches(),
       13 => const VueImpressions(),
+      14 => const VueRemisesCaisse(),
       _ => const VueTableauBord(),
     };
 
@@ -402,14 +512,28 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
       ),
     );
 
-    if (_pretesEnAttente.isEmpty) return page;
+    if (_pretesEnAttente.isEmpty && _remisesEnAttente.isEmpty) return page;
+
+    // Priorité aux commandes prêtes (nourriture) ; ensuite les remises de fonds.
+    if (_pretesEnAttente.isNotEmpty) {
+      return Stack(
+        children: [
+          page,
+          VerrouCommandePreteManager(
+            commande: _pretesEnAttente.first,
+            enAttente: _pretesEnAttente.length,
+            onDismiss: () => setState(() => _pretesEnAttente.removeAt(0)),
+          ),
+        ],
+      );
+    }
+
     return Stack(
       children: [
         page,
-        VerrouCommandePreteManager(
-          commande: _pretesEnAttente.first,
-          enAttente: _pretesEnAttente.length,
-          onDismiss: () => setState(() => _pretesEnAttente.removeAt(0)),
+        DialogueRemiseCaisse(
+          commande: _remisesEnAttente.first,
+          onFermer: () => setState(() => _remisesEnAttente.removeAt(0)),
         ),
       ],
     );

@@ -11,14 +11,15 @@ class ActiviteRef extends Equatable {
 }
 
 class Etablissement extends Equatable {
-  const Etablissement({required this.id, required this.nom, required this.activites});
+  const Etablissement({required this.id, required this.nom, required this.activites, this.actif = true});
 
   final String id;
   final String nom;
   final List<ActiviteRef> activites;
+  final bool actif;
 
   @override
-  List<Object?> get props => [id, nom, activites];
+  List<Object?> get props => [id, nom, activites, actif];
 }
 
 /// Montant d'un jour (historique ou prévision).

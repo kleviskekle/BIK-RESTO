@@ -186,13 +186,17 @@ class _CarteHeroique extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           // Ligne supérieure : label + actions
           Row(children: [
-            const Text(
-              'DÉPENSES',
-              style: TextStyle(
-                color: Neon.gris,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 2,
+            const Flexible(
+              child: Text(
+                'DÉPENSES',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Neon.gris,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 2,
+                ),
               ),
             ),
             const Spacer(),
@@ -276,15 +280,15 @@ class _CarteHeroique extends StatelessWidget {
             ]),
             const SizedBox(height: 6),
             Row(children: [
-              _PillInfo(
+              Expanded(child: _PillInfo(
                   label: 'Encaissé',
                   valeur: Fcfa.formater(tb!.especesJour),
-                  couleur: Neon.emeraude),
+                  couleur: Neon.emeraude)),
               const SizedBox(width: 8),
-              _PillInfo(
+              Expanded(child: _PillInfo(
                   label: 'Achats',
                   valeur: '-${Fcfa.formater(tb!.totalAchatsJour)}',
-                  couleur: Neon.ambre),
+                  couleur: Neon.ambre)),
             ]),
           ],
 
@@ -377,6 +381,8 @@ class _PillInfo extends StatelessWidget {
         border: Border.all(color: couleur.withValues(alpha: 0.25)),
       ),
       child: RichText(
+        overflow: TextOverflow.ellipsis,
+        maxLines: 1,
         text: TextSpan(
           style: const TextStyle(fontSize: 10),
           children: [

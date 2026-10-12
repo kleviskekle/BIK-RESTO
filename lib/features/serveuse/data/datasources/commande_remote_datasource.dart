@@ -48,6 +48,11 @@ class CommandeRemoteDataSource {
         params: {'p_commande_id': commandeId, 'p_mode_paiement': modePaiement},
       );
 
+  Future<void> demanderRemiseCaisse(String commandeId, int montant) => _client.rpc(
+        'demander_remise_caisse',
+        params: {'p_commande_id': commandeId, 'p_montant': montant},
+      );
+
   /// La RLS ne transmet à une serveuse que ses propres commandes.
   Stream<EvenementTempsReel> suivreMesCommandes(String restaurantId) =>
       suivreCommandesEtablissement(_client, restaurantId);

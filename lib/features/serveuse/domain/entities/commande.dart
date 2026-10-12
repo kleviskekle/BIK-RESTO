@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import 'package:resto_manager/shared/domain/mode_paiement.dart';
+import 'package:resto_manager/shared/domain/remise_caisse_statut.dart';
 import 'package:resto_manager/shared/domain/statut_commande.dart';
 import 'package:resto_manager/shared/domain/type_commande.dart';
 
@@ -32,6 +33,7 @@ class CommandeResume extends Equatable {
     this.preteLe,
     this.recupereeLe,
     this.lignes = const [],
+    this.remiseCaisseStatut,
   });
 
   final String id;
@@ -51,6 +53,9 @@ class CommandeResume extends Equatable {
 
   /// Articles (quantité, produit) : affichés sur l'écran de récupération.
   final List<(int, String)> lignes;
+
+  /// Remise de fonds à la caisse : null = pas encore envoyée.
+  final RemiseCaisseStatut? remiseCaisseStatut;
 
   bool get annulee => statut == StatutCommande.annulee;
 
@@ -80,6 +85,7 @@ class CommandeResume extends Equatable {
         preteLe,
         recupereeLe,
         lignes,
+        remiseCaisseStatut,
       ];
 }
 

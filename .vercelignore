@@ -1,0 +1,11 @@
+.*
+.dart_tool/
+android/
+ios/
+linux/
+macos/
+windows/
+lib/
+test/
+build/
+!build/web/

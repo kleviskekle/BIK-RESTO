@@ -139,6 +139,18 @@ class _FauxRepo implements AdminRepository {
   @override
   Future<void> enregistrerEpargne(String restaurantId, int montant, String? motif) async =>
       versements.add((restaurantId, montant));
+
+  @override
+  Future<String> creerRestaurant(String nom, {String? telephone, String? adresse}) async => 'new-id';
+
+  @override
+  Future<void> archiverRestaurant(String id) async {}
+
+  @override
+  Future<void> restaurerRestaurant(String id) async {}
+
+  @override
+  Future<void> supprimerRestaurant(String id) async {}
 }
 
 Future<_FauxRepo> _afficher(WidgetTester tester, Size taille) async {

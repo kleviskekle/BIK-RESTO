@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:resto_manager/shared/domain/mode_paiement.dart';
+import 'package:resto_manager/shared/domain/remise_caisse_statut.dart';
 import 'package:resto_manager/shared/domain/statut_commande.dart';
 import 'package:resto_manager/shared/domain/type_commande.dart';
 
@@ -135,6 +136,9 @@ class CommandeManager extends Equatable {
     this.preteLe,
     this.recupereeLe,
     this.emetteurRole,
+    this.imprimeLe,
+    this.remiseCaisseStatut,
+    this.remiseCaisseLe,
   });
 
   /// Rôle de la personne qui a pris la commande (serveuse, brochettier...).
@@ -143,6 +147,15 @@ class CommandeManager extends Equatable {
   /// Passage à « prête » (cuisine) puis récupération par la serveuse.
   final DateTime? preteLe;
   final DateTime? recupereeLe;
+
+  /// Première impression du ticket sur le poste Manager (null = pas encore imprimé).
+  final DateTime? imprimeLe;
+
+  /// Remise de fonds à la caisse : null = pas encore demandée.
+  final RemiseCaisseStatut? remiseCaisseStatut;
+  final DateTime? remiseCaisseLe;
+
+  bool get dejaImprime => imprimeLe != null;
 
   /// Délai entre « prête » et « récupérée » (réactivité du service).
   Duration? get delaiRecuperation =>
@@ -189,6 +202,44 @@ class CommandeManager extends Equatable {
         motifAnnulation,
         serveuse,
         lignes,
+        imprimeLe,
+        remiseCaisseStatut,
+        remiseCaisseLe,
+      ];
+}
+
+/// Enregistrement d'une remise de fonds : serveuse → caisse.
+class RemiseCaisseManager extends Equatable {
+  const RemiseCaisseManager({
+    required this.id,
+    required this.commandeId,
+    this.numero,
+    required this.serveuseNom,
+    required this.montant,
+    this.modePaiement,
+    required this.statut,
+    required this.createdAt,
+    this.validatedAt,
+  });
+
+  final String id;
+  final String commandeId;
+  final int? numero;
+  final String serveuseNom;
+  final int montant;
+  final String? modePaiement;
+  final String statut; // 'en_attente' | 'accepte' | 'refuse'
+  final DateTime createdAt;
+  final DateTime? validatedAt;
+
+  bool get enAttente => statut == 'en_attente';
+  bool get accepte => statut == 'accepte';
+  bool get refuse => statut == 'refuse';
+
+  @override
+  List<Object?> get props => [
+        id, commandeId, numero, serveuseNom, montant, modePaiement,
+        statut, createdAt, validatedAt,
       ];
 }
 

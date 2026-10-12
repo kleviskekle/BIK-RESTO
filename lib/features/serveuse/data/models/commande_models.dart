@@ -1,6 +1,7 @@
 import '../../domain/entities/commande.dart';
 import '../../domain/entities/produit.dart';
 import 'package:resto_manager/shared/domain/mode_paiement.dart';
+import 'package:resto_manager/shared/domain/remise_caisse_statut.dart';
 import 'package:resto_manager/shared/domain/statut_commande.dart';
 import 'package:resto_manager/shared/domain/type_commande.dart';
 
@@ -18,6 +19,8 @@ abstract final class ProduitModel {
         stock: json['stock_actuel'] as int? ?? 0,
         imageUrl: json['image_url'] as String?,
         sansPreparation: json['poste_preparation'] == 'aucun',
+        printerTarget: PrinterTarget.depuisCode(json['printer_target'] as String?),
+        codeBarre: json['code_barre'] as String?,
       );
 }
 
@@ -45,6 +48,7 @@ abstract final class CommandeModel {
           for (final l in (json['lignes'] as List<dynamic>? ?? const []).cast<Map<String, dynamic>>())
             ((l['quantite'] as num).toInt(), l['produit'] as String),
         ],
+        remiseCaisseStatut: RemiseCaisseStatut.depuisCode(json['remise_caisse_statut'] as String?),
       );
 
   static DateTime? _date(Object? v) => v == null ? null : DateTime.parse(v as String).toLocal();

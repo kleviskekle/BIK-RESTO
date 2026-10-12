@@ -17,6 +17,7 @@ abstract final class AdminModels {
   static Etablissement etablissement(Map<String, dynamic> j) => Etablissement(
         id: j['id'] as String,
         nom: j['nom'] as String,
+        actif: j['actif'] as bool? ?? true,
         activites: [
           for (final a in _liste(j['activites'])) ActiviteRef(a['id'] as String, a['nom'] as String)
         ],

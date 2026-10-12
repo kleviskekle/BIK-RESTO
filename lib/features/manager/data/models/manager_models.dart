@@ -1,5 +1,6 @@
 import 'package:resto_manager/features/auth/domain/entities/restaurant.dart';
 import 'package:resto_manager/shared/domain/mode_paiement.dart';
+import 'package:resto_manager/shared/domain/remise_caisse_statut.dart';
 import 'package:resto_manager/shared/domain/statut_commande.dart';
 import 'package:resto_manager/shared/domain/type_commande.dart';
 
@@ -51,6 +52,18 @@ abstract final class ManagerModels {
         nbNonEncaissees: (x['nb_non_encaissees'] as num? ?? 0).toInt(),
         montantNonEncaisse: _fcfa(x['montant_non_encaisse']),
         agents: [for (final a in _liste(x['agents'])) agentCaisse(a)],
+      );
+
+  static RemiseCaisseManager remise(Map<String, dynamic> j) => RemiseCaisseManager(
+        id: j['id'] as String,
+        commandeId: j['commande_id'] as String,
+        numero: (j['numero'] as num?)?.toInt(),
+        serveuseNom: j['serveuse_nom'] as String? ?? '—',
+        montant: (j['montant'] as num? ?? 0).toInt(),
+        modePaiement: j['mode_paiement'] as String?,
+        statut: j['statut'] as String? ?? 'en_attente',
+        createdAt: _date(j['created_at'])!,
+        validatedAt: _date(j['validated_at']),
       );
 
   static ArreteEnCours arreteEnCours(Map<String, dynamic> x) => ArreteEnCours(
@@ -171,6 +184,8 @@ abstract final class ManagerModels {
         recupereeLe: _date(j['recuperee_le']),
         emetteurRole: j['emetteur_role'] as String?,
         imprimeLe: _date(j['imprime_le']),
+        remiseCaisseStatut: RemiseCaisseStatut.depuisCode(j['remise_caisse_statut'] as String?),
+        remiseCaisseLe: _date(j['remise_caisse_le']),
         lignes: [
           for (final l in _liste(j['lignes']))
             LigneManager(

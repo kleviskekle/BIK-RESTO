@@ -69,4 +69,26 @@ class ActionsAdmin {
 
   Future<void> enregistrerEpargne(String restaurantId, int montant, String? motif) =>
       _puis(() => _ref.read(adminRepositoryProvider).enregistrerEpargne(restaurantId, montant, motif));
+
+  Future<String> creerRestaurant(String nom, {String? telephone, String? adresse}) async {
+    final id = await _ref.read(adminRepositoryProvider)
+        .creerRestaurant(nom, telephone: telephone, adresse: adresse);
+    _ref.invalidate(etablissementsProvider);
+    return id;
+  }
+
+  Future<void> archiverRestaurant(String id) async {
+    await _ref.read(adminRepositoryProvider).archiverRestaurant(id);
+    _ref.invalidate(etablissementsProvider);
+  }
+
+  Future<void> restaurerRestaurant(String id) async {
+    await _ref.read(adminRepositoryProvider).restaurerRestaurant(id);
+    _ref.invalidate(etablissementsProvider);
+  }
+
+  Future<void> supprimerRestaurant(String id) async {
+    await _ref.read(adminRepositoryProvider).supprimerRestaurant(id);
+    _ref.invalidate(etablissementsProvider);
+  }
 }

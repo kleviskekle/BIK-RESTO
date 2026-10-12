@@ -77,4 +77,39 @@ class AdminRepositoryImpl implements AdminRepository {
             'p_montant': montant,
             'p_motif': motif,
           }));
+
+  @override
+  Future<String> creerRestaurant(String nom, {String? telephone, String? adresse}) =>
+      executerRequete(() async {
+        final id = await _rpc('admin_creer_restaurant', {
+          'p_nom': nom.trim(),
+          if (telephone != null && telephone.trim().isNotEmpty) 'p_telephone': telephone.trim(),
+          if (adresse != null && adresse.trim().isNotEmpty) 'p_adresse': adresse.trim(),
+        });
+        return id as String;
+      });
+
+  @override
+  Future<void> archiverRestaurant(String id) =>
+      executerRequete(() => _rpc('admin_archiver_restaurant', {'p_restaurant_id': id}));
+
+  @override
+  Future<void> restaurerRestaurant(String id) =>
+      executerRequete(() => _rpc('admin_restaurer_restaurant', {'p_restaurant_id': id}));
+
+  @override
+  Future<void> supprimerRestaurant(String id) =>
+      executerRequete(() => _rpc('admin_supprimer_restaurant', {'p_restaurant_id': id}));
+
+  @override
+  Future<Map<String, dynamic>> archiverCommandes({String? restaurantId, int jours = 2}) =>
+      executerRequete(() async => _objet(await _rpc('admin_archiver_commandes', {
+            if (restaurantId != null) 'p_restaurant_id': restaurantId,
+            'p_jours': jours,
+          })));
+
+  @override
+  Future<Map<String, dynamic>> supprimerHistorique(String restaurantId) =>
+      executerRequete(() async =>
+          _objet(await _rpc('admin_supprimer_historique', {'p_restaurant_id': restaurantId})));
 }

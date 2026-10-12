@@ -19,6 +19,7 @@ import '../../../manager/presentation/widgets/vue_catalogue.dart';
 
 import '../../../auth/presentation/controllers/session_controller.dart';
 import '../../domain/entities/commande.dart';
+import '../../domain/entities/panier.dart';
 import '../../domain/entities/produit.dart';
 import '../controllers/prise_commande_providers.dart';
 import '../widgets/bandeau_mes_ventes.dart';
@@ -26,7 +27,6 @@ import '../widgets/barre_panier.dart';
 import '../widgets/detail_panier_sheet.dart';
 import '../widgets/mes_commandes_vue.dart';
 import '../widgets/tuile_produit.dart';
-import '../../../../shared/widgets/image_produit.dart';
 import '../widgets/choix_type_commande.dart';
 import '../widgets/validation_commande_sheet.dart';
 import '../../../../shared/domain/type_commande.dart';
@@ -262,46 +262,62 @@ class _PanneauCommandeState extends ConsumerState<_PanneauCommande> {
     final panier = ref.watch(panierProvider);
     final produits = ref.watch(produitsProvider);
 
-    // Le type (sur place / à emporter) se choisit à la validation.
-    // La barre « Valider » flotte au-dessus de la grille (qui défile dessous).
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: produits.when(
-            skipLoadingOnReload: true,
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => _Message(
-              texte: '$e',
-              action: 'Réessayer',
+    final grille = produits.when(
+      skipLoadingOnReload: true,
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => _Message(
+        texte: '$e',
+        action: 'Réessayer',
+        onAction: () => ref.invalidate(produitsProvider),
+      ),
+      data: (liste) => liste.isEmpty
+          ? _Message(
+              texte: 'Aucun produit en vente dans cet établissement.',
+              action: 'Actualiser',
               onAction: () => ref.invalidate(produitsProvider),
+            )
+          : _Carte(
+              produits: liste,
+              activiteId: _activiteId,
+              onActivite: (id) => setState(() => _activiteId = id),
             ),
-            data: (liste) => liste.isEmpty
-                ? _Message(
-                    texte: 'Aucun produit en vente dans cet établissement.',
-                    action: 'Actualiser',
-                    onAction: () => ref.invalidate(produitsProvider),
-                  )
-                : _Carte(
-                    produits: liste,
-                    activiteId: _activiteId,
-                    onActivite: (id) => setState(() => _activiteId = id),
-                  ),
-          ),
-        ),
-        Positioned(
-          left: 16,
-          right: 16,
-          bottom: 16,
-          child: SafeArea(
-            top: false,
-            child: BarrePanier(
-              panier: panier,
-              onDetail: _ouvrirDetail,
-              onValider: _valider,
+    );
+
+    return LayoutBuilder(
+      builder: (context, contraintes) {
+        // ── Grand écran : grille + panneau panier côte à côte ──────────────
+        if (contraintes.maxWidth >= 700) {
+          return Row(
+            children: [
+              Expanded(child: grille),
+              const VerticalDivider(width: 1),
+              SizedBox(
+                width: 310,
+                child: _PanelPanierVivant(onValider: _valider),
+              ),
+            ],
+          );
+        }
+        // ── Mobile : barre flottante en bas ────────────────────────────────
+        return Stack(
+          children: [
+            Positioned.fill(child: grille),
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 16,
+              child: SafeArea(
+                top: false,
+                child: BarrePanier(
+                  panier: panier,
+                  onDetail: _ouvrirDetail,
+                  onValider: _valider,
+                ),
+              ),
             ),
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 }
@@ -324,8 +340,6 @@ class _CarteState extends ConsumerState<_Carte> {
   // ── Douchette / scanner de codes-barres ──────────────────────────────────
   String _barcodeBuffer = '';
   int _derniereTouche = 0;
-  bool _ficheOuverte = false;      // true pendant qu'une _FicheProduitScan est affichée
-  Produit? _ficheActuelle;         // produit dont la fiche est ouverte
   bool _pageArticleOuverte = false; // true pendant l'ouverture de PageArticle (création)
 
   @override
@@ -394,25 +408,13 @@ class _CarteState extends ConsumerState<_Carte> {
         .firstOrNull;
 
     if (produit != null) {
-      // ── Ajout automatique au panier ──────────────────────────────────────
+      // Ajout direct au panier — aucune popup, quelque soit la taille d'écran.
       final qte = ref.read(panierProvider).quantiteDe(produit.id);
       final maxAtteint = produit.quantiteMax != null && qte >= produit.quantiteMax!;
       if (produit.disponible && !maxAtteint) {
         HapticFeedback.selectionClick();
         ref.read(panierProvider.notifier).ajouter(produit);
       }
-
-      if (!_ficheOuverte) {
-        _afficherProduitScan(produit);
-      } else if (_ficheActuelle?.id != produit.id) {
-        // Produit différent : fermer la fiche courante, ouvrir celle du nouveau.
-        // (évite que le SnackBar soit caché derrière le bottom sheet)
-        Navigator.of(context).pop();
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _afficherProduitScan(produit);
-        });
-      }
-      // Même produit : la fiche se rafraîchit via ref.watch(panierProvider).
       return;
     }
 
@@ -432,28 +434,6 @@ class _CarteState extends ConsumerState<_Carte> {
               )
             : null,
       ));
-  }
-
-  Future<void> _afficherProduitScan(Produit produit) async {
-    HapticFeedback.mediumImpact();
-    // Libérer le focus du TextField de recherche : en Flutter web, un <input>
-    // DOM focusé intercepte les événements clavier avant HardwareKeyboard,
-    // ce qui empêche le scanner d'être détecté pendant que la fiche est ouverte.
-    FocusManager.instance.primaryFocus?.unfocus();
-    _ficheOuverte = true;
-    _ficheActuelle = produit;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _FicheProduitScan(produit: produit),
-    );
-    // Cleanup uniquement si cette fiche est encore la fiche active
-    // (évite d'écraser l'état d'une fiche ouverte par un scan suivant).
-    if (mounted && _ficheActuelle?.id == produit.id) {
-      _ficheOuverte = false;
-      _ficheActuelle = null;
-    }
   }
 
   Future<void> _ouvrirCreationRapide(String codeBarre) async {
@@ -673,171 +653,332 @@ class _Message extends StatelessWidget {
   }
 }
 
-/// Fiche produit affichée en bottom sheet après un scan de code-barres réussi.
-class _FicheProduitScan extends ConsumerWidget {
-  const _FicheProduitScan({required this.produit});
+// ─────────────────────────────────────────────────────────────────────────────
+// Panneau panier vivant (droite, grand écran)
+// ─────────────────────────────────────────────────────────────────────────────
 
-  final Produit produit;
+class _PanelPanierVivant extends ConsumerStatefulWidget {
+  const _PanelPanierVivant({required this.onValider});
+  final VoidCallback onValider;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_PanelPanierVivant> createState() => _PanelPanierVivantState();
+}
+
+class _PanelPanierVivantState extends ConsumerState<_PanelPanierVivant> {
+  // IDs récemment scannés → flash ambré
+  final _recents = <String>{};
+
+  void _flash(String produitId) {
+    setState(() => _recents.add(produitId));
+    Future.delayed(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => _recents.remove(produitId));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final panier = ref.watch(panierProvider);
     final ctrl = ref.read(panierProvider.notifier);
-    final qte = panier.quantiteDe(produit.id);
-    final maxAtteint = produit.quantiteMax != null && qte >= produit.quantiteMax!;
-    final peutAjouter = produit.disponible && !maxAtteint;
     final couleurs = Theme.of(context).colorScheme;
-    final sombre = Theme.of(context).brightness == Brightness.dark;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: couleurs.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      padding: EdgeInsets.fromLTRB(24, 16, 24, 24 + MediaQuery.paddingOf(context).bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Poignée
-          Container(
-            width: 40, height: 4,
-            decoration: BoxDecoration(
-              color: couleurs.outlineVariant,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 20),
+    ref.listen(panierProvider, (prev, next) {
+      if (prev == null) return;
+      for (final ligne in next.lignes) {
+        if (ligne.quantite > prev.quantiteDe(ligne.produit.id)) {
+          _flash(ligne.produit.id);
+        }
+      }
+    });
 
-          // Image + infos
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // ── En-tête ──────────────────────────────────────────────────────
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 10, 10),
+          child: Row(
             children: [
-              ImageProduit(
-                url: produit.imageUrl,
-                activite: produit.activiteNom,
-                taille: 80,
-                rayon: 14,
-              ),
-              const SizedBox(width: 16),
+              Icon(Icons.receipt_long_outlined, size: 20, color: couleurs.primary),
+              const SizedBox(width: 8),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      produit.nom,
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.2),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      produit.activiteNom,
-                      style: TextStyle(fontSize: 13, color: couleurs.onSurfaceVariant),
-                    ),
-                    if (produit.suiviStock) ...[
-                      const SizedBox(height: 6),
-                      Row(children: [
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: !produit.disponible
-                                ? const Color(0xFFEF4444)
-                                : produit.stock <= 5
-                                    ? Neutres.ambre
-                                    : const Color(0xFF22C55E),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const SizedBox.square(dimension: 8),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          produit.disponible ? '${produit.stock} en stock' : 'Rupture',
-                          style: TextStyle(fontSize: 13, color: couleurs.onSurfaceVariant),
-                        ),
-                      ]),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 20),
-          const Divider(),
-          const SizedBox(height: 16),
-
-          // Prix + contrôles
-          Row(
-            children: [
-              Text(
-                Fcfa.formater(produit.prix),
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
-                  color: sombre ? Colors.white : couleurs.onSurface,
-                ),
-              ),
-              const Spacer(),
-              if (qte > 0) ...[
-                _BoutonAction(
-                  icone: qte == 1 ? Icons.delete_outline : Icons.remove,
-                  plein: false,
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    ctrl.retirer(produit.id);
-                  },
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
                   child: Text(
-                    '$qte',
-                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                    key: ValueKey(panier.nbArticles),
+                    panier.estVide
+                        ? 'Commande en cours'
+                        : '${panier.nbArticles} article${panier.nbArticles > 1 ? 's' : ''}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                      color: couleurs.onSurface,
+                    ),
                   ),
                 ),
-              ],
-              _BoutonAction(
-                icone: Icons.add,
-                plein: true,
-                onPressed: peutAjouter
-                    ? () {
-                        HapticFeedback.selectionClick();
-                        ctrl.ajouter(produit);
-                      }
-                    : null,
+              ),
+              if (!panier.estVide)
+                TextButton(
+                  onPressed: ctrl.vider,
+                  style: TextButton.styleFrom(
+                    foregroundColor: couleurs.error,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    textStyle: const TextStyle(fontSize: 12),
+                  ),
+                  child: const Text('Vider'),
+                ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+
+        // ── Liste des articles ────────────────────────────────────────────
+        Expanded(
+          child: panier.estVide
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.qr_code_scanner,
+                          size: 52, color: couleurs.outlineVariant),
+                      const SizedBox(height: 14),
+                      Text(
+                        'Scannez un article\nou touchez la grille',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            color: couleurs.onSurfaceVariant, fontSize: 14),
+                      ),
+                    ],
+                  ),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  itemCount: panier.lignes.length,
+                  separatorBuilder: (_, __) =>
+                      Divider(height: 1, color: couleurs.outlineVariant.withValues(alpha: 0.4)),
+                  itemBuilder: (_, i) {
+                    final ligne = panier.lignes[i];
+                    return _LignePanierPanel(
+                      key: ValueKey(ligne.produit.id),
+                      ligne: ligne,
+                      flash: _recents.contains(ligne.produit.id),
+                      onAjouter: () => ctrl.ajouter(ligne.produit),
+                      onRetirer: () => ctrl.retirer(ligne.produit.id),
+                    );
+                  },
+                ),
+        ),
+
+        const Divider(height: 1),
+
+        // ── Total + Valider ───────────────────────────────────────────────
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Total',
+                      style: TextStyle(
+                          fontSize: 13, color: couleurs.onSurfaceVariant)),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    transitionBuilder: (child, anim) => FadeTransition(
+                      opacity: anim,
+                      child: SlideTransition(
+                        position: Tween(
+                                begin: const Offset(0, 0.4), end: Offset.zero)
+                            .animate(anim),
+                        child: child,
+                      ),
+                    ),
+                    child: Text(
+                      Fcfa.formater(panier.total),
+                      key: ValueKey(panier.total),
+                      style: const TextStyle(
+                          fontSize: 22, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  backgroundColor: Neutres.ambreFonce,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: couleurs.surfaceContainer,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                  textStyle: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w700),
+                ),
+                onPressed: panier.estVide ? null : widget.onValider,
+                icon: const Icon(Icons.check_rounded),
+                label: const Text('Valider la commande'),
               ),
             ],
           ),
+        ),
+      ],
+    );
+  }
+}
 
-          if (!produit.disponible) ...[
-            const SizedBox(height: 12),
-            Text(
-              'Article épuisé — impossible d\'ajouter',
-              style: TextStyle(fontSize: 13, color: couleurs.error),
-              textAlign: TextAlign.center,
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _LignePanierPanel extends StatefulWidget {
+  const _LignePanierPanel({
+    super.key,
+    required this.ligne,
+    required this.flash,
+    required this.onAjouter,
+    required this.onRetirer,
+  });
+
+  final LignePanier ligne;
+  final bool flash;
+  final VoidCallback onAjouter;
+  final VoidCallback onRetirer;
+
+  @override
+  State<_LignePanierPanel> createState() => _LignePanierPanelState();
+}
+
+class _LignePanierPanelState extends State<_LignePanierPanel>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _alpha;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 750));
+    _alpha = Tween(begin: 0.28, end: 0.0)
+        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
+  }
+
+  @override
+  void didUpdateWidget(_LignePanierPanel old) {
+    super.didUpdateWidget(old);
+    if (widget.flash && !old.flash) _ctrl.forward(from: 0.0);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final couleurs = Theme.of(context).colorScheme;
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (_, child) => ColoredBox(
+        color: Neutres.ambre.withValues(alpha: _alpha.value),
+        child: child,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        child: Row(
+          children: [
+            // Quantité avec animation scale
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              transitionBuilder: (child, anim) =>
+                  ScaleTransition(scale: anim, child: child),
+              child: Container(
+                key: ValueKey(widget.ligne.quantite),
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Neutres.ambreFonce,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Text(
+                  '${widget.ligne.quantite}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                  ),
+                ),
+              ),
             ),
+            const SizedBox(width: 10),
+            // Nom + prix unitaire
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.ligne.produit.nom,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: couleurs.onSurface,
+                    ),
+                  ),
+                  Text(
+                    Fcfa.formater(widget.ligne.produit.prix),
+                    style: TextStyle(
+                        fontSize: 11, color: couleurs.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+            // Sous-total
+            Text(
+              Fcfa.formater(widget.ligne.sousTotal),
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+                color: couleurs.onSurface,
+              ),
+            ),
+            const SizedBox(width: 4),
+            // − / +
+            _MiniIconBtn(
+              icone: widget.ligne.quantite == 1
+                  ? Icons.delete_outline
+                  : Icons.remove,
+              onPressed: widget.onRetirer,
+              couleur: widget.ligne.quantite == 1 ? couleurs.error : null,
+            ),
+            _MiniIconBtn(icone: Icons.add, onPressed: widget.onAjouter),
           ],
-        ],
+        ),
       ),
     );
   }
 }
 
-class _BoutonAction extends StatelessWidget {
-  const _BoutonAction({required this.icone, required this.plein, required this.onPressed});
+class _MiniIconBtn extends StatelessWidget {
+  const _MiniIconBtn(
+      {required this.icone, required this.onPressed, this.couleur});
 
   final IconData icone;
-  final bool plein;
-  final VoidCallback? onPressed;
+  final VoidCallback onPressed;
+  final Color? couleur;
 
   @override
   Widget build(BuildContext context) {
-    final couleurs = Theme.of(context).colorScheme;
     return SizedBox.square(
-      dimension: 48,
+      dimension: 32,
       child: IconButton(
         padding: EdgeInsets.zero,
-        icon: Icon(icone, size: 22),
+        icon: Icon(icone, size: 17),
         style: IconButton.styleFrom(
-          backgroundColor: plein ? Neutres.ambreFonce : couleurs.surfaceContainerHigh,
-          foregroundColor: plein ? Colors.white : couleurs.onSurface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          foregroundColor:
+              couleur ?? Theme.of(context).colorScheme.onSurface,
         ),
         onPressed: onPressed,
       ),

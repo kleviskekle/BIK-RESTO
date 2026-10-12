@@ -26,4 +26,7 @@ abstract interface class CommandeRepository {
 
   /// Signale chaque modification de ses commandes (envoi, cuisine, encaissement).
   Stream<EvenementTempsReel> suivreMesCommandes(String restaurantId);
+
+  /// La serveuse déclare remettre les fonds d'une commande encaissée au manager.
+  Future<void> demanderRemiseCaisse(String commandeId, int montant);
 }
