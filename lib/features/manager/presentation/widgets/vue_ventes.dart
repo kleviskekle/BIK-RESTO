@@ -475,7 +475,7 @@ class _DetailPeriode extends ConsumerStatefulWidget {
 }
 
 class _DetailPeriodeState extends ConsumerState<_DetailPeriode> {
-  late final AsyncValue<Analyses> _analyses;
+  AsyncValue<Analyses> _analyses = const AsyncLoading();
 
   @override
   void initState() {
@@ -483,19 +483,15 @@ class _DetailPeriodeState extends ConsumerState<_DetailPeriode> {
     _charger();
   }
 
-  void _charger() {
+  Future<void> _charger() async {
     final debut = widget.periode.dateDebut;
     final fin = _calculerFin(debut);
-    ref
-        .read(managerRepositoryProvider)
-        .analyses(debut, fin)
-        .then((a) {
-          if (mounted) setState(() => _analyses = AsyncData(a));
-        })
-        .catchError((Object e) {
-          if (mounted) setState(() => _analyses = AsyncError(e, StackTrace.empty));
-        });
-    setState(() => _analyses = const AsyncLoading());
+    try {
+      final a = await ref.read(managerRepositoryProvider).analyses(debut, fin);
+      if (mounted) setState(() => _analyses = AsyncData(a));
+    } catch (e, st) {
+      if (mounted) setState(() => _analyses = AsyncError(e, st));
+    }
   }
 
   DateTime _calculerFin(DateTime debut) {
