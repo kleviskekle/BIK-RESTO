@@ -1,12 +1,14 @@
 -- ─────────────────────────────────────────────────────────────────────────────
--- Migration 065 — Historique des ventes par granularité temporelle (v3)
+-- Migration 065 — Historique des ventes par granularité temporelle (v4)
 --
 -- manager_ventes_historique(p_granularite, p_annee)
 --   Agrège ventes + achats avec LATERAL JOINS indépendants (aucune interférence).
 --   p_granularite : 'jour' | 'semaine' | 'mois' | 'trimestre' | 'annee'
 --   p_annee       : année civile (null → courante) ; 'annee' retourne 5 ans.
 --
--- Fix v3 : achete_le::date pour timestamptz ; lateral joins séparés.
+-- Fix v4 : alias lateral 'v' renommé 'vt' et 'a' renommé 'ac' pour éviter
+--   le conflit avec la variable PL/pgSQL 'v' (utilisateurs%rowtype) qui
+--   provoquait "record v has no field total".
 -- ─────────────────────────────────────────────────────────────────────────────
 
 begin;
@@ -37,10 +39,10 @@ begin
       jsonb_build_object(
         'label',        to_char(g.d, 'DD/MM/YYYY'),
         'date_debut',   g.d::text,
-        'ventes',       v.total,
-        'achats',       a.total,
-        'marge',        v.total - a.total,
-        'nb_commandes', v.nb
+        'ventes',       vt.total,
+        'achats',       ac.total,
+        'marge',        vt.total - ac.total,
+        'nb_commandes', vt.nb
       ) order by g.d desc
     ), '[]'::jsonb)
     into v_result
@@ -57,13 +59,13 @@ begin
       where  c.restaurant_id = v_rest_id
         and  c.statut        <> 'annulee'
         and  c.created_at::date = g.d
-    ) v on true
+    ) vt on true
     left join lateral (
-      select coalesce(sum(a.montant), 0)::bigint as total
-      from   public.achats a
-      where  a.restaurant_id = v_rest_id
-        and  a.achete_le::date = g.d
-    ) a on true;
+      select coalesce(sum(ac2.montant), 0)::bigint as total
+      from   public.achats ac2
+      where  ac2.restaurant_id = v_rest_id
+        and  ac2.achete_le::date = g.d
+    ) ac on true;
 
   -- ── Semaine ───────────────────────────────────────────────────────────────
   elsif p_granularite = 'semaine' then
@@ -72,10 +74,10 @@ begin
       jsonb_build_object(
         'label',        'S' || to_char(w.lundi, 'IW') || ' (' || to_char(w.lundi, 'DD/MM') || ')',
         'date_debut',   w.lundi::text,
-        'ventes',       v.total,
-        'achats',       a.total,
-        'marge',        v.total - a.total,
-        'nb_commandes', v.nb
+        'ventes',       vt.total,
+        'achats',       ac.total,
+        'marge',        vt.total - ac.total,
+        'nb_commandes', vt.nb
       ) order by w.lundi desc
     ), '[]'::jsonb)
     into v_result
@@ -96,14 +98,14 @@ begin
         and  c.statut         <> 'annulee'
         and  c.created_at::date >= w.lundi
         and  c.created_at::date <  w.lundi + 7
-    ) v on true
+    ) vt on true
     left join lateral (
-      select coalesce(sum(a.montant), 0)::bigint as total
-      from   public.achats a
-      where  a.restaurant_id  = v_rest_id
-        and  a.achete_le::date >= w.lundi
-        and  a.achete_le::date <  w.lundi + 7
-    ) a on true;
+      select coalesce(sum(ac2.montant), 0)::bigint as total
+      from   public.achats ac2
+      where  ac2.restaurant_id  = v_rest_id
+        and  ac2.achete_le::date >= w.lundi
+        and  ac2.achete_le::date <  w.lundi + 7
+    ) ac on true;
 
   -- ── Mois ──────────────────────────────────────────────────────────────────
   elsif p_granularite = 'mois' then
@@ -112,10 +114,10 @@ begin
       jsonb_build_object(
         'label',        initcap(to_char(m.debut, 'TMMonth YYYY')),
         'date_debut',   m.debut::text,
-        'ventes',       v.total,
-        'achats',       a.total,
-        'marge',        v.total - a.total,
-        'nb_commandes', v.nb
+        'ventes',       vt.total,
+        'achats',       ac.total,
+        'marge',        vt.total - ac.total,
+        'nb_commandes', vt.nb
       ) order by m.debut desc
     ), '[]'::jsonb)
     into v_result
@@ -132,13 +134,13 @@ begin
       where  c.restaurant_id = v_rest_id
         and  c.statut        <> 'annulee'
         and  date_trunc('month', c.created_at)::date = m.debut
-    ) v on true
+    ) vt on true
     left join lateral (
-      select coalesce(sum(a.montant), 0)::bigint as total
-      from   public.achats a
-      where  a.restaurant_id = v_rest_id
-        and  date_trunc('month', a.achete_le)::date = m.debut
-    ) a on true;
+      select coalesce(sum(ac2.montant), 0)::bigint as total
+      from   public.achats ac2
+      where  ac2.restaurant_id = v_rest_id
+        and  date_trunc('month', ac2.achete_le)::date = m.debut
+    ) ac on true;
 
   -- ── Trimestre ─────────────────────────────────────────────────────────────
   elsif p_granularite = 'trimestre' then
@@ -147,10 +149,10 @@ begin
       jsonb_build_object(
         'label',        'T' || ((extract(month from t.debut)::int + 2) / 3)::int || ' ' || v_annee,
         'date_debut',   t.debut::text,
-        'ventes',       v.total,
-        'achats',       a.total,
-        'marge',        v.total - a.total,
-        'nb_commandes', v.nb
+        'ventes',       vt.total,
+        'achats',       ac.total,
+        'marge',        vt.total - ac.total,
+        'nb_commandes', vt.nb
       ) order by t.debut desc
     ), '[]'::jsonb)
     into v_result
@@ -167,13 +169,13 @@ begin
       where  c.restaurant_id = v_rest_id
         and  c.statut        <> 'annulee'
         and  date_trunc('quarter', c.created_at)::date = t.debut
-    ) v on true
+    ) vt on true
     left join lateral (
-      select coalesce(sum(a.montant), 0)::bigint as total
-      from   public.achats a
-      where  a.restaurant_id = v_rest_id
-        and  date_trunc('quarter', a.achete_le)::date = t.debut
-    ) a on true;
+      select coalesce(sum(ac2.montant), 0)::bigint as total
+      from   public.achats ac2
+      where  ac2.restaurant_id = v_rest_id
+        and  date_trunc('quarter', ac2.achete_le)::date = t.debut
+    ) ac on true;
 
   -- ── Année (5 dernières années) ────────────────────────────────────────────
   else
@@ -182,10 +184,10 @@ begin
       jsonb_build_object(
         'label',        to_char(y.debut, 'YYYY'),
         'date_debut',   y.debut::text,
-        'ventes',       v.total,
-        'achats',       a.total,
-        'marge',        v.total - a.total,
-        'nb_commandes', v.nb
+        'ventes',       vt.total,
+        'achats',       ac.total,
+        'marge',        vt.total - ac.total,
+        'nb_commandes', vt.nb
       ) order by y.debut desc
     ), '[]'::jsonb)
     into v_result
@@ -202,13 +204,13 @@ begin
       where  c.restaurant_id = v_rest_id
         and  c.statut        <> 'annulee'
         and  date_trunc('year', c.created_at)::date = y.debut
-    ) v on true
+    ) vt on true
     left join lateral (
-      select coalesce(sum(a.montant), 0)::bigint as total
-      from   public.achats a
-      where  a.restaurant_id = v_rest_id
-        and  date_trunc('year', a.achete_le)::date = y.debut
-    ) a on true;
+      select coalesce(sum(ac2.montant), 0)::bigint as total
+      from   public.achats ac2
+      where  ac2.restaurant_id = v_rest_id
+        and  date_trunc('year', ac2.achete_le)::date = y.debut
+    ) ac on true;
 
   end if;
 
