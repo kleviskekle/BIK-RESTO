@@ -541,7 +541,7 @@ class _DetailPeriodeState extends ConsumerState<_DetailPeriode> {
                       child: CircularProgressIndicator())),
               error: (e, _) => Text('Erreur : $e',
                   style: TextStyle(color: Theme.of(context).colorScheme.error)),
-              data: (a) => _ListeCommandes(analyses: a),
+              data: (a) => _ListeCommandes(analyses: a, achats: widget.periode.achats),
             ),
           ],
         ),
@@ -598,69 +598,73 @@ class _TuileRecap extends StatelessWidget {
       );
 }
 
+/// Détail complet d'une période : résumé KPIs, CA par catégorie,
+/// articles vendus par catégorie, ventilation par serveuse.
 class _ListeCommandes extends StatelessWidget {
-  const _ListeCommandes({required this.analyses});
+  const _ListeCommandes({required this.analyses, required this.achats});
   final Analyses analyses;
+  final int achats; // achats du tableau (depuis PeriodeVentes)
 
   @override
   Widget build(BuildContext context) {
     if (analyses.nbCommandes == 0) {
       return const Padding(
         padding: EdgeInsets.all(24),
-        child: Text('Aucune commande encaissée sur cette période.',
+        child: Text('Aucune commande sur cette période.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Neon.gris)),
       );
     }
+
+    final parCategorie = analyses.topParActivite(analyses.produits.length);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // KPIs synthèse
-        _RangeeInfo(Icons.shopping_bag_outlined, 'Commandes encaissées', '${analyses.nbCommandes}'),
-        _RangeeInfo(Icons.receipt, 'Chiffre d\'affaires', Fcfa.formater(analyses.ca)),
-        _RangeeInfo(Icons.credit_card, 'Encaissé net', Fcfa.formater(analyses.encaisse)),
+        // ── Résumé global ───────────────────────────────────────────────────
+        _RangeeInfo(Icons.shopping_bag_outlined,
+            'Commandes', '${analyses.nbCommandes}'),
+        _RangeeInfo(Icons.storefront_outlined,
+            'CA total', Fcfa.formater(analyses.ca)),
+        _RangeeInfo(Icons.shopping_cart_outlined,
+            'Achats / dépenses', Fcfa.formater(achats)),
+        _RangeeInfo(
+          Icons.trending_up,
+          'Marge nette',
+          Fcfa.formater(analyses.ca - achats),
+          couleur: (analyses.ca - achats) >= 0 ? Neon.cyan : Neon.crimson,
+        ),
         if (analyses.nbAnnulees > 0)
-          _RangeeInfo(Icons.cancel_outlined, 'Annulées', '${analyses.nbAnnulees} (${Fcfa.formater(analyses.montantAnnule)})'),
-        if (analyses.produits.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          const Text('Top articles vendus',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Neon.gris)),
+          _RangeeInfo(Icons.cancel_outlined, 'Annulées',
+              '${analyses.nbAnnulees} · ${Fcfa.formater(analyses.montantAnnule)}',
+              couleur: Neon.crimson),
+
+        // ── CA par catégorie ────────────────────────────────────────────────
+        if (parCategorie.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          const _TitreSection('CA par catégorie'),
           const SizedBox(height: 6),
-          for (final p in analyses.topGlobal(5))
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(
-                children: [
-                  Expanded(child: Text(p.produit, style: const TextStyle(fontSize: 13))),
-                  Text('×${p.quantite}',
-                      style: const TextStyle(fontSize: 12, color: Neon.ambre)),
-                  const SizedBox(width: 12),
-                  Text(Fcfa.formater(p.ca),
-                      style: const TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w700, color: Neon.emeraude)),
-                ],
-              ),
+          for (final entry in parCategorie.entries) ...[
+            _CarteCategorie(
+              categorie: entry.key,
+              produits: entry.value,
+              caTotal: entry.value.fold(0, (s, p) => s + p.ca),
+              caGlobal: analyses.ca,
             ),
+            const SizedBox(height: 6),
+          ],
         ],
+
+        // ── Par serveuse ────────────────────────────────────────────────────
         if (analyses.personnel.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          const Text('Par serveuse',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Neon.gris)),
+          const SizedBox(height: 8),
+          const _TitreSection('Par serveuse'),
           const SizedBox(height: 6),
           for (final m in analyses.personnel)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(
-                children: [
-                  Expanded(child: Text(m.nom, style: const TextStyle(fontSize: 13))),
-                  Text('${m.nbCommandes} cmd${m.nbCommandes > 1 ? 's' : ''}',
-                      style: const TextStyle(fontSize: 11, color: Neon.gris)),
-                  const SizedBox(width: 12),
-                  Text(Fcfa.formater(m.ca),
-                      style: const TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w700, color: Neon.emeraude)),
-                ],
-              ),
+            _RangeeInfo(
+              Icons.person_outline,
+              m.nom,
+              '${m.nbCommandes} cmd · ${Fcfa.formater(m.ca)}',
             ),
         ],
       ],
@@ -668,10 +672,138 @@ class _ListeCommandes extends StatelessWidget {
   }
 }
 
+class _TitreSection extends StatelessWidget {
+  const _TitreSection(this.texte);
+  final String texte;
+
+  @override
+  Widget build(BuildContext context) => Text(texte,
+      style: const TextStyle(
+          fontSize: 12, fontWeight: FontWeight.w700, color: Neon.gris, letterSpacing: 0.5));
+}
+
+/// Carte repliable d'une catégorie avec ses articles.
+class _CarteCategorie extends StatefulWidget {
+  const _CarteCategorie({
+    required this.categorie,
+    required this.produits,
+    required this.caTotal,
+    required this.caGlobal,
+  });
+  final String categorie;
+  final List<ProduitAnalyse> produits;
+  final int caTotal;
+  final int caGlobal;
+
+  @override
+  State<_CarteCategorie> createState() => _CarteCategorieState();
+}
+
+class _CarteCategorieState extends State<_CarteCategorie> {
+  bool _ouvert = false;
+
+  double get _part => widget.caGlobal == 0
+      ? 0
+      : widget.caTotal / widget.caGlobal;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: BoxDecoration(
+          color: Neon.carte,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Neon.bordure.withValues(alpha: 0.35)),
+        ),
+        child: Column(
+          children: [
+            // En-tête catégorie (toujours visible)
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => setState(() => _ouvert = !_ouvert),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(widget.categorie,
+                          style: const TextStyle(
+                              fontSize: 13, fontWeight: FontWeight.w600)),
+                    ),
+                    // Barre de part de CA
+                    SizedBox(
+                      width: 60,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            '${(_part * 100).round()}%',
+                            style: const TextStyle(fontSize: 10, color: Neon.gris),
+                          ),
+                          const SizedBox(height: 2),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(2),
+                            child: LinearProgressIndicator(
+                              value: _part,
+                              minHeight: 4,
+                              backgroundColor: Neon.bordure.withValues(alpha: 0.3),
+                              valueColor:
+                                  const AlwaysStoppedAnimation<Color>(Neon.emeraude),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(Fcfa.formater(widget.caTotal),
+                        style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: Neon.emeraude)),
+                    const SizedBox(width: 4),
+                    Icon(
+                      _ouvert ? Icons.expand_less : Icons.expand_more,
+                      size: 18,
+                      color: Neon.gris,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            // Détail articles (visible si déplié)
+            if (_ouvert) ...[
+              const Divider(height: 1, indent: 12, endIndent: 12),
+              for (final p in widget.produits)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 6, 12, 6),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(p.produit,
+                            style: const TextStyle(fontSize: 12)),
+                      ),
+                      Text('×${p.quantite}',
+                          style: const TextStyle(
+                              fontSize: 11, color: Neon.ambre)),
+                      const SizedBox(width: 12),
+                      Text(Fcfa.formater(p.ca),
+                          style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Neon.emeraude)),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 4),
+            ],
+          ],
+        ),
+      );
+}
+
 class _RangeeInfo extends StatelessWidget {
-  const _RangeeInfo(this.icone, this.libelle, this.valeur);
+  const _RangeeInfo(this.icone, this.libelle, this.valeur, {this.couleur});
   final IconData icone;
   final String libelle, valeur;
+  final Color? couleur;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -682,7 +814,10 @@ class _RangeeInfo extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(child: Text(libelle, style: const TextStyle(fontSize: 13, color: Neon.gris))),
             Text(valeur,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: couleur)),
           ],
         ),
       );
