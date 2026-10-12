@@ -495,12 +495,13 @@ class _DetailPeriodeState extends ConsumerState<_DetailPeriode> {
   }
 
   DateTime _calculerFin(DateTime debut) {
+    // debut est toujours UTC (parsé avec T00:00:00Z) → on reste en UTC
     return switch (widget.granularite) {
-      GranulariteVentes.jour     => debut.add(const Duration(days: 1)),
-      GranulariteVentes.semaine  => debut.add(const Duration(days: 7)),
-      GranulariteVentes.mois     => DateTime(debut.year, debut.month + 1),
-      GranulariteVentes.trimestre=> DateTime(debut.year, debut.month + 3),
-      GranulariteVentes.annee    => DateTime(debut.year + 1),
+      GranulariteVentes.jour      => debut.add(const Duration(days: 1)),
+      GranulariteVentes.semaine   => debut.add(const Duration(days: 7)),
+      GranulariteVentes.mois      => DateTime.utc(debut.year, debut.month + 1),
+      GranulariteVentes.trimestre => DateTime.utc(debut.year, debut.month + 3),
+      GranulariteVentes.annee     => DateTime.utc(debut.year + 1),
     };
   }
 

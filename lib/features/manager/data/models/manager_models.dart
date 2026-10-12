@@ -462,7 +462,7 @@ abstract final class ManagerModels {
 
   static PeriodeVentes periodeVentes(Map<String, dynamic> j) => PeriodeVentes(
         label:        j['label'] as String? ?? '',
-        dateDebut:    DateTime.parse(j['date_debut'] as String),
+        dateDebut:    DateTime.parse('${j['date_debut'] as String}T00:00:00.000Z'),
         ventes:       _fcfa(j['ventes']),
         achats:       _fcfa(j['achats']),
         marge:        _fcfa(j['marge']),
