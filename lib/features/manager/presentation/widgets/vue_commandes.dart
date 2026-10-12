@@ -366,14 +366,19 @@ class _CarteEnCuisine extends StatelessWidget {
 // « Encaissées » : historique et audit
 // ---------------------------------------------------------------------------
 
-class _CarteEncaissee extends StatelessWidget {
+class _CarteEncaissee extends ConsumerWidget {
   const _CarteEncaissee(this.c);
 
   final CommandeManager c;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final mode = c.modePaiement;
+    final session = ref.watch(sessionControllerProvider).valueOrNull;
+    final peutAnnuler = session is EmployeConnecte &&
+        (session.employe.role == RoleEmploye.admin ||
+            session.employe.role == RoleEmploye.manager);
+
     return DecoratedBox(
       decoration: BoxDecoration(
         color: Neon.carte.withValues(alpha: 0.6),
@@ -386,7 +391,7 @@ class _CarteEncaissee extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           onTap: () => _ouvrirDetail(context, c),
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.fromLTRB(14, 10, 8, 14),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -416,10 +421,34 @@ class _CarteEncaissee extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 4),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
+                    // Bouton annulation (manager/admin uniquement)
+                    if (peutAnnuler)
+                      SizedBox(
+                        width: 32,
+                        height: 32,
+                        child: IconButton(
+                          padding: EdgeInsets.zero,
+                          tooltip: 'Annuler la commande',
+                          icon: const Icon(Icons.cancel_outlined, size: 18),
+                          color: Theme.of(context).colorScheme.error.withValues(alpha: 0.7),
+                          onPressed: () async {
+                            final annulee = await showDialog<bool>(
+                              context: context,
+                              builder: (_) => _DialogueAnnulation(commande: c),
+                            );
+                            if (annulee == true) {
+                              ref.invalidate(commandesManagerProvider);
+                            }
+                          },
+                        ),
+                      )
+                    else
+                      const SizedBox(height: 32),
+                    const SizedBox(height: 4),
                     Text(
                       Fcfa.formater(c.total),
                       style: Neon.chiffres.copyWith(fontSize: 16, fontWeight: FontWeight.w700, color: Neon.texte),
@@ -549,7 +578,9 @@ class DetailCommande extends ConsumerWidget {
       );
     }
     final session = ref.watch(sessionControllerProvider).valueOrNull;
-    final admin = session is EmployeConnecte && session.employe.role == RoleEmploye.admin;
+    final peutAnnuler = session is EmployeConnecte &&
+        (session.employe.role == RoleEmploye.admin ||
+            session.employe.role == RoleEmploye.manager);
 
     final (paiement, couleurPaiement) = c.annulee
         ? ('Annulée', Neon.crimson)
@@ -679,8 +710,8 @@ class DetailCommande extends ConsumerWidget {
               // ── Bouton Réimprimer ──────────────────────────────────────
               const SizedBox(height: 16),
               _BoutonReimprimer(c),
-              // Annulation : admin uniquement, motif obligatoire
-              if (admin && c.modifiable) ...[
+              // Annulation : manager ou admin, motif obligatoire, y compris encaissées
+              if (peutAnnuler && !c.annulee) ...[
                 const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerRight,
@@ -802,7 +833,13 @@ class _DialogueAnnulationState extends ConsumerState<_DialogueAnnulation> {
   final _motif = TextEditingController();
   bool _envoi = false;
 
-  static const _motifsRapides = ['Erreur de saisie', 'Client parti', 'Produit indisponible'];
+  static const _motifsRapides = [
+    'Erreur de saisie',
+    'Client a changé d\'avis',
+    'Erreur de doublon',
+    'Client parti',
+    'Produit indisponible',
+  ];
 
   @override
   void dispose() {
