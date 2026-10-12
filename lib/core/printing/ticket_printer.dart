@@ -366,7 +366,7 @@ abstract final class TicketPrinter {
     required DateTime date,
   }) {
     return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.center,
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
         // ── En-tête ──────────────────────────────────────────────────────────
         pw.Text(
@@ -462,7 +462,9 @@ abstract final class TicketPrinter {
           ],
         ),
         pw.SizedBox(height: 2),
-        pw.Text(_libelleMode(modePaiement), style: const pw.TextStyle(fontSize: 10)),
+        pw.Text(_libelleMode(modePaiement),
+            style: const pw.TextStyle(fontSize: 10),
+            textAlign: pw.TextAlign.center),
         // ── Message de fin ────────────────────────────────────────────────────
         pw.SizedBox(height: 10),
         pw.Text(
@@ -484,7 +486,7 @@ abstract final class TicketPrinter {
     required DateTime date,
   }) {
     return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.center,
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
         // ── En-tête ──────────────────────────────────────────────────────────
         pw.Text(
@@ -582,7 +584,9 @@ abstract final class TicketPrinter {
           ],
         ),
         pw.SizedBox(height: 2),
-        pw.Text(_libelleMode(modePaiement), style: const pw.TextStyle(fontSize: 10)),
+        pw.Text(_libelleMode(modePaiement),
+            style: const pw.TextStyle(fontSize: 10),
+            textAlign: pw.TextAlign.center),
         // ── Message de fin ────────────────────────────────────────────────────
         pw.SizedBox(height: 10),
         pw.Text(
