@@ -57,3 +57,31 @@ class Achat {
   final String? catalogueNom;
   final String? catalogueEmoji;
 }
+
+class SuppressionAchat {
+  const SuppressionAchat({
+    required this.id,
+    required this.nom,
+    required this.emoji,
+    required this.categorieNom,
+    this.catalogueNom,
+    this.catalogueEmoji,
+    required this.montant,
+    this.note,
+    required this.acheteLe,
+    required this.supprimeLe,
+    required this.supprimeParNom,
+  });
+
+  final String id;
+  final String nom;
+  final String emoji;
+  final String categorieNom;
+  final String? catalogueNom;
+  final String? catalogueEmoji;
+  final int montant;
+  final String? note;
+  final DateTime acheteLe;
+  final DateTime supprimeLe;
+  final String supprimeParNom;
+}

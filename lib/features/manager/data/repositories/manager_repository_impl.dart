@@ -237,6 +237,12 @@ class ManagerRepositoryImpl implements ManagerRepository {
       executerRequete(() => _rpc('supprimer_achat', {'p_id': id}));
 
   @override
+  Future<List<SuppressionAchat>> listeSuppressionsAchats() => executerRequete(
+      () async => _liste(await _rpc('lister_suppressions_achats'))
+          .map(ManagerModels.suppressionAchat)
+          .toList());
+
+  @override
   Future<List<Achat>> listerAchatsAnnee() => executerRequete(
       () async => _liste(await _rpc('lister_achats_annee')).map(ManagerModels.achat).toList());
 

@@ -105,6 +105,11 @@ final achatsAnneeProvider = FutureProvider.autoDispose<List<Achat>>(
   (ref) => ref.watch(managerRepositoryProvider).listerAchatsAnnee(),
 );
 
+final suppressionsAchatsProvider =
+    FutureProvider.autoDispose<List<SuppressionAchat>>(
+  (ref) => ref.watch(managerRepositoryProvider).listeSuppressionsAchats(),
+);
+
 final filtreCommandesProvider =
     StateProvider.autoDispose<FiltreCommandes>((ref) => FiltreCommandes.aEncaisser);
 
@@ -285,6 +290,7 @@ class ActionsManager {
       await _ref.read(managerRepositoryProvider).supprimerAchat(id);
     } finally {
       _ref.invalidate(achatsAnneeProvider);
+      _ref.invalidate(suppressionsAchatsProvider);
     }
   }
 

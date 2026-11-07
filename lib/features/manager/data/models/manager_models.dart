@@ -348,6 +348,21 @@ abstract final class ManagerModels {
         catalogueEmoji: j['catalogue_emoji'] as String?,
       );
 
+  static SuppressionAchat suppressionAchat(Map<String, dynamic> j) =>
+      SuppressionAchat(
+        id: j['id'] as String,
+        nom: j['nom'] as String? ?? '?',
+        emoji: j['emoji'] as String? ?? '🛒',
+        categorieNom: j['categorie_nom'] as String? ?? '?',
+        catalogueNom: j['catalogue_nom'] as String?,
+        catalogueEmoji: j['catalogue_emoji'] as String?,
+        montant: _fcfa(j['montant']),
+        note: j['note'] as String?,
+        acheteLe: _date(j['achete_le'])!,
+        supprimeLe: _date(j['supprime_le'])!,
+        supprimeParNom: j['supprime_par_nom'] as String? ?? 'Inconnu',
+      );
+
   // --- Module Charges Fixes ---
 
   static CouvertureCharge couvertureCharge(Map<String, dynamic> j) => CouvertureCharge(

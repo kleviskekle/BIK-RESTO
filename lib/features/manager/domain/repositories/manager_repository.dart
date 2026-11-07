@@ -122,6 +122,8 @@ abstract interface class ManagerRepository {
     required String emoji,
   });
 
+  Future<List<SuppressionAchat>> listeSuppressionsAchats();
+
   Future<void> lierCategorieAuCatalogue({
     required String categorieId,
     String? catalogueId,

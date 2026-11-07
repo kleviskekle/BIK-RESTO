@@ -129,6 +129,8 @@ class VueAchats extends ConsumerWidget {
                       onActualiser: () => ref.invalidate(achatsAnneeProvider),
                       onGererCategories: () =>
                           _ouvrirFiltresCatalogues(context, ref),
+                      onCorbeille: () =>
+                          _ouvrirHistoriqueSuppressions(context, ref),
                     ),
                   ),
 
@@ -210,6 +212,15 @@ class VueAchats extends ConsumerWidget {
       builder: (_) => const _FiltresCataloguesSheet(),
     );
   }
+
+  void _ouvrirHistoriqueSuppressions(BuildContext context, WidgetRef ref) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => const _HistoriqueSuppressions(),
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -227,6 +238,7 @@ class _CarteHeroique extends StatelessWidget {
     required this.onAjouter,
     required this.onActualiser,
     required this.onGererCategories,
+    required this.onCorbeille,
   });
 
   final int total;
@@ -238,6 +250,7 @@ class _CarteHeroique extends StatelessWidget {
   final VoidCallback onAjouter;
   final VoidCallback onActualiser;
   final VoidCallback onGererCategories;
+  final VoidCallback onCorbeille;
 
   @override
   Widget build(BuildContext context) {
@@ -292,6 +305,8 @@ class _CarteHeroique extends StatelessWidget {
             ]),
             const SizedBox(height: 8),
             Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              _boutonCorbeille(onCorbeille),
+              const SizedBox(width: 8),
               _boutonCatalogues(onGererCategories),
               const SizedBox(width: 8),
               _boutonAchat(onAjouter),
@@ -318,6 +333,8 @@ class _CarteHeroique extends StatelessWidget {
                 onTap: onActualiser,
                 child: const Icon(Icons.refresh, size: 18, color: Neon.gris),
               ),
+              const SizedBox(width: 8),
+              _boutonCorbeille(onCorbeille),
               const SizedBox(width: 8),
               _boutonCatalogues(onGererCategories),
               const SizedBox(width: 8),
@@ -418,6 +435,27 @@ class _CarteHeroique extends StatelessWidget {
       ),
     );
   }
+
+  Widget _boutonCorbeille(VoidCallback onPressed) => GestureDetector(
+        onTap: onPressed,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: Neon.carte,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Neon.bordure),
+          ),
+          child: const Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.delete_outline, size: 13, color: Neon.gris),
+            SizedBox(width: 4),
+            Text('Corbeille',
+                style: TextStyle(
+                    color: Neon.gris,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      );
 
   Widget _boutonCatalogues(VoidCallback onPressed) => GestureDetector(
         onTap: onPressed,
@@ -1913,6 +1951,258 @@ class _FormulaireAchatState extends ConsumerState<_FormulaireAchat> {
           ),
         ],
       ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Sheet : Historique des suppressions d'achats
+// ---------------------------------------------------------------------------
+
+class _HistoriqueSuppressions extends ConsumerWidget {
+  const _HistoriqueSuppressions();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(suppressionsAchatsProvider);
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.75,
+      minChildSize: 0.4,
+      maxChildSize: 0.95,
+      expand: false,
+      builder: (_, scrollCtrl) => Column(
+        children: [
+          // Poignée
+          Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 4),
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Neon.bordure,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          // En-tête
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
+            child: Row(children: [
+              const Icon(Icons.delete_outline, size: 20, color: Neon.gris),
+              const SizedBox(width: 8),
+              const Text(
+                'Corbeille',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+              ),
+              if (async.valueOrNull != null) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Neon.carte,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '${async.valueOrNull!.length}',
+                    style: const TextStyle(color: Neon.gris, fontSize: 12),
+                  ),
+                ),
+              ],
+              const Spacer(),
+              IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ]),
+          ),
+          const Divider(height: 1, color: Neon.bordure),
+          // Contenu
+          Expanded(
+            child: async.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => Center(child: Text('$e')),
+              data: (suppressions) {
+                if (suppressions.isEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.delete_outline, size: 48, color: Neon.gris),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Aucun achat supprimé',
+                          style: TextStyle(color: Neon.texte, fontSize: 15, fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'L\'historique des suppressions apparaîtra ici.',
+                          style: TextStyle(color: Neon.gris, fontSize: 12),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                // Regrouper par date de suppression
+                final groupes = _grouperParDate(suppressions);
+                return ListView.builder(
+                  controller: scrollCtrl,
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                  itemCount: groupes.length,
+                  itemBuilder: (_, i) {
+                    final groupe = groupes[i];
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(0, 12, 0, 6),
+                          child: Text(
+                            groupe.label,
+                            style: const TextStyle(
+                              color: Neon.gris,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                        ),
+                        ...groupe.items.map((s) => _CarteSuppressionAchat(s: s)),
+                      ],
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<_GroupeDate> _grouperParDate(List<SuppressionAchat> suppressions) {
+    final maintenant = DateTime.now();
+    final aujourdhui = DateTime(maintenant.year, maintenant.month, maintenant.day);
+    final hier = aujourdhui.subtract(const Duration(days: 1));
+    final semainePrecedente = aujourdhui.subtract(const Duration(days: 7));
+
+    final Map<String, _GroupeDate> groupes = {};
+
+    for (final s in suppressions) {
+      final jour = DateTime(
+          s.supprimeLe.year, s.supprimeLe.month, s.supprimeLe.day);
+      final String label;
+      if (jour == aujourdhui) {
+        label = 'AUJOURD\'HUI';
+      } else if (jour == hier) {
+        label = 'HIER';
+      } else if (jour.isAfter(semainePrecedente)) {
+        const jours = ['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM', 'DIM'];
+        label = jours[jour.weekday - 1];
+      } else {
+        label =
+            '${jour.day.toString().padLeft(2, '0')}/${jour.month.toString().padLeft(2, '0')}/${jour.year}';
+      }
+      groupes.putIfAbsent(label, () => _GroupeDate(label)).items.add(s);
+    }
+
+    return groupes.values.toList();
+  }
+}
+
+class _GroupeDate {
+  _GroupeDate(this.label);
+  final String label;
+  final List<SuppressionAchat> items = [];
+}
+
+class _CarteSuppressionAchat extends StatelessWidget {
+  const _CarteSuppressionAchat({required this.s});
+  final SuppressionAchat s;
+
+  @override
+  Widget build(BuildContext context) {
+    final heureSuppression =
+        '${s.supprimeLe.hour.toString().padLeft(2, '0')}:${s.supprimeLe.minute.toString().padLeft(2, '0')}';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
+      decoration: BoxDecoration(
+        color: Neon.carte,
+        borderRadius: BorderRadius.circular(14),
+        border: Border(
+          left: const BorderSide(color: Neon.crimson, width: 3),
+          top: BorderSide(color: Neon.bordure),
+          right: BorderSide(color: Neon.bordure),
+          bottom: BorderSide(color: Neon.bordure),
+        ),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // Emoji
+        Text(s.emoji, style: const TextStyle(fontSize: 22)),
+        const SizedBox(width: 10),
+        // Infos
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Expanded(
+                  child: Text(
+                    s.nom,
+                    style: const TextStyle(
+                        color: Neon.texte,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Text(
+                  Fcfa.formater(s.montant),
+                  style: const TextStyle(
+                      color: Neon.crimson,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700),
+                ),
+              ]),
+              const SizedBox(height: 3),
+              Row(children: [
+                Text(
+                  s.categorieNom,
+                  style: const TextStyle(color: Neon.gris, fontSize: 11),
+                ),
+                if (s.catalogueNom != null) ...[
+                  const Text(' · ',
+                      style: TextStyle(color: Neon.gris, fontSize: 11)),
+                  Text(
+                    '${s.catalogueEmoji ?? ''} ${s.catalogueNom!}',
+                    style: const TextStyle(color: Neon.gris, fontSize: 11),
+                  ),
+                ],
+              ]),
+              const SizedBox(height: 4),
+              Row(children: [
+                const Icon(Icons.access_time, size: 11, color: Neon.gris),
+                const SizedBox(width: 3),
+                Text(
+                  'Supprimé à $heureSuppression par ${s.supprimeParNom}',
+                  style: const TextStyle(color: Neon.gris, fontSize: 10),
+                ),
+              ]),
+              if (s.note != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  s.note!,
+                  style: const TextStyle(
+                      color: Neon.gris,
+                      fontSize: 10,
+                      fontStyle: FontStyle.italic),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ]),
     );
   }
 }
