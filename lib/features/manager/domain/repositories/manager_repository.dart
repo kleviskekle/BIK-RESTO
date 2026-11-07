@@ -96,6 +96,8 @@ abstract interface class ManagerRepository {
 
   // --- Module Achats ---
 
+  Future<List<CatalogueAchat>> cataloguesAchats();
+
   Future<List<CategorieAchat>> categoriesAchats();
 
   Future<void> enregistrerAchat({
@@ -110,6 +112,22 @@ abstract interface class ManagerRepository {
   Future<List<Achat>> listerAchatsAnnee();
 
   Future<CategorieAchat> enregistrerCategorieAchat({
+    required String nom,
+    required String emoji,
+  });
+
+  Future<void> modifierCategorieAchat({
+    required String id,
+    required String nom,
+    required String emoji,
+  });
+
+  Future<void> lierCategorieAuCatalogue({
+    required String categorieId,
+    String? catalogueId,
+  });
+
+  Future<void> enregistrerCatalogueAchat({
     required String nom,
     required String emoji,
   });

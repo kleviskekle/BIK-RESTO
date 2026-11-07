@@ -87,6 +87,10 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
   void initState() {
     super.initState();
     _section = widget.sectionInitiale;
+    // Demande la permission de notifications OS (dialog unique du navigateur).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(alertesSonoresProvider).demanderPermissionNotifications();
+    });
   }
 
   String get _nomEtablissement {
@@ -164,11 +168,16 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
   }
 
   void _afficherNotifNouvelleVente(CommandeManager c) {
-    ref.read(alertesSonoresProvider).bip();
+    final sons = ref.read(alertesSonoresProvider);
+    sons.bip();
     final table = c.numTable?.trim() ?? '';
     final lieu = c.type == TypeCommande.surPlace
         ? (table.isEmpty ? 'Sur place' : 'Table $table')
         : 'À emporter';
+    sons.notifier(
+      titre: '🧾 Nouvelle commande${c.numero != null ? ' n°${c.numero}' : ''}',
+      corps: lieu,
+    );
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       behavior: SnackBarBehavior.floating,
       duration: const Duration(seconds: 6),

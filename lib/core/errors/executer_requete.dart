@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'failures.dart';
@@ -54,7 +55,8 @@ Future<T> executerRequete<T>(Future<T> Function() action) async {
           ? "Envoi d'image refusé : réservé au manager (migration 015 exécutée ?)."
           : "Envoi d'image impossible : ${e.message}",
     );
-  } catch (_) {
+  } catch (e, st) {
+    debugPrint('executerRequete — erreur non gérée : $e\n$st');
     throw const ReseauFailure();
   }
 }

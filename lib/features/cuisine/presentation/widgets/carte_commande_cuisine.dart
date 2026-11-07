@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:resto_manager/shared/domain/type_commande.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -107,7 +107,7 @@ class CarteCommandeCuisine extends StatelessWidget {
                     enabled: etape != StatutCuisine.enAttente,
                     onSelected: (_) => onReculer(),
                     itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'reculer', child: Text('Revenir à l’étape précédente')),
+                      PopupMenuItem(value: 'reculer', child: Text("Revenir à l'étape précédente")),
                     ],
                   )
                 else
@@ -189,8 +189,8 @@ class CarteCommandeCuisine extends StatelessWidget {
                           padding: const EdgeInsets.only(right: 8),
                           child: Text(l.activite, style: theme.textTheme.bodySmall),
                         ),
-                      // Prix de la ligne (supervision)
-                      if (lectureSeule && l.montant != null)
+                      // Prix de la ligne
+                      if (l.montant != null)
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: Column(
@@ -202,7 +202,7 @@ class CarteCommandeCuisine extends StatelessWidget {
                               ),
                               if (l.quantite > 1)
                                 Text(
-                                  '${Fcfa.formater(l.prixUnitaire!)} l’unité',
+                                  '${Fcfa.formater(l.prixUnitaire!)} / u.',
                                   style: theme.textTheme.bodySmall?.copyWith(color: couleurs.onSurfaceVariant),
                                 ),
                             ],
@@ -216,7 +216,7 @@ class CarteCommandeCuisine extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
-                  '+ $autres article${autres > 1 ? 's' : ''} d’autres postes',
+                  "+ $autres article${autres > 1 ? 's' : ''} d'autres postes",
                   style: theme.textTheme.bodyMedium?.copyWith(color: couleurs.onSurfaceVariant),
                 ),
               ),

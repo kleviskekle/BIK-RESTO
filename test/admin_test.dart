@@ -151,6 +151,12 @@ class _FauxRepo implements AdminRepository {
 
   @override
   Future<void> supprimerRestaurant(String id) async {}
+
+  @override
+  Future<Map<String, dynamic>> archiverCommandes({String? restaurantId, int jours = 2}) async => {};
+
+  @override
+  Future<Map<String, dynamic>> supprimerHistorique(String restaurantId) async => {};
 }
 
 Future<_FauxRepo> _afficher(WidgetTester tester, Size taille) async {

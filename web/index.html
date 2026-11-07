@@ -87,5 +87,39 @@
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
   <script src="flutter_bootstrap.js" async></script>
+
+  <script>
+    // ── Service Worker PWA ────────────────────────────────────────────────────
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js', { scope: '/' })
+          .then(function (reg) { console.log('SW BIK enregistré :', reg.scope); })
+          .catch(function (err) { console.warn('SW BIK échec :', err); });
+      });
+    }
+
+    // ── Déblocage AudioContext (navigateurs bloquent l'audio sans geste) ──────
+    // Un seul clic/touche suffit pour lever la restriction sur tout l'onglet.
+    (function () {
+      var _unlocked = false;
+      function _unlock() {
+        if (_unlocked) return;
+        _unlocked = true;
+        var ctx = new (window.AudioContext || window.webkitAudioContext)();
+        var buf = ctx.createBuffer(1, 1, 22050);
+        var src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.start(0);
+        ctx.resume().catch(function () {});
+        document.removeEventListener('click', _unlock, true);
+        document.removeEventListener('keydown', _unlock, true);
+        document.removeEventListener('touchstart', _unlock, true);
+      }
+      document.addEventListener('click', _unlock, true);
+      document.addEventListener('keydown', _unlock, true);
+      document.addEventListener('touchstart', _unlock, true);
+    })();
+  </script>
 </body>
 </html>

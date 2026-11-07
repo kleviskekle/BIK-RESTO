@@ -20,6 +20,7 @@ import 'package:resto_manager/features/manager/domain/entities/catalogue_entitie
 import 'package:resto_manager/features/manager/domain/entities/alertes_entities.dart';
 import 'package:resto_manager/features/manager/domain/entities/manager_entities.dart';
 import 'package:resto_manager/features/manager/domain/entities/rapport_entities.dart';
+import 'package:resto_manager/features/manager/domain/entities/ventes_entities.dart';
 import 'package:resto_manager/features/manager/domain/repositories/manager_repository.dart';
 import 'package:resto_manager/features/manager/presentation/pages/tableau_bord_manager_page.dart';
 import 'package:resto_manager/features/manager/presentation/widgets/vue_tableau_bord.dart';
@@ -460,6 +461,17 @@ class _FauxRepo implements ManagerRepository {
   Future<void> refuserRemiseCaisse(String commandeId) async {}
   @override
   Future<List<RemiseCaisseManager>> listeRemisesCaisse() async => const [];
+
+  @override
+  Future<List<CatalogueAchat>> cataloguesAchats() async => const [];
+  @override
+  Future<void> enregistrerCatalogueAchat({required String nom, required String emoji}) async {}
+  @override
+  Future<void> lierCategorieAuCatalogue({required String categorieId, String? catalogueId}) async {}
+  @override
+  Future<void> modifierCategorieAchat({required String id, required String nom, required String emoji}) async {}
+  @override
+  Future<List<PeriodeVentes>> ventesHistorique(String granularite, {int? annee}) async => const [];
 }
 
 Future<_FauxRepo> _afficher(WidgetTester tester, Size taille) async {

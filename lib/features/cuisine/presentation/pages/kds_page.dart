@@ -61,16 +61,16 @@ class KdsPage extends ConsumerWidget {
       if (arrivees.isEmpty) return;
       // Poste de préparation : l'accusé de réception plein écran s'affiche et
       // sonne en boucle jusqu'à l'acceptation. Manager en supervision : bip + message.
+      final sons = ref.read(alertesSonoresProvider);
+      final titre = arrivees.length == 1
+          ? 'Nouvelle commande n°${arrivees.first.numero ?? ''}'
+          : '${arrivees.length} nouvelles commandes';
+      sons.notifier(titre: '🔔 $titre', corps: 'BIK Resto — Cuisine');
       if (apres.valueOrNull?.posteImpose == null) {
-        final sons = ref.read(alertesSonoresProvider);
         sons.bip();
         sons.vibrer();
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(
-            arrivees.length == 1
-                ? 'Nouvelle commande n°${arrivees.first.numero ?? ''}'
-                : '${arrivees.length} nouvelles commandes',
-          ),
+          content: Text(titre),
         ));
       }
     });

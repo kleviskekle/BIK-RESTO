@@ -32,8 +32,22 @@ Color _couleurHex(String hex) {
   return Color(int.parse('FF$h', radix: 16));
 }
 
-class VueCatalogue extends ConsumerWidget {
+class VueCatalogue extends ConsumerStatefulWidget {
   const VueCatalogue({super.key});
+
+  @override
+  ConsumerState<VueCatalogue> createState() => _VueCatalogueState();
+}
+
+class _VueCatalogueState extends ConsumerState<VueCatalogue> {
+  final _ctrl = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
 
   void _nouvelleCategorie(BuildContext context, List<ActiviteCatalogue> toutes) {
     Navigator.of(context).push(MaterialPageRoute<void>(
@@ -48,8 +62,31 @@ class VueCatalogue extends ConsumerWidget {
     ));
   }
 
+  List<ActiviteCatalogue> _filtrer(List<ActiviteCatalogue> all) {
+    if (_query.isEmpty) return all;
+    final q = _query.toLowerCase();
+    final result = <ActiviteCatalogue>[];
+    for (final a in all) {
+      if (a.nom.toLowerCase().contains(q)) {
+        result.add(a);
+        continue;
+      }
+      final matchs = a.articles
+          .where((p) => p.nom.toLowerCase().contains(q))
+          .toList();
+      if (matchs.isNotEmpty) {
+        result.add(ActiviteCatalogue(
+          id: a.id, nom: a.nom, poste: a.poste,
+          visibleService: a.visibleService, articles: matchs,
+          icone: a.icone, couleur: a.couleur,
+        ));
+      }
+    }
+    return result;
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final catalogue = ref.watch(catalogueProvider);
 
     return RefreshIndicator(
@@ -64,22 +101,67 @@ class VueCatalogue extends ConsumerWidget {
             child: Text('$e', textAlign: TextAlign.center),
           ),
         ]),
-        data: (activites) => ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-          children: [
-            OutlinedButton.icon(
-              onPressed: () => _nouvelleCategorie(context, activites),
-              icon: const Icon(Icons.add),
-              label: const Text('Nouvelle catégorie'),
-            ),
-            const SizedBox(height: 12),
-            for (final a in activites)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _CarteActivite(activite: a, toutes: activites),
+        data: (activites) {
+          final filtrees = _filtrer(activites);
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            children: [
+              // ── Barre d'actions ──────────────────────────────────────────
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _nouvelleCategorie(context, activites),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Nouvelle catégorie'),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 10),
+              // ── Barre de recherche ───────────────────────────────────────
+              TextField(
+                controller: _ctrl,
+                onChanged: (v) => setState(() => _query = v.trim()),
+                style: const TextStyle(fontSize: 14),
+                decoration: InputDecoration(
+                  hintText: 'Rechercher une catégorie ou un article…',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  suffixIcon: _query.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.close, size: 18),
+                          tooltip: 'Effacer',
+                          onPressed: () {
+                            _ctrl.clear();
+                            setState(() => _query = '');
+                          },
+                        )
+                      : null,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
               ),
-          ],
-        ),
+              const SizedBox(height: 12),
+              // ── Résultats ────────────────────────────────────────────────
+              if (filtrees.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 32),
+                  child: Text(
+                    'Aucun résultat pour "$_query".',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                  ),
+                )
+              else
+                for (final a in filtrees)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _CarteActivite(activite: a, toutes: activites),
+                  ),
+            ],
+          );
+        },
       ),
     );
   }

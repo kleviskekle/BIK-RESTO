@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vibration/vibration.dart';
 
+import 'notifications_web.dart';
+
 /// Sonnerie des alertes continues, distincte selon le rôle
 /// (fichiers locaux dans assets/sons/).
 enum SonAlerte {
@@ -46,6 +48,13 @@ abstract interface class AlertesSonores {
   /// dernière). Sans effet si elle n'était pas active : peut être appelé
   /// plusieurs fois (action de l'utilisateur puis dispose).
   Future<void> arreterAlerte(Object source);
+
+  /// Envoie une notification OS (navigateur / système).
+  /// Ne fait rien si la permission n'a pas été accordée.
+  void notifier({required String titre, String? corps});
+
+  /// Demande la permission une seule fois (à appeler après connexion).
+  Future<void> demanderPermissionNotifications();
 }
 
 final alertesSonoresProvider = Provider<AlertesSonores>((ref) {
@@ -66,6 +75,15 @@ class AlertesAudioplayers implements AlertesSonores {
 
   AudioPlayer get _joueur => _lecteur ??= AudioPlayer()..setReleaseMode(ReleaseMode.stop);
 
+  bool _permissionDemandee = false;
+
+  /// Demande la permission une fois, silencieusement (pas de relance).
+  void _demanderPermissionSiNecessaire() {
+    if (_permissionDemandee) return;
+    _permissionDemandee = true;
+    NotificationsWeb.demanderPermission();
+  }
+
   Future<void> _jouer(String fichier) async {
     try {
       await _joueur.stop();
@@ -76,7 +94,10 @@ class AlertesAudioplayers implements AlertesSonores {
   }
 
   @override
-  Future<void> bip() => _jouer('bip.wav');
+  Future<void> bip() {
+    _demanderPermissionSiNecessaire();
+    return _jouer('bip.wav');
+  }
 
   @override
   Future<void> sonnerie() => _jouer('sonnerie.wav');
@@ -95,7 +116,16 @@ class AlertesAudioplayers implements AlertesSonores {
   }
 
   @override
+  void notifier({required String titre, String? corps}) =>
+      NotificationsWeb.afficher(titre: titre, corps: corps);
+
+  @override
+  Future<void> demanderPermissionNotifications() =>
+      NotificationsWeb.demanderPermission();
+
+  @override
   Future<void> demarrerAlerteContinue(Object source, SonAlerte son) async {
+    _demanderPermissionSiNecessaire();
     final premiere = _sources.isEmpty;
     _sources.add(source);
     if (!premiere) return;

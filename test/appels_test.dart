@@ -42,6 +42,12 @@ class _Sons implements AlertesSonores {
 
   @override
   Future<void> arreterAlerte(Object source) async => enBoucle.remove(source);
+
+  @override
+  void notifier({required String titre, String? corps}) {}
+
+  @override
+  Future<void> demanderPermissionNotifications() async {}
 }
 
 class _Repo implements AppelsRepository {

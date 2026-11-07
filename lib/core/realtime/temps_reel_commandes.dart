@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:resto_manager/shared/domain/evenement_temps_reel.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -37,11 +38,47 @@ class _CanalPartage {
   RealtimeChannel? _canal;
   EvenementTempsReel? _dernierStatut;
 
+  // Reconnexion automatique : délais en secondes (2 s, 5 s, 10 s, 30 s, 60 s).
+  Timer? _timerReconnexion;
+  int _tentatives = 0;
+  static const _delais = [2, 5, 10, 30, 60];
+
   void _diffuser(EvenementTempsReel e) {
     if (e != EvenementTempsReel.changement) _dernierStatut = e;
     for (final a in [..._abonnes]) {
       if (!a.isClosed) a.add(e);
     }
+  }
+
+  void _onStatut(RealtimeSubscribeStatus statut, Object? _) {
+    if (statut == RealtimeSubscribeStatus.subscribed) {
+      _tentatives = 0;
+      _timerReconnexion?.cancel();
+      _timerReconnexion = null;
+      _diffuser(EvenementTempsReel.connecte);
+    } else {
+      _diffuser(EvenementTempsReel.deconnecte);
+      if (_abonnes.isNotEmpty) _planifierReconnexion();
+    }
+  }
+
+  void _planifierReconnexion() {
+    _timerReconnexion?.cancel();
+    final delai = _delais[math.min(_tentatives, _delais.length - 1)];
+    _tentatives++;
+    _timerReconnexion = Timer(Duration(seconds: delai), _reconnecter);
+  }
+
+  void _reconnecter() {
+    if (_abonnes.isEmpty) return;
+    final ancien = _canal;
+    // Crée le nouveau canal synchroniquement avant de supprimer l'ancien,
+    // pour éviter toute fenêtre où _canal == null.
+    _canal = _client
+        .channel(_sujet, opts: const RealtimeChannelConfig(private: true))
+        .onBroadcast(event: 'changement', callback: (_) => _diffuser(EvenementTempsReel.changement))
+        .subscribe(_onStatut);
+    if (ancien != null) _client.removeChannel(ancien).ignore();
   }
 
   Stream<EvenementTempsReel> flux() {
@@ -54,14 +91,15 @@ class _CanalPartage {
         _canal ??= _client
             .channel(_sujet, opts: const RealtimeChannelConfig(private: true))
             .onBroadcast(event: 'changement', callback: (_) => _diffuser(EvenementTempsReel.changement))
-            .subscribe((statut, _) => _diffuser(statut == RealtimeSubscribeStatus.subscribed
-                ? EvenementTempsReel.connecte
-                : EvenementTempsReel.deconnecte));
+            .subscribe(_onStatut);
       },
       onCancel: () async {
         _abonnes.remove(abonne);
         await abonne.close();
         if (_abonnes.isEmpty) {
+          _timerReconnexion?.cancel();
+          _timerReconnexion = null;
+          _tentatives = 0;
           final c = _canal;
           _canal = null;
           _dernierStatut = null;

@@ -318,20 +318,34 @@ abstract final class ManagerModels {
 
   // --- Module Achats ---
 
+  static CatalogueAchat catalogueAchat(Map<String, dynamic> j) => CatalogueAchat(
+        id: j['id'] as String,
+        nom: j['nom'] as String? ?? '?',
+        emoji: j['emoji'] as String? ?? '📦',
+        ordre: (j['ordre'] as num? ?? 99).toInt(),
+      );
+
   static CategorieAchat categorieAchat(Map<String, dynamic> j) => CategorieAchat(
         id: j['id'] as String,
         nom: j['nom'] as String? ?? '?',
         emoji: j['emoji'] as String? ?? '🛒',
         predefinies: j['predefinies'] as bool? ?? false,
+        catalogueId: j['catalogue_id'] as String?,
+        catalogueNom: j['catalogue_nom'] as String?,
+        catalogueEmoji: j['catalogue_emoji'] as String?,
       );
 
   static Achat achat(Map<String, dynamic> j) => Achat(
         id: j['id'] as String,
         nom: j['nom'] as String? ?? '?',
         emoji: j['emoji'] as String? ?? '🛒',
+        categorieId: j['categorie_id'] as String? ?? '',
         montant: _fcfa(j['montant']),
         note: j['note'] as String?,
         acheteLe: _date(j['achete_le'])!,
+        catalogueId: j['catalogue_id'] as String?,
+        catalogueNom: j['catalogue_nom'] as String?,
+        catalogueEmoji: j['catalogue_emoji'] as String?,
       );
 
   // --- Module Charges Fixes ---
@@ -462,7 +476,7 @@ abstract final class ManagerModels {
 
   static PeriodeVentes periodeVentes(Map<String, dynamic> j) => PeriodeVentes(
         label:        j['label'] as String? ?? '',
-        dateDebut:    DateTime.parse('${j['date_debut'] as String}T00:00:00.000Z'),
+        dateDebut:    DateTime.parse('${(j['date_debut'] as String).substring(0, 10)}T00:00:00.000Z'),
         ventes:       _fcfa(j['ventes']),
         achats:       _fcfa(j['achats']),
         marge:        _fcfa(j['marge']),

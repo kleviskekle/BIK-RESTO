@@ -93,6 +93,10 @@ final statsChargesFixesProvider = FutureProvider.autoDispose<StatsChargesFixes>(
   (ref) => ref.watch(managerRepositoryProvider).statsChargesFixes(),
 );
 
+final cataloguesAchatsProvider = FutureProvider.autoDispose<List<CatalogueAchat>>(
+  (ref) => ref.watch(managerRepositoryProvider).cataloguesAchats(),
+);
+
 final categoriesAchatsProvider = FutureProvider.autoDispose<List<CategorieAchat>>(
   (ref) => ref.watch(managerRepositoryProvider).categoriesAchats(),
 );
@@ -293,6 +297,40 @@ class ActionsManager {
         .enregistrerCategorieAchat(nom: nom, emoji: emoji);
     _ref.invalidate(categoriesAchatsProvider);
     return cat;
+  }
+
+  Future<void> modifierCategorieAchat({
+    required String id,
+    required String nom,
+    required String emoji,
+  }) async {
+    await _ref
+        .read(managerRepositoryProvider)
+        .modifierCategorieAchat(id: id, nom: nom, emoji: emoji);
+    _ref.invalidate(categoriesAchatsProvider);
+    _ref.invalidate(achatsAnneeProvider);
+  }
+
+  Future<void> lierCategorieAuCatalogue({
+    required String categorieId,
+    String? catalogueId,
+  }) async {
+    await _ref
+        .read(managerRepositoryProvider)
+        .lierCategorieAuCatalogue(categorieId: categorieId, catalogueId: catalogueId);
+    _ref.invalidate(categoriesAchatsProvider);
+    _ref.invalidate(achatsAnneeProvider);
+    _ref.invalidate(cataloguesAchatsProvider);
+  }
+
+  Future<void> enregistrerCatalogueAchat({
+    required String nom,
+    required String emoji,
+  }) async {
+    await _ref
+        .read(managerRepositoryProvider)
+        .enregistrerCatalogueAchat(nom: nom, emoji: emoji);
+    _ref.invalidate(cataloguesAchatsProvider);
   }
 
   // --- Module Charges Fixes ---

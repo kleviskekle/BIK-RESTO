@@ -170,8 +170,9 @@ class _TableauVentes extends StatelessWidget {
   Widget build(BuildContext context) {
     final large = MediaQuery.sizeOf(context).width >= 700;
 
+    final hPad = MediaQuery.sizeOf(context).width < 400 ? 8.0 : 12.0;
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.fromLTRB(hPad, 10, hPad, 24),
       children: [
         // KPIs récap
         _CarteKpis(
@@ -180,7 +181,7 @@ class _TableauVentes extends StatelessWidget {
           marge: _totalMarge,
           nbCommandes: _totalCommandes,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         // En-tête colonnes
         if (large) _EnTeteTableau(),
         // Lignes
@@ -190,7 +191,6 @@ class _TableauVentes extends StatelessWidget {
             granularite: granularite,
             large: large,
           ),
-        const SizedBox(height: 24),
       ],
     );
   }
@@ -210,27 +210,41 @@ class _CarteKpis extends StatelessWidget {
   final int ventes, achats, marge, nbCommandes;
 
   @override
-  Widget build(BuildContext context) => Card(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              _Kpi('Total ventes', Fcfa.formater(ventes), Neon.emeraude),
-              const VerticalDivider(width: 24, indent: 4, endIndent: 4),
-              _Kpi('Total achats', Fcfa.formater(achats), Neon.crimson),
-              const VerticalDivider(width: 24, indent: 4, endIndent: 4),
-              _Kpi(
-                'Marge nette',
-                Fcfa.formater(marge),
-                marge >= 0 ? Neon.cyan : Neon.crimson,
-              ),
-              const VerticalDivider(width: 24, indent: 4, endIndent: 4),
-              _Kpi('Commandes', '$nbCommandes', Neon.ambre),
-            ],
-          ),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 480;
+    final sep = Container(width: 1, height: 44, color: Neon.bordure.withValues(alpha: 0.35));
+    return Card(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        child: narrow
+            ? Column(children: [
+                Row(children: [
+                  _Kpi('Total ventes', Fcfa.formater(ventes), Neon.emeraude),
+                  sep,
+                  _Kpi('Total achats', Fcfa.formater(achats), Neon.crimson),
+                ]),
+                Divider(height: 14, color: Neon.bordure.withValues(alpha: 0.3)),
+                Row(children: [
+                  _Kpi('Marge nette', Fcfa.formater(marge),
+                      marge >= 0 ? Neon.cyan : Neon.crimson),
+                  sep,
+                  _Kpi('Commandes', '$nbCommandes', Neon.ambre),
+                ]),
+              ])
+            : Row(children: [
+                _Kpi('Total ventes', Fcfa.formater(ventes), Neon.emeraude),
+                const VerticalDivider(width: 20, indent: 4, endIndent: 4),
+                _Kpi('Total achats', Fcfa.formater(achats), Neon.crimson),
+                const VerticalDivider(width: 20, indent: 4, endIndent: 4),
+                _Kpi('Marge nette', Fcfa.formater(marge),
+                    marge >= 0 ? Neon.cyan : Neon.crimson),
+                const VerticalDivider(width: 20, indent: 4, endIndent: 4),
+                _Kpi('Commandes', '$nbCommandes', Neon.ambre),
+              ]),
+      ),
+    );
+  }
 }
 
 class _Kpi extends StatelessWidget {
@@ -243,15 +257,20 @@ class _Kpi extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Text(valeur,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: couleur)),
-            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(valeur,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: couleur)),
+            ),
+            const SizedBox(height: 3),
             Text(libelle,
                 textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 10, color: Neon.gris)),
           ],
         ),
@@ -411,28 +430,41 @@ class _LignePeriode extends StatelessWidget {
                 ),
               ),
               if (!gris) ...[
-                Text(
-                  '${periode.nbCommandes} cmd${periode.nbCommandes > 1 ? 's' : ''}',
-                  style: const TextStyle(fontSize: 11, color: Neon.gris),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Neon.ambre.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: Neon.ambre.withValues(alpha: 0.25)),
+                  ),
+                  child: Text(
+                    '${periode.nbCommandes} cmd${periode.nbCommandes > 1 ? 's' : ''}',
+                    style: const TextStyle(
+                        fontSize: 10, color: Neon.ambre, fontWeight: FontWeight.w700),
+                  ),
                 ),
-                const SizedBox(width: 6),
-                const Icon(Icons.chevron_right, size: 16, color: Neon.gris),
+                const SizedBox(width: 8),
+                const Icon(Icons.arrow_forward_ios, size: 11, color: Neon.gris),
               ],
             ],
           ),
           if (!gris) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Row(
               children: [
-                _PuceMontant(Neon.emeraude, 'Ventes', periode.ventes),
-                const SizedBox(width: 12),
-                _PuceMontant(Neon.crimson, 'Achats', periode.achats),
-                const SizedBox(width: 12),
-                _PuceMontant(margeColor, 'Marge', periode.marge, gras: true),
+                Expanded(child: _PuceMontant(Neon.emeraude, 'Ventes', periode.ventes)),
+                Container(width: 1, height: 28, color: Neon.bordure.withValues(alpha: 0.4)),
+                Expanded(child: _PuceMontant(Neon.crimson, 'Achats', periode.achats)),
+                Container(width: 1, height: 28, color: Neon.bordure.withValues(alpha: 0.4)),
+                Expanded(child: _PuceMontant(margeColor, 'Marge', periode.marge, gras: true)),
               ],
             ),
           ] else
-            const Text('Aucune activité', style: TextStyle(fontSize: 11, color: Neon.gris)),
+            const Padding(
+              padding: EdgeInsets.only(top: 2),
+              child: Text('Aucune activité',
+                  style: TextStyle(fontSize: 11, color: Neon.gris)),
+            ),
         ],
       );
 }
@@ -445,19 +477,29 @@ class _PuceMontant extends StatelessWidget {
   final bool gras;
 
   @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(libelle, style: const TextStyle(fontSize: 9, color: Neon.gris)),
-          Text(
-            Fcfa.formater(montant),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: gras ? FontWeight.w700 : FontWeight.w500,
-              color: couleur,
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(libelle,
+                style: const TextStyle(
+                    fontSize: 10, color: Neon.gris, fontWeight: FontWeight.w500)),
+            const SizedBox(height: 1),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                Fcfa.formater(montant),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: gras ? FontWeight.w700 : FontWeight.w600,
+                  color: couleur,
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
 }
 
@@ -581,13 +623,19 @@ class _TuileRecap extends StatelessWidget {
           ),
           child: Column(
             children: [
-              Text(valeur,
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: couleur)),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(valeur,
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: couleur)),
+              ),
               const SizedBox(height: 2),
               Text(libelle,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 10, color: Neon.gris)),
             ],
           ),

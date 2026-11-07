@@ -30,8 +30,12 @@ enum _Filtre {
   final String label;
 }
 
-// Filtre une liste d'achats selon la période sélectionnée.
-List<Achat> _appliquerFiltre(List<Achat> tous, _Filtre filtre) {
+// Catalogue sélectionné pour filtre (null = tous)
+final _filtreCatalogueProvider = StateProvider.autoDispose<String?>((_) => null);
+
+// Filtre une liste d'achats selon la période et le catalogue.
+List<Achat> _appliquerFiltre(
+    List<Achat> tous, _Filtre filtre, String? catalogueId) {
   final now = DateTime.now();
   final DateTime debut;
   switch (filtre) {
@@ -43,10 +47,15 @@ List<Achat> _appliquerFiltre(List<Achat> tous, _Filtre filtre) {
     case _Filtre.mois:
       debut = DateTime(now.year, now.month, 1);
     case _Filtre.annee:
-      return tous;
+      final dateFiltre = catalogueId == null
+          ? tous
+          : tous.where((a) => a.catalogueId == catalogueId).toList();
+      return dateFiltre;
   }
   final debutJour = DateTime(debut.year, debut.month, debut.day);
-  return tous.where((a) => !a.acheteLe.isBefore(debutJour)).toList();
+  final parDate = tous.where((a) => !a.acheteLe.isBefore(debutJour));
+  if (catalogueId == null) return parDate.toList();
+  return parDate.where((a) => a.catalogueId == catalogueId).toList();
 }
 
 // ---------------------------------------------------------------------------
@@ -61,6 +70,7 @@ class VueAchats extends ConsumerWidget {
     final achats = ref.watch(achatsAnneeProvider);
     final vue = ref.watch(_vueAchatsProvider);
     final filtre = ref.watch(_filtreProvider);
+    final filtreCatalogue = ref.watch(_filtreCatalogueProvider);
     final tb = ref.watch(tableauBordProvider);
     final totaux = ref.watch(totauxFinanciersProvider);
 
@@ -72,7 +82,8 @@ class VueAchats extends ConsumerWidget {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(child: Text('$e')),
           data: (tous) {
-            final filtres = _appliquerFiltre(tous, filtre);
+            final filtres =
+                _appliquerFiltre(tous, filtre, filtreCatalogue);
             final total = filtres.fold<int>(0, (s, a) => s + a.montant);
 
             return RefreshIndicator(
@@ -91,15 +102,28 @@ class VueAchats extends ConsumerWidget {
                           ref.read(_vueAchatsProvider.notifier).state = v,
                       onAjouter: () => _ouvrirFormulaire(context, ref),
                       onActualiser: () => ref.invalidate(achatsAnneeProvider),
+                      onGererCategories: () =>
+                          _ouvrirFiltresCatalogues(context, ref),
                     ),
                   ),
 
-                  // ── Barre de filtres ───────────────────────────────────
+                  // ── Barre de filtres temporels ─────────────────────────
                   SliverToBoxAdapter(
                     child: _BarreFiltres(
                       filtre: filtre,
                       onSelect: (f) =>
                           ref.read(_filtreProvider.notifier).state = f,
+                    ),
+                  ),
+
+                  // ── Chips catalogue ────────────────────────────────────
+                  SliverToBoxAdapter(
+                    child: _BarreCatalogues(
+                      tous: tous,
+                      filtreCatalogue: filtreCatalogue,
+                      onSelect: (id) =>
+                          ref.read(_filtreCatalogueProvider.notifier).state =
+                              id,
                     ),
                   ),
 
@@ -130,6 +154,15 @@ class VueAchats extends ConsumerWidget {
       builder: (_) => const _FormulaireAchat(),
     );
   }
+
+  void _ouvrirFiltresCatalogues(BuildContext context, WidgetRef ref) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => const _FiltresCataloguesSheet(),
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -146,6 +179,7 @@ class _CarteHeroique extends StatelessWidget {
     required this.onVueChange,
     required this.onAjouter,
     required this.onActualiser,
+    required this.onGererCategories,
   });
 
   final int total;
@@ -156,6 +190,7 @@ class _CarteHeroique extends StatelessWidget {
   final ValueChanged<_Vue> onVueChange;
   final VoidCallback onAjouter;
   final VoidCallback onActualiser;
+  final VoidCallback onGererCategories;
 
   @override
   Widget build(BuildContext context) {
@@ -208,7 +243,29 @@ class _CarteHeroique extends StatelessWidget {
               child: const Icon(Icons.refresh,
                   size: 18, color: Neon.gris),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: onGererCategories,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Neon.carte,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Neon.bordure),
+                ),
+                child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.tune, size: 13, color: Neon.gris),
+                  SizedBox(width: 4),
+                  Text('Catalogues',
+                      style: TextStyle(
+                          color: Neon.gris,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600)),
+                ]),
+              ),
+            ),
+            const SizedBox(width: 8),
             GestureDetector(
               onTap: onAjouter,
               child: Container(
@@ -517,6 +574,117 @@ class _BarreFiltres extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
+// Chips catalogue (filtre horizontal)
+// ---------------------------------------------------------------------------
+
+class _BarreCatalogues extends ConsumerWidget {
+  const _BarreCatalogues({
+    required this.tous,
+    required this.filtreCatalogue,
+    required this.onSelect,
+  });
+  final List<Achat> tous;
+  final String? filtreCatalogue;
+  final ValueChanged<String?> onSelect;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final catalogues = ref.watch(cataloguesAchatsProvider).valueOrNull ?? [];
+    // Ne montrer que les catalogues qui ont au moins un achat dans la période
+    final cataloguesActifs = catalogues.where(
+      (c) => tous.any((a) => a.catalogueId == c.id),
+    ).toList();
+    // Ajouter "Non classé" si des achats n'ont pas de catalogue
+    final aNonClasse = tous.any((a) => a.catalogueId == null);
+
+    if (cataloguesActifs.isEmpty && !aNonClasse) return const SizedBox.shrink();
+
+    return SizedBox(
+      height: 36,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+        children: [
+          // Chip "Tous"
+          _ChipCatalogue(
+            emoji: '📋',
+            label: 'Tous',
+            actif: filtreCatalogue == null,
+            onTap: () => onSelect(null),
+          ),
+          for (final c in cataloguesActifs) ...[
+            const SizedBox(width: 6),
+            _ChipCatalogue(
+              emoji: c.emoji,
+              label: c.nom,
+              actif: filtreCatalogue == c.id,
+              onTap: () => onSelect(c.id),
+            ),
+          ],
+          if (aNonClasse) ...[
+            const SizedBox(width: 6),
+            _ChipCatalogue(
+              emoji: '❓',
+              label: 'Non classé',
+              actif: filtreCatalogue == 'non_classe',
+              onTap: () => onSelect('non_classe'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ChipCatalogue extends StatelessWidget {
+  const _ChipCatalogue({
+    required this.emoji,
+    required this.label,
+    required this.actif,
+    required this.onTap,
+  });
+  final String emoji;
+  final String label;
+  final bool actif;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: actif
+              ? Neon.cyan.withValues(alpha: 0.18)
+              : Neon.carte,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: actif
+                ? Neon.cyan.withValues(alpha: 0.6)
+                : Neon.bordure,
+            width: actif ? 1.5 : 1,
+          ),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(emoji, style: const TextStyle(fontSize: 11)),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              color: actif ? Neon.cyan : Neon.gris,
+              fontSize: 11,
+              fontWeight: actif ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Sliver : liste chronologique groupée
 // ---------------------------------------------------------------------------
 
@@ -616,19 +784,18 @@ class _EntetJour extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Micro-carte achat (Silicon Valley style)
+// Micro-carte achat
 // ---------------------------------------------------------------------------
 
-// Palette de couleurs pour les badges emoji selon hash
 final _paletteBadge = [
-  const Color(0xFF10B981), // émeraude
-  const Color(0xFF06B6D4), // cyan
-  const Color(0xFFF59E0B), // ambre
-  const Color(0xFFEF4444), // crimson
-  const Color(0xFF8B5CF6), // violet
-  const Color(0xFFF97316), // orange
-  const Color(0xFF3B82F6), // bleu
-  const Color(0xFFEC4899), // rose
+  const Color(0xFF10B981),
+  const Color(0xFF06B6D4),
+  const Color(0xFFF59E0B),
+  const Color(0xFFEF4444),
+  const Color(0xFF8B5CF6),
+  const Color(0xFFF97316),
+  const Color(0xFF3B82F6),
+  const Color(0xFFEC4899),
 ];
 
 Color _couleurEmoji(String emoji) {
@@ -645,7 +812,10 @@ class _CarteMicroAchat extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final couleur = _couleurEmoji(achat.emoji);
+    final hasCatalogue = achat.catalogueNom != null;
+
     return GestureDetector(
+      onTap: () => _ouvrirClassement(context, ref),
       onLongPress: () => _confirmerSuppression(context, ref),
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
@@ -671,7 +841,7 @@ class _CarteMicroAchat extends ConsumerWidget {
           ),
           const SizedBox(width: 12),
 
-          // Nom + note
+          // Nom + badge catalogue + note
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -684,6 +854,13 @@ class _CarteMicroAchat extends ConsumerWidget {
                     fontWeight: FontWeight.w600,
                   ),
                   overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                // Badge catalogue
+                _BadgeCatalogue(
+                  emoji: achat.catalogueEmoji ?? '❓',
+                  nom: achat.catalogueNom,
+                  classifie: hasCatalogue,
                 ),
                 if (achat.note != null && achat.note!.isNotEmpty) ...[
                   const SizedBox(height: 2),
@@ -727,6 +904,15 @@ class _CarteMicroAchat extends ConsumerWidget {
     );
   }
 
+  void _ouvrirClassement(BuildContext context, WidgetRef ref) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _ModalCategoriserAchat(achat: achat),
+    );
+  }
+
   Future<void> _confirmerSuppression(BuildContext context, WidgetRef ref) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -750,8 +936,195 @@ class _CarteMicroAchat extends ConsumerWidget {
   }
 }
 
+// Badge visuel catalogue sur la carte
+class _BadgeCatalogue extends StatelessWidget {
+  const _BadgeCatalogue({
+    required this.emoji,
+    required this.nom,
+    required this.classifie,
+  });
+  final String emoji;
+  final String? nom;
+  final bool classifie;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = nom ?? 'Non classé';
+    final couleur = classifie ? Neon.cyan : Neon.gris;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: couleur.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: couleur.withValues(alpha: 0.22), width: 1),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(emoji, style: const TextStyle(fontSize: 9)),
+        const SizedBox(width: 3),
+        Text(
+          label,
+          style: TextStyle(
+            color: couleur,
+            fontSize: 9,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
-// Sliver classement par catégorie (Stats)
+// Modal : catégoriser un achat (lier sa catégorie à un catalogue)
+// ---------------------------------------------------------------------------
+
+class _ModalCategoriserAchat extends ConsumerStatefulWidget {
+  const _ModalCategoriserAchat({required this.achat});
+  final Achat achat;
+
+  @override
+  ConsumerState<_ModalCategoriserAchat> createState() =>
+      _ModalCategoriserAchatState();
+}
+
+class _ModalCategoriserAchatState
+    extends ConsumerState<_ModalCategoriserAchat> {
+  String? _catalogueId;
+  bool _envoi = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _catalogueId = widget.achat.catalogueId;
+  }
+
+  Future<void> _enregistrer() async {
+    setState(() => _envoi = true);
+    final ok = await executerAction(
+      context,
+      ref,
+      () => ref.read(actionsManagerProvider).lierCategorieAuCatalogue(
+            categorieId: widget.achat.categorieId,
+            catalogueId: _catalogueId,
+          ),
+      messageSucces: _catalogueId == null
+          ? 'Liaison retirée.'
+          : 'Catégorie liée au catalogue.',
+    );
+    if (ok && mounted) Navigator.of(context).pop();
+    if (mounted) setState(() => _envoi = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final catalogues = ref.watch(cataloguesAchatsProvider);
+    final achat = widget.achat;
+    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Text('Catégoriser cet achat',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            const Spacer(),
+            IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ]),
+          const SizedBox(height: 4),
+          // Info achat
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: Neon.carte,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Neon.bordure),
+            ),
+            child: Row(children: [
+              Text(achat.emoji, style: const TextStyle(fontSize: 20)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(achat.nom,
+                        style: const TextStyle(
+                            color: Neon.texte,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600)),
+                    Text(
+                      'Catégorie : ${achat.nom}',
+                      style: const TextStyle(color: Neon.gris, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                Fcfa.formater(achat.montant),
+                style: const TextStyle(
+                    color: Neon.ambre,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: [FontFeature.tabularFigures()]),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 16),
+
+          // Sélection catalogue
+          catalogues.when(
+            loading: () => const SizedBox(
+                height: 56,
+                child: Center(child: CircularProgressIndicator())),
+            error: (e, _) =>
+                Text('$e', style: const TextStyle(color: Neon.crimson)),
+            data: (cats) => DropdownButtonFormField<String?>(
+              value: _catalogueId,
+              decoration: const InputDecoration(
+                labelText: 'Catalogue / Rayon',
+                prefixIcon: Icon(Icons.category_outlined, size: 18),
+              ),
+              items: [
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('— Non classé'),
+                ),
+                for (final c in cats)
+                  DropdownMenuItem<String?>(
+                    value: c.id,
+                    child: Text('${c.emoji}  ${c.nom}'),
+                  ),
+              ],
+              onChanged: (v) => setState(() => _catalogueId = v),
+            ),
+          ),
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            onPressed: _envoi ? null : _enregistrer,
+            icon: _envoi
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.check),
+            label: const Text('Enregistrer'),
+            style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Sliver classement par catalogue (Stats)
 // ---------------------------------------------------------------------------
 
 class _SliverClassement extends StatelessWidget {
@@ -760,118 +1133,215 @@ class _SliverClassement extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Map<String, ({String emoji, int total, int nombre})> parCat = {};
+    // Grouper par catalogue d'abord
+    final Map<String, ({String emoji, String? catalogueId, int total, int nombre})>
+        parCatalogue = {};
     for (final a in achats) {
-      final prev = parCat[a.nom];
-      parCat[a.nom] = (
+      final cle = a.catalogueId ?? '__non_classe__';
+      final prev = parCatalogue[cle];
+      parCatalogue[cle] = (
+        emoji: a.catalogueEmoji ?? '❓',
+        catalogueId: a.catalogueId,
+        total: (prev?.total ?? 0) + a.montant,
+        nombre: (prev?.nombre ?? 0) + 1,
+      );
+    }
+
+    // Grouper par article (catégorie)
+    final Map<String, ({String emoji, int total, int nombre})> parArticle = {};
+    for (final a in achats) {
+      final prev = parArticle[a.nom];
+      parArticle[a.nom] = (
         emoji: a.emoji,
         total: (prev?.total ?? 0) + a.montant,
         nombre: (prev?.nombre ?? 0) + 1,
       );
     }
-    final classement = parCat.entries.toList()
+
+    final catalogueList = parCatalogue.entries.toList()
       ..sort((a, b) => b.value.total.compareTo(a.value.total));
-    final totalGeneral = classement.fold<int>(0, (s, e) => s + e.value.total);
+    final articleList = parArticle.entries.toList()
+      ..sort((a, b) => b.value.total.compareTo(a.value.total));
+    final totalGeneral = articleList.fold<int>(0, (s, e) => s + e.value.total);
+
+    // Mapping catalogue_id → nom pour l'affichage
+    final Map<String, String> catalogueNoms = {};
+    for (final a in achats) {
+      if (a.catalogueId != null && a.catalogueNom != null) {
+        catalogueNoms[a.catalogueId!] = a.catalogueNom!;
+      }
+    }
 
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
-      sliver: SliverList.builder(
-        itemCount: classement.length,
-        itemBuilder: (context, idx) {
-          final entry = classement[idx];
-          final data = entry.value;
-          final pct = totalGeneral > 0
-              ? (data.total / totalGeneral * 100).round()
-              : 0;
-          final fraction =
-              totalGeneral > 0 ? data.total / totalGeneral : 0.0;
-          final couleur = _couleurEmoji(data.emoji);
+      sliver: SliverList(
+        delegate: SliverChildListDelegate([
+          // ── Section catalogues ──
+          if (catalogueList.isNotEmpty) ...[
+            _SectionTitre(label: 'PAR CATALOGUE'),
+            for (final entry in catalogueList) ...[
+              _CarteClassement(
+                rang: catalogueList.indexOf(entry),
+                emoji: entry.value.emoji,
+                nom: entry.key == '__non_classe__'
+                    ? 'Non classé'
+                    : (catalogueNoms[entry.key] ?? entry.key),
+                total: entry.value.total,
+                nombre: entry.value.nombre,
+                totalGeneral: totalGeneral,
+                isSpecial: entry.key == '__non_classe__',
+              ),
+            ],
+            const SizedBox(height: 12),
+          ],
 
-          return Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-            decoration: BoxDecoration(
-              color: Neon.carte,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Neon.bordure),
+          // ── Section articles ──
+          _SectionTitre(label: 'PAR ARTICLE'),
+          for (int idx = 0; idx < articleList.length; idx++)
+            _CarteClassement(
+              rang: idx,
+              emoji: articleList[idx].value.emoji,
+              nom: articleList[idx].key,
+              total: articleList[idx].value.total,
+              nombre: articleList[idx].value.nombre,
+              totalGeneral: totalGeneral,
+              isSpecial: false,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  // Rang
-                  Container(
-                    width: 24,
-                    alignment: Alignment.center,
-                    child: Text(
-                      '#${idx + 1}',
-                      style: TextStyle(
-                        color: idx < 3 ? couleur : Neon.gris,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: couleur.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(data.emoji,
-                        style: const TextStyle(fontSize: 18)),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(entry.key,
-                            style: const TextStyle(
-                                color: Neon.texte,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600),
-                            overflow: TextOverflow.ellipsis),
-                        Text(
-                            '${data.nombre} achat${data.nombre > 1 ? 's' : ''}',
-                            style: const TextStyle(
-                                color: Neon.gris, fontSize: 10)),
-                      ],
-                    ),
-                  ),
-                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Text(
-                      Fcfa.formater(data.total),
-                      style: TextStyle(
-                        color: couleur,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    Text('$pct %',
-                        style: TextStyle(
-                            color: couleur.withValues(alpha: 0.65),
-                            fontSize: 10)),
-                  ]),
-                ]),
-                const SizedBox(height: 10),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: fraction,
-                    minHeight: 4,
-                    backgroundColor: Neon.bordure,
-                    valueColor: AlwaysStoppedAnimation<Color>(couleur),
-                  ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _SectionTitre extends StatelessWidget {
+  const _SectionTitre({required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 8, 0, 10),
+      child: Row(children: [
+        Text(
+          label,
+          style: const TextStyle(
+            color: Neon.gris,
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.5,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(child: Container(height: 1, color: Neon.bordure)),
+      ]),
+    );
+  }
+}
+
+class _CarteClassement extends StatelessWidget {
+  const _CarteClassement({
+    required this.rang,
+    required this.emoji,
+    required this.nom,
+    required this.total,
+    required this.nombre,
+    required this.totalGeneral,
+    required this.isSpecial,
+  });
+  final int rang;
+  final String emoji;
+  final String nom;
+  final int total;
+  final int nombre;
+  final int totalGeneral;
+  final bool isSpecial;
+
+  @override
+  Widget build(BuildContext context) {
+    final pct = totalGeneral > 0 ? (total / totalGeneral * 100).round() : 0;
+    final fraction = totalGeneral > 0 ? total / totalGeneral : 0.0;
+    final couleur = isSpecial ? Neon.gris : _couleurEmoji(emoji);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: Neon.carte,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Neon.bordure),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Container(
+              width: 24,
+              alignment: Alignment.center,
+              child: Text(
+                '#${rang + 1}',
+                style: TextStyle(
+                  color: rang < 3 ? couleur : Neon.gris,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
                 ),
-              ],
+              ),
             ),
-          );
-        },
+            const SizedBox(width: 8),
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: couleur.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              alignment: Alignment.center,
+              child: Text(emoji, style: const TextStyle(fontSize: 18)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(nom,
+                      style: const TextStyle(
+                          color: Neon.texte,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600),
+                      overflow: TextOverflow.ellipsis),
+                  Text(
+                      '${nombre} achat${nombre > 1 ? 's' : ''}',
+                      style: const TextStyle(
+                          color: Neon.gris, fontSize: 10)),
+                ],
+              ),
+            ),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text(
+                Fcfa.formater(total),
+                style: TextStyle(
+                  color: couleur,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              Text('$pct %',
+                  style: TextStyle(
+                      color: couleur.withValues(alpha: 0.65),
+                      fontSize: 10)),
+            ]),
+          ]),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: fraction,
+              minHeight: 4,
+              backgroundColor: Neon.bordure,
+              valueColor: AlwaysStoppedAnimation<Color>(couleur),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -923,7 +1393,7 @@ class _Vide extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Formulaire : nouvel achat (inchangé fonctionnellement)
+// Formulaire : nouvel achat
 // ---------------------------------------------------------------------------
 
 class _FormulaireAchat extends ConsumerStatefulWidget {
@@ -1063,26 +1533,49 @@ class _FormulaireAchatState extends ConsumerState<_FormulaireAchat> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 DropdownButtonFormField<CategorieAchat>(
-                  initialValue: _categorie,
+                  value: _categorie,
                   decoration: const InputDecoration(labelText: 'Catégorie'),
                   items: [
                     for (final c in cats)
                       DropdownMenuItem(
                         value: c,
-                        child: Text('${c.emoji}  ${c.nom}'),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('${c.emoji}  ${c.nom}'),
+                            if (c.catalogueNom != null) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 5, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: Neon.cyan.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  c.catalogueNom!,
+                                  style: const TextStyle(
+                                      color: Neon.cyan, fontSize: 10),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                   ],
                   onChanged: (v) => setState(() => _categorie = v),
                 ),
-                TextButton.icon(
-                  onPressed: () => _creerCategorie(context, cats),
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Ajouter une catégorie'),
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                Row(children: [
+                  TextButton.icon(
+                    onPressed: () => _creerCategorie(context, cats),
+                    icon: const Icon(Icons.add, size: 16),
+                    label: const Text('Nouvelle catégorie'),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                    ),
                   ),
-                ),
+                ]),
               ],
             ),
           ),
@@ -1117,6 +1610,427 @@ class _FormulaireAchatState extends ConsumerState<_FormulaireAchat> {
           ),
         ],
       ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Sheet : Filtres catalogues + liaison des catégories
+// ---------------------------------------------------------------------------
+
+class _FiltresCataloguesSheet extends ConsumerWidget {
+  const _FiltresCataloguesSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final catalogues = ref.watch(cataloguesAchatsProvider).valueOrNull ?? [];
+    final categories = ref.watch(categoriesAchatsProvider).valueOrNull ?? [];
+    final filtreCatalogue = ref.watch(_filtreCatalogueProvider);
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.75,
+      minChildSize: 0.4,
+      maxChildSize: 0.95,
+      expand: false,
+      builder: (_, scrollCtrl) => Column(
+        children: [
+          // Poignée
+          Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 4),
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Neon.bordure,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          // En-tête
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
+            child: Row(children: [
+              const Text(
+                'Catalogues',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+              ),
+              const Spacer(),
+              IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ]),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: ListView(
+              controller: scrollCtrl,
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              children: [
+                // ── FILTRE ─────────────────────────────────────────────
+                const Text(
+                  'FILTRER PAR CATALOGUE',
+                  style: TextStyle(
+                    color: Neon.gris,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _ChipCatalogue(
+                      emoji: '📋',
+                      label: 'Tous',
+                      actif: filtreCatalogue == null,
+                      onTap: () {
+                        ref.read(_filtreCatalogueProvider.notifier).state =
+                            null;
+                        Navigator.pop(context);
+                      },
+                    ),
+                    for (final c in catalogues)
+                      _ChipCatalogue(
+                        emoji: c.emoji,
+                        label: c.nom,
+                        actif: filtreCatalogue == c.id,
+                        onTap: () {
+                          ref.read(_filtreCatalogueProvider.notifier).state =
+                              c.id;
+                          Navigator.pop(context);
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(children: [
+                // Bouton créer catalogue
+                TextButton.icon(
+                  onPressed: () => _creerCatalogue(context, ref),
+                  icon: const Icon(Icons.add, size: 16),
+                  label: const Text('Nouveau catalogue'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+                // ── LIAISON CATÉGORIES ─────────────────────────────────
+                const Text(
+                  'LIER LES CATÉGORIES',
+                  style: TextStyle(
+                    color: Neon.gris,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Associez chaque catégorie d\'achat à un catalogue pour calculer la marge par rayon.',
+                  style: TextStyle(color: Neon.gris, fontSize: 11),
+                ),
+                const SizedBox(height: 12),
+                for (final cat in categories)
+                  _LigneLiaisonCategorie(
+                    categorie: cat,
+                    catalogues: catalogues,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _creerCatalogue(BuildContext context, WidgetRef ref) async {
+    final nomCtrl = TextEditingController();
+    final emojiCtrl = TextEditingController();
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Nouveau catalogue'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+            controller: nomCtrl,
+            autofocus: true,
+            textCapitalization: TextCapitalization.sentences,
+            decoration:
+                const InputDecoration(labelText: 'Nom', hintText: 'ex: Épicerie'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: emojiCtrl,
+            decoration:
+                const InputDecoration(labelText: 'Émoji', hintText: '🛒'),
+          ),
+        ]),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Annuler')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Créer')),
+        ],
+      ),
+    );
+
+    final nom = nomCtrl.text.trim();
+    final emoji = emojiCtrl.text.trim();
+    nomCtrl.dispose();
+    emojiCtrl.dispose();
+
+    if (ok != true || !context.mounted) return;
+    if (nom.length < 2) return;
+
+    await executerAction(
+      // ignore: use_build_context_synchronously
+      context,
+      ref,
+      () => ref.read(actionsManagerProvider).enregistrerCatalogueAchat(
+            nom: nom,
+            emoji: emoji.isEmpty ? '📦' : emoji,
+          ),
+      messageSucces: 'Catalogue « $nom » créé.',
+    );
+  }
+}
+
+// Ligne liaison catégorie → catalogue
+class _LigneLiaisonCategorie extends ConsumerStatefulWidget {
+  const _LigneLiaisonCategorie({
+    required this.categorie,
+    required this.catalogues,
+  });
+  final CategorieAchat categorie;
+  final List<CatalogueAchat> catalogues;
+
+  @override
+  ConsumerState<_LigneLiaisonCategorie> createState() =>
+      _LigneLiaisonCategorieState();
+}
+
+class _LigneLiaisonCategorieState
+    extends ConsumerState<_LigneLiaisonCategorie> {
+  bool _envoi = false;
+
+  Future<void> _changer(String? catalogueId) async {
+    setState(() => _envoi = true);
+    await executerAction(
+      context,
+      ref,
+      () => ref.read(actionsManagerProvider).lierCategorieAuCatalogue(
+            categorieId: widget.categorie.id,
+            catalogueId: catalogueId,
+          ),
+    );
+    if (mounted) setState(() => _envoi = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cat = widget.categorie;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: Neon.carte,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Neon.bordure),
+      ),
+      child: Row(children: [
+        Text(cat.emoji, style: const TextStyle(fontSize: 18)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            cat.nom,
+            style: const TextStyle(
+                color: Neon.texte, fontSize: 13, fontWeight: FontWeight.w500),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        const SizedBox(width: 8),
+        if (_envoi)
+          const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2))
+        else
+          DropdownButton<String?>(
+            value: cat.catalogueId,
+            underline: const SizedBox.shrink(),
+            isDense: true,
+            hint: const Text(
+              'Non classé',
+              style: TextStyle(color: Neon.gris, fontSize: 11),
+            ),
+            items: [
+              const DropdownMenuItem<String?>(
+                value: null,
+                child: Text('— Non classé',
+                    style: TextStyle(color: Neon.gris, fontSize: 12)),
+              ),
+              for (final c in widget.catalogues)
+                DropdownMenuItem<String?>(
+                  value: c.id,
+                  child: Text('${c.emoji} ${c.nom}',
+                      style: const TextStyle(fontSize: 12)),
+                ),
+            ],
+            onChanged: (v) => _changer(v),
+          ),
+      ]),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Sheet de gestion des catégories (accessible via _FiltresCataloguesSheet)
+// Gardée pour permettre le renommage individuel d'une catégorie.
+// ---------------------------------------------------------------------------
+
+class _GestionCategoriesSheet extends ConsumerWidget {
+  const _GestionCategoriesSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cats = ref.watch(categoriesAchatsProvider).valueOrNull ?? [];
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.6,
+      minChildSize: 0.4,
+      maxChildSize: 0.92,
+      expand: false,
+      builder: (_, scrollCtrl) => Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 4),
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Neon.bordure,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
+            child: Row(children: [
+              const Text(
+                'Catégories',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+              ),
+              const Spacer(),
+              IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ]),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: ListView.builder(
+              controller: scrollCtrl,
+              itemCount: cats.length,
+              itemBuilder: (_, i) {
+                final cat = cats[i];
+                return ListTile(
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: Neon.carte,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Neon.bordure),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(cat.emoji, style: const TextStyle(fontSize: 20)),
+                  ),
+                  title: Text(
+                    cat.nom,
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                  ),
+                  subtitle: cat.catalogueNom != null
+                      ? Text('${cat.catalogueEmoji ?? ''} ${cat.catalogueNom!}',
+                          style: const TextStyle(
+                              color: Neon.cyan, fontSize: 11))
+                      : const Text('Non classé',
+                          style: TextStyle(color: Neon.gris, fontSize: 11)),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.edit_outlined, size: 18, color: Neon.gris),
+                    tooltip: 'Renommer',
+                    onPressed: () => _renommer(context, ref, cat),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _renommer(
+      BuildContext context, WidgetRef ref, CategorieAchat cat) async {
+    final nomCtrl = TextEditingController(text: cat.nom);
+    final emojiCtrl = TextEditingController(text: cat.emoji);
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Modifier la catégorie'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+            controller: emojiCtrl,
+            decoration: const InputDecoration(labelText: 'Émoji'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: nomCtrl,
+            autofocus: true,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(labelText: 'Nom'),
+          ),
+        ]),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Annuler')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Enregistrer')),
+        ],
+      ),
+    );
+
+    final nom = nomCtrl.text.trim();
+    final emoji = emojiCtrl.text.trim();
+    nomCtrl.dispose();
+    emojiCtrl.dispose();
+
+    if (ok != true || !context.mounted) return;
+    if (nom.length < 2) return;
+    if (nom == cat.nom && emoji == cat.emoji) return;
+
+    await executerAction(
+      // ignore: use_build_context_synchronously
+      context,
+      ref,
+      () => ref.read(actionsManagerProvider).modifierCategorieAchat(
+            id: cat.id,
+            nom: nom,
+            emoji: emoji.isEmpty ? cat.emoji : emoji,
+          ),
+      messageSucces: 'Catégorie mise à jour.',
     );
   }
 }

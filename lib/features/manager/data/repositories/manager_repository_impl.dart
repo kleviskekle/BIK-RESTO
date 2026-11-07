@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:resto_manager/features/auth/domain/entities/restaurant.dart';
 import 'package:resto_manager/shared/domain/evenement_temps_reel.dart';
 import 'package:resto_manager/shared/domain/mode_paiement.dart';
@@ -210,6 +211,10 @@ class ManagerRepositoryImpl implements ManagerRepository {
   // --- Module Achats ---
 
   @override
+  Future<List<CatalogueAchat>> cataloguesAchats() => executerRequete(
+      () async => _liste(await _rpc('lister_catalogues_achats')).map(ManagerModels.catalogueAchat).toList());
+
+  @override
   Future<List<CategorieAchat>> categoriesAchats() => executerRequete(
       () async => _liste(await _rpc('lister_categories_achats')).map(ManagerModels.categorieAchat).toList());
 
@@ -252,6 +257,38 @@ class ManagerRepositoryImpl implements ManagerRepository {
           predefinies: false,
         );
       });
+
+  @override
+  Future<void> modifierCategorieAchat({
+    required String id,
+    required String nom,
+    required String emoji,
+  }) =>
+      executerRequete(() => _rpc('modifier_categorie_achat', {
+            'p_id': id,
+            'p_nom': nom.trim(),
+            'p_emoji': emoji.trim(),
+          }));
+
+  @override
+  Future<void> lierCategorieAuCatalogue({
+    required String categorieId,
+    String? catalogueId,
+  }) =>
+      executerRequete(() => _rpc('lier_categorie_achat_au_catalogue', {
+            'p_categorie_id': categorieId,
+            if (catalogueId != null) 'p_catalogue_id': catalogueId,
+          }));
+
+  @override
+  Future<void> enregistrerCatalogueAchat({
+    required String nom,
+    required String emoji,
+  }) =>
+      executerRequete(() => _rpc('enregistrer_catalogue_achat', {
+            'p_nom': nom.trim(),
+            'p_emoji': emoji.trim().isEmpty ? '📦' : emoji.trim(),
+          }));
 
   // --- Module Charges Fixes ---
 

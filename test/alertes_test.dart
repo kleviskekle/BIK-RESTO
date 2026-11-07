@@ -22,6 +22,7 @@ import 'package:resto_manager/features/manager/domain/entities/catalogue_entitie
 import 'package:resto_manager/features/manager/domain/entities/alertes_entities.dart';
 import 'package:resto_manager/features/manager/domain/entities/manager_entities.dart';
 import 'package:resto_manager/features/manager/domain/entities/rapport_entities.dart';
+import 'package:resto_manager/features/manager/domain/entities/ventes_entities.dart';
 import 'package:resto_manager/features/manager/domain/repositories/manager_repository.dart';
 import 'package:resto_manager/features/manager/presentation/pages/tableau_bord_manager_page.dart';
 import 'package:resto_manager/features/serveuse/domain/entities/commande.dart';
@@ -58,6 +59,12 @@ class _FausseAlerte implements AlertesSonores {
   Future<void> arreterAlerte(Object source) async {
     if (enBoucle.remove(source) && enBoucle.isEmpty) appels.add('stop');
   }
+
+  @override
+  void notifier({required String titre, String? corps}) {}
+
+  @override
+  Future<void> demanderPermissionNotifications() async {}
 }
 
 class _Session extends SessionController {
@@ -261,6 +268,17 @@ class _RepoManager implements ManagerRepository {
   Future<void> refuserRemiseCaisse(String commandeId) async {}
   @override
   Future<List<RemiseCaisseManager>> listeRemisesCaisse() async => const [];
+
+  @override
+  Future<List<CatalogueAchat>> cataloguesAchats() async => const [];
+  @override
+  Future<void> enregistrerCatalogueAchat({required String nom, required String emoji}) async {}
+  @override
+  Future<void> lierCategorieAuCatalogue({required String categorieId, String? catalogueId}) async {}
+  @override
+  Future<void> modifierCategorieAchat({required String id, required String nom, required String emoji}) async {}
+  @override
+  Future<List<PeriodeVentes>> ventesHistorique(String granularite, {int? annee}) async => const [];
 }
 
 /// Laisse passer le regroupement des événements (300-400 ms) et le rechargement.
