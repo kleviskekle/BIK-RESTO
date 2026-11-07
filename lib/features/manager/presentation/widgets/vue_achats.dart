@@ -1707,16 +1707,31 @@ class _FiltresCataloguesSheet extends ConsumerWidget {
                 ),
                 const SizedBox(height: 8),
                 Row(children: [
-                // Bouton créer catalogue
-                TextButton.icon(
-                  onPressed: () => _creerCatalogue(context, ref),
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Nouveau catalogue'),
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                  TextButton.icon(
+                    onPressed: () => _creerCatalogue(context, ref),
+                    icon: const Icon(Icons.add, size: 16),
+                    label: const Text('Nouveau catalogue'),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                    ),
                   ),
-                ),
+                  TextButton.icon(
+                    onPressed: () => showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      useSafeArea: true,
+                      builder: (_) => const _GestionCategoriesSheet(),
+                    ),
+                    icon: const Icon(Icons.edit_outlined, size: 16),
+                    label: const Text('Renommer'),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      foregroundColor: Neon.gris,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                    ),
+                  ),
+                ]),
 
                 const SizedBox(height: 20),
                 // ── LIAISON CATÉGORIES ─────────────────────────────────
@@ -1893,8 +1908,7 @@ class _LigneLiaisonCategorieState
 }
 
 // ---------------------------------------------------------------------------
-// Sheet de gestion des catégories (accessible via _FiltresCataloguesSheet)
-// Gardée pour permettre le renommage individuel d'une catégorie.
+// Sheet de gestion des catégories : renommer / modifier l'émoji
 // ---------------------------------------------------------------------------
 
 class _GestionCategoriesSheet extends ConsumerWidget {
