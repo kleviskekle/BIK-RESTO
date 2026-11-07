@@ -194,6 +194,7 @@ class _CarteHeroique extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 420;
     final solde = tb?.soldeEspeces;
     final couleurSolde =
         solde == null ? Neon.gris : (solde >= 0 ? Neon.emeraude : Neon.crimson);
@@ -219,74 +220,62 @@ class _CarteHeroique extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          // Ligne supérieure : label + actions
-          Row(children: [
-            const Flexible(
-              child: Text(
-                'DÉPENSES',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Neon.gris,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 2,
+          if (compact) ...[
+            Row(children: [
+              const Flexible(
+                child: Text(
+                  'DÉPENSES',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Neon.gris,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 2,
+                  ),
                 ),
               ),
-            ),
-            const Spacer(),
-            // Toggle vue
-            _ToggleVue(vue: vue, onVueChange: onVueChange),
-            const SizedBox(width: 4),
-            GestureDetector(
-              onTap: onActualiser,
-              child: const Icon(Icons.refresh,
-                  size: 18, color: Neon.gris),
-            ),
-            const SizedBox(width: 8),
-            GestureDetector(
-              onTap: onGererCategories,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Neon.carte,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Neon.bordure),
-                ),
-                child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.tune, size: 13, color: Neon.gris),
-                  SizedBox(width: 4),
-                  Text('Catalogues',
-                      style: TextStyle(
-                          color: Neon.gris,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600)),
-                ]),
+              const Spacer(),
+              _ToggleVue(vue: vue, onVueChange: onVueChange),
+              const SizedBox(width: 4),
+              GestureDetector(
+                onTap: onActualiser,
+                child: const Icon(Icons.refresh, size: 18, color: Neon.gris),
               ),
-            ),
-            const SizedBox(width: 8),
-            GestureDetector(
-              onTap: onAjouter,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Neon.crimson,
-                  borderRadius: BorderRadius.circular(20),
+            ]),
+            const SizedBox(height: 8),
+            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              _boutonCatalogues(onGererCategories),
+              const SizedBox(width: 8),
+              _boutonAchat(onAjouter),
+            ]),
+          ] else
+            Row(children: [
+              const Flexible(
+                child: Text(
+                  'DÉPENSES',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Neon.gris,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 2,
+                  ),
                 ),
-                child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.add, size: 14, color: Neon.texte),
-                  SizedBox(width: 4),
-                  Text('Achat',
-                      style: TextStyle(
-                          color: Neon.texte,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700)),
-                ]),
               ),
-            ),
-          ]),
+              const Spacer(),
+              _ToggleVue(vue: vue, onVueChange: onVueChange),
+              const SizedBox(width: 4),
+              GestureDetector(
+                onTap: onActualiser,
+                child: const Icon(Icons.refresh, size: 18, color: Neon.gris),
+              ),
+              const SizedBox(width: 8),
+              _boutonCatalogues(onGererCategories),
+              const SizedBox(width: 8),
+              _boutonAchat(onAjouter),
+            ]),
           const SizedBox(height: 12),
 
           // Montant principal
@@ -382,6 +371,47 @@ class _CarteHeroique extends StatelessWidget {
       ),
     );
   }
+
+  Widget _boutonCatalogues(VoidCallback onPressed) => GestureDetector(
+        onTap: onPressed,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: Neon.carte,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Neon.bordure),
+          ),
+          child: const Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.tune, size: 13, color: Neon.gris),
+            SizedBox(width: 4),
+            Text('Catalogues',
+                style: TextStyle(
+                    color: Neon.gris,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      );
+
+  Widget _boutonAchat(VoidCallback onPressed) => GestureDetector(
+        onTap: onPressed,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: Neon.crimson,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: const Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.add, size: 14, color: Neon.texte),
+            SizedBox(width: 4),
+            Text('Achat',
+                style: TextStyle(
+                    color: Neon.texte,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700)),
+          ]),
+        ),
+      );
 }
 
 class _LigneSoldeAchats extends StatelessWidget {
@@ -1309,7 +1339,7 @@ class _CarteClassement extends StatelessWidget {
                           fontWeight: FontWeight.w600),
                       overflow: TextOverflow.ellipsis),
                   Text(
-                      '${nombre} achat${nombre > 1 ? 's' : ''}',
+                      '$nombre achat${nombre > 1 ? 's' : ''}',
                       style: const TextStyle(
                           color: Neon.gris, fontSize: 10)),
                 ],

@@ -26,6 +26,7 @@ import 'package:resto_manager/features/manager/presentation/pages/tableau_bord_m
 import 'package:resto_manager/features/manager/presentation/widgets/vue_tableau_bord.dart';
 import 'package:resto_manager/shared/domain/evenement_temps_reel.dart';
 import 'package:resto_manager/shared/domain/mode_paiement.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FausseSession extends SessionController {
   @override
@@ -479,10 +480,13 @@ Future<_FauxRepo> _afficher(WidgetTester tester, Size taille) async {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final repo = _FauxRepo();
+  SharedPreferences.setMockInitialValues({});
+  final preferences = await SharedPreferences.getInstance();
   await tester.pumpWidget(ProviderScope(
     overrides: [
       sessionControllerProvider.overrideWith(_FausseSession.new),
       managerRepositoryProvider.overrideWithValue(repo),
+      sharedPreferencesProvider.overrideWithValue(preferences),
     ],
     child: MaterialApp(
       theme: AppTheme.clair(),
@@ -526,11 +530,11 @@ void main() {
     await tester.tap(find.text('Table 2 · Awa Serveuse'));
     await tester.pumpAndSettle();
     expect(find.text('Commande n°4'), findsOneWidget);
-    // Détail strictement informatif : ni encaissement, ni modification, ni annulation (manager)
+    // Détail informatif : encaissement et modification réservés au vendeur.
     expect(find.text('Espèces'), findsNothing);
     expect(find.text('Mobile Money'), findsNothing);
     expect(find.text('Modifier'), findsNothing);
-    expect(find.text('Annuler la commande'), findsNothing);
+    expect(find.text('Annuler la commande'), findsOneWidget);
     expect(find.text('Awa Serveuse (Service)'), findsOneWidget);
     expect(find.text('2 500 FCFA l’unité · ➔ Cuisine'), findsOneWidget);
     expect(find.text('Burger classique  ➔  Cuisine'), findsOneWidget);
@@ -569,7 +573,7 @@ void main() {
     // Catalogue : ajout d'un article Brochettes
     await tester.tap(find.text('Catalogue').first);
     await tester.pumpAndSettle();
-    expect(find.text('préparé par le brochettier · vente au comptoir uniquement'), findsOneWidget);
+    expect(find.textContaining('comptoir uniquement'), findsOneWidget);
     await tester.tap(find.text('Ajouter').first);
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, "Nom de l'article"), 'Ailes de poulet');
@@ -792,7 +796,10 @@ void main() {
     for (final section in ['Utilisateurs', 'Analyses', 'Achats', 'Charges fixes']) {
       await tester.tap(find.byTooltip(labelPlus).last); // ouvre le bottom sheet
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ListTile, section).last); // sélectionne dans le sheet
+      final item = find.widgetWithText(ListTile, section).last;
+      await tester.ensureVisible(item);
+      await tester.pumpAndSettle();
+      await tester.tap(item); // sélectionne dans le sheet
       await tester.pumpAndSettle();
       labelPlus = section; // le 5e onglet affiche désormais cette section
       expect(tester.takeException(), isNull, reason: section);

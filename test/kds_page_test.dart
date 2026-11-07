@@ -14,6 +14,7 @@ import 'package:resto_manager/features/cuisine/presentation/pages/kds_page.dart'
 import 'package:resto_manager/features/cuisine/presentation/widgets/synthese_grill.dart';
 import 'package:resto_manager/shared/domain/statut_commande.dart';
 import 'package:resto_manager/shared/domain/type_commande.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _Session extends SessionController {
   _Session(this.role);
@@ -157,11 +158,14 @@ Future<void> _afficher(WidgetTester tester, Size taille, RoleEmploye role, _Repo
   tester.view.physicalSize = taille;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  SharedPreferences.setMockInitialValues({});
+  final preferences = await SharedPreferences.getInstance();
   await tester.pumpWidget(ProviderScope(
     overrides: [
       sessionControllerProvider.overrideWith(() => _Session(role)),
       cuisineRepositoryProvider.overrideWithValue(repo),
       alertesSonoresProvider.overrideWithValue(sons ?? _Sons()),
+      sharedPreferencesProvider.overrideWithValue(preferences),
     ],
     child: MaterialApp(theme: AppTheme.clair(), home: const KdsPage()),
   ));
@@ -414,7 +418,7 @@ void main() {
     // Prix par article, total encadré, synthèse en tête
     expect(find.text('1 000 FCFA'), findsWidgets);
     expect(find.text('5 000 FCFA'), findsOneWidget); // 2 × 2 500
-    expect(find.text('2 500 FCFA l’unité'), findsOneWidget);
+    expect(find.text('2 500 FCFA / u.'), findsOneWidget);
     expect(find.byKey(const ValueKey('total-commande-cuisine')), findsNWidgets(2));
     expect(find.text('6 000 FCFA'), findsOneWidget);
     expect(find.text('Total en cuisine : 7 000 FCFA (2 commandes)', findRichText: true), findsOneWidget);

@@ -35,6 +35,7 @@ import 'package:resto_manager/shared/domain/evenement_temps_reel.dart';
 import 'package:resto_manager/shared/domain/mode_paiement.dart';
 import 'package:resto_manager/shared/domain/statut_commande.dart';
 import 'package:resto_manager/shared/domain/type_commande.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FausseAlerte implements AlertesSonores {
   final appels = <String>[];
@@ -495,11 +496,14 @@ void main() {
     addTearDown(tester.view.reset);
     final cuisine = _Cuisine();
     final sons = _FausseAlerte();
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
     await tester.pumpWidget(ProviderScope(
       overrides: [
         sessionControllerProvider.overrideWith(() => _Session(RoleEmploye.manager)),
         managerRepositoryProvider.overrideWithValue(_RepoManager(cuisine)),
         alertesSonoresProvider.overrideWithValue(sons),
+        sharedPreferencesProvider.overrideWithValue(preferences),
       ],
       child: MaterialApp(
       theme: AppTheme.clair(),
@@ -520,11 +524,11 @@ void main() {
     cuisine.changer('c1', StatutCommande.prete);
     await _recevoir(tester);
     expect(sons.appels, ['sonnerie', 'vibration']);
-    expect(find.text('Commande n°12 prête, en attente de service'), findsOneWidget);
+    expect(find.text('Commande #12 prête !'), findsOneWidget);
 
-    await tester.tap(find.text('Voir'));
+    await tester.tap(find.text("J'ai compris"));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(ChoiceChip, 'En cuisine (1)'), findsOneWidget);
+    expect(find.text('Commande #12 prête !'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 40));

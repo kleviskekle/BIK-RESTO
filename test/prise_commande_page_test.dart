@@ -21,6 +21,9 @@ import 'package:resto_manager/features/serveuse/presentation/pages/prise_command
 import 'package:resto_manager/features/serveuse/presentation/widgets/detail_panier_sheet.dart';
 import 'package:resto_manager/features/serveuse/presentation/widgets/tuile_produit.dart';
 import 'package:resto_manager/features/serveuse/presentation/widgets/validation_commande_sheet.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+late SharedPreferences _preferences;
 
 class _FausseSession extends SessionController {
   @override
@@ -121,6 +124,11 @@ class _FauxRepo implements CommandeRepository {
 }
 
 void main() {
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    _preferences = await SharedPreferences.getInstance();
+  });
+
   testWidgets('brochettier : vente directe encaissée (mode de paiement), sans envoi en cuisine', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -130,6 +138,7 @@ void main() {
       overrides: [
         sessionControllerProvider.overrideWith(_SessionBrochettier.new),
         commandeRepositoryProvider.overrideWithValue(repo),
+        sharedPreferencesProvider.overrideWithValue(_preferences),
       ],
       child: MaterialApp(theme: AppTheme.clair(), home: const PriseCommandePage()),
     ));
@@ -166,6 +175,7 @@ void main() {
       overrides: [
         sessionControllerProvider.overrideWith(_FausseSession.new),
         commandeRepositoryProvider.overrideWithValue(repo),
+        sharedPreferencesProvider.overrideWithValue(_preferences),
       ],
       child: MaterialApp(theme: AppTheme.clair(), home: const PriseCommandePage()),
     ));
@@ -213,6 +223,7 @@ void main() {
       overrides: [
         sessionControllerProvider.overrideWith(_FausseSession.new),
         commandeRepositoryProvider.overrideWithValue(repo),
+        sharedPreferencesProvider.overrideWithValue(_preferences),
       ],
       child: MaterialApp(theme: AppTheme.clair(), home: const PriseCommandePage()),
     ));
@@ -268,6 +279,7 @@ void main() {
       overrides: [
         sessionControllerProvider.overrideWith(_FausseSession.new),
         commandeRepositoryProvider.overrideWithValue(repo),
+        sharedPreferencesProvider.overrideWithValue(_preferences),
       ],
       child: MaterialApp(theme: AppTheme.clair(), home: const PriseCommandePage()),
     ));
@@ -300,6 +312,7 @@ void main() {
       overrides: [
         sessionControllerProvider.overrideWith(_FausseSession.new),
         commandeRepositoryProvider.overrideWithValue(_FauxRepo()),
+        sharedPreferencesProvider.overrideWithValue(_preferences),
       ],
       child: MaterialApp(
         theme: AppTheme.clair(),
@@ -329,6 +342,7 @@ void main() {
       overrides: [
         sessionControllerProvider.overrideWith(_FausseSession.new),
         commandeRepositoryProvider.overrideWithValue(repo),
+        sharedPreferencesProvider.overrideWithValue(_preferences),
       ],
       child: MaterialApp(theme: AppTheme.clair(), home: const PriseCommandePage()),
     ));
@@ -530,6 +544,7 @@ void main() {
       overrides: [
         sessionControllerProvider.overrideWith(_FausseSession.new),
         commandeRepositoryProvider.overrideWithValue(_FauxRepo()),
+        sharedPreferencesProvider.overrideWithValue(_preferences),
       ],
       child: MaterialApp(theme: AppTheme.clair(), home: const PriseCommandePage()),
     ));

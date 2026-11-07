@@ -29,7 +29,6 @@ import '../widgets/mes_commandes_vue.dart';
 import '../widgets/tuile_produit.dart';
 import '../widgets/choix_type_commande.dart';
 import '../widgets/validation_commande_sheet.dart';
-import '../../../../shared/domain/type_commande.dart';
 import '../widgets/verrou_recuperation.dart';
 import '../widgets/vue_mes_taches_serveuse.dart';
 import '../../../taches/presentation/taches_providers.dart';
