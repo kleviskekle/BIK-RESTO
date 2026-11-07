@@ -33,6 +33,27 @@ enum _Filtre {
 // Catalogue sélectionné pour filtre (null = tous)
 final _filtreCatalogueProvider = StateProvider.autoDispose<String?>((_) => null);
 
+// Terme de recherche (vide = pas de recherche)
+final _rechercheProvider = StateProvider.autoDispose<String>((_) => '');
+
+// Normalise une chaîne pour la recherche (minuscules, sans accents)
+String _normaliser(String s) {
+  const accents = 'àâäéèêëîïôöùûüçÀÂÄÉÈÊËÎÏÔÖÙÛÜÇ';
+  const bases   = 'aaaeeeeiioouuucAAAEEEEIIOOUUUC';
+  var r = s.toLowerCase();
+  for (var i = 0; i < accents.length; i++) {
+    r = r.replaceAll(accents[i], bases[i]);
+  }
+  return r;
+}
+
+// Filtre une liste d'achats par terme de recherche.
+List<Achat> _appliquerRecherche(List<Achat> achats, String terme) {
+  if (terme.trim().isEmpty) return achats;
+  final t = _normaliser(terme.trim());
+  return achats.where((a) => _normaliser(a.nom).contains(t)).toList();
+}
+
 // Filtre une liste d'achats selon la période et le catalogue.
 List<Achat> _appliquerFiltre(
     List<Achat> tous, _Filtre filtre, String? catalogueId) {
@@ -71,6 +92,7 @@ class VueAchats extends ConsumerWidget {
     final vue = ref.watch(_vueAchatsProvider);
     final filtre = ref.watch(_filtreProvider);
     final filtreCatalogue = ref.watch(_filtreCatalogueProvider);
+    final recherche = ref.watch(_rechercheProvider);
     final tb = ref.watch(tableauBordProvider);
     final totaux = ref.watch(totauxFinanciersProvider);
 
@@ -82,9 +104,12 @@ class VueAchats extends ConsumerWidget {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(child: Text('$e')),
           data: (tous) {
-            final filtres =
-                _appliquerFiltre(tous, filtre, filtreCatalogue);
+            final filtres = _appliquerRecherche(
+              _appliquerFiltre(tous, filtre, filtreCatalogue),
+              recherche,
+            );
             final total = filtres.fold<int>(0, (s, a) => s + a.montant);
+            final enRecherche = recherche.trim().isNotEmpty;
 
             return RefreshIndicator(
               onRefresh: () async => ref.invalidate(achatsAnneeProvider),
@@ -107,33 +132,55 @@ class VueAchats extends ConsumerWidget {
                     ),
                   ),
 
-                  // ── Barre de filtres temporels ─────────────────────────
+                  // ── Barre de recherche ─────────────────────────────────
                   SliverToBoxAdapter(
-                    child: _BarreFiltres(
-                      filtre: filtre,
-                      onSelect: (f) =>
-                          ref.read(_filtreProvider.notifier).state = f,
+                    child: _BarreRecherche(
+                      valeur: recherche,
+                      onChange: (v) =>
+                          ref.read(_rechercheProvider.notifier).state = v,
                     ),
                   ),
 
-                  // ── Chips catalogue ────────────────────────────────────
-                  SliverToBoxAdapter(
-                    child: _BarreCatalogues(
-                      tous: tous,
-                      filtreCatalogue: filtreCatalogue,
-                      onSelect: (id) =>
-                          ref.read(_filtreCatalogueProvider.notifier).state =
-                              id,
+                  // ── Barre de filtres temporels (masquée en recherche) ──
+                  if (!enRecherche)
+                    SliverToBoxAdapter(
+                      child: _BarreFiltres(
+                        filtre: filtre,
+                        onSelect: (f) =>
+                            ref.read(_filtreProvider.notifier).state = f,
+                      ),
                     ),
-                  ),
+
+                  // ── Chips catalogue (masqués en recherche) ─────────────
+                  if (!enRecherche)
+                    SliverToBoxAdapter(
+                      child: _BarreCatalogues(
+                        tous: tous,
+                        filtreCatalogue: filtreCatalogue,
+                        onSelect: (id) =>
+                            ref.read(_filtreCatalogueProvider.notifier).state =
+                                id,
+                      ),
+                    ),
+
+                  // ── Bandeau résumé recherche ───────────────────────────
+                  if (enRecherche)
+                    SliverToBoxAdapter(
+                      child: _BandeauRecherche(
+                        terme: recherche.trim(),
+                        achats: filtres,
+                      ),
+                    ),
 
                   // ── Contenu ────────────────────────────────────────────
                   if (filtres.isEmpty)
                     SliverFillRemaining(
                       hasScrollBody: false,
-                      child: _Vide(filtre: filtre),
+                      child: enRecherche
+                          ? _VideRecherche(terme: recherche.trim())
+                          : _Vide(filtre: filtre),
                     )
-                  else if (vue == _Vue.liste)
+                  else if (vue == _Vue.liste || enRecherche)
                     _SliverListe(achats: filtres)
                   else
                     _SliverClassement(achats: filtres),
@@ -1412,6 +1459,232 @@ class _Vide extends StatelessWidget {
             const SizedBox(height: 6),
             const Text(
               'Appuyez sur « Achat » pour enregistrer une dépense.',
+              style: TextStyle(color: Neon.gris, fontSize: 12),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Barre de recherche
+// ---------------------------------------------------------------------------
+
+class _BarreRecherche extends StatefulWidget {
+  const _BarreRecherche({required this.valeur, required this.onChange});
+  final String valeur;
+  final ValueChanged<String> onChange;
+
+  @override
+  State<_BarreRecherche> createState() => _BarreRechercheState();
+}
+
+class _BarreRechercheState extends State<_BarreRecherche> {
+  late final TextEditingController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.valeur);
+  }
+
+  @override
+  void didUpdateWidget(_BarreRecherche old) {
+    super.didUpdateWidget(old);
+    if (widget.valeur != _ctrl.text) {
+      _ctrl.text = widget.valeur;
+      _ctrl.selection = TextSelection.collapsed(offset: _ctrl.text.length);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: TextField(
+        controller: _ctrl,
+        onChanged: widget.onChange,
+        style: const TextStyle(color: Neon.texte, fontSize: 14),
+        decoration: InputDecoration(
+          hintText: 'Rechercher un article…',
+          hintStyle: const TextStyle(color: Neon.gris, fontSize: 14),
+          prefixIcon: const Icon(Icons.search, color: Neon.gris, size: 20),
+          suffixIcon: widget.valeur.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.close, color: Neon.gris, size: 18),
+                  onPressed: () {
+                    _ctrl.clear();
+                    widget.onChange('');
+                  },
+                )
+              : null,
+          filled: true,
+          fillColor: Neon.carte,
+          contentPadding: const EdgeInsets.symmetric(vertical: 10),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Neon.bordure),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Neon.cyan, width: 1.5),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Bandeau résumé de recherche
+// ---------------------------------------------------------------------------
+
+class _BandeauRecherche extends StatelessWidget {
+  const _BandeauRecherche({required this.terme, required this.achats});
+  final String terme;
+  final List<Achat> achats;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = achats.fold<int>(0, (s, a) => s + a.montant);
+    final count = achats.length;
+
+    // Regroupement par catalogue
+    final Map<String, _StatCat> parCat = {};
+    for (final a in achats) {
+      final key = a.catalogueId ?? '__sans__';
+      final label = a.catalogueNom ?? 'Sans catalogue';
+      final emoji = a.catalogueEmoji ?? '📦';
+      final stat = parCat.putIfAbsent(key, () => _StatCat(label, emoji));
+      stat.total += a.montant;
+      stat.count++;
+    }
+    final cats = parCat.values.toList()
+      ..sort((a, b) => b.total.compareTo(a.total));
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Neon.carteHaute,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Neon.cyan.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Icon(Icons.search, color: Neon.cyan, size: 16),
+            const SizedBox(width: 6),
+            Expanded(
+              child: RichText(
+                text: TextSpan(children: [
+                  const TextSpan(
+                    text: 'Résultats pour ',
+                    style: TextStyle(color: Neon.gris, fontSize: 12),
+                  ),
+                  TextSpan(
+                    text: '"$terme"',
+                    style: const TextStyle(
+                        color: Neon.cyan, fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ]),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 6),
+          Row(children: [
+            Text(
+              Fcfa.formater(total),
+              style: const TextStyle(
+                  color: Neon.texte, fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '($count achat${count > 1 ? 's' : ''})',
+              style: const TextStyle(color: Neon.gris, fontSize: 12),
+            ),
+          ]),
+          if (cats.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: cats.map((c) {
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: Neon.carte,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Neon.bordure),
+                  ),
+                  child: Text(
+                    '${c.emoji} ${c.nom}  ${Fcfa.formater(c.total)}',
+                    style: const TextStyle(color: Neon.texte, fontSize: 11),
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _StatCat {
+  _StatCat(this.nom, this.emoji);
+  final String nom;
+  final String emoji;
+  int total = 0;
+  int count = 0;
+}
+
+// ---------------------------------------------------------------------------
+// Écran vide en mode recherche
+// ---------------------------------------------------------------------------
+
+class _VideRecherche extends StatelessWidget {
+  const _VideRecherche({required this.terme});
+  final String terme;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 80),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: Neon.carte,
+                shape: BoxShape.circle,
+                border: Border.all(color: Neon.bordure),
+              ),
+              child: const Icon(Icons.search_off, size: 36, color: Neon.gris),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Aucun résultat pour "$terme"',
+              style: const TextStyle(
+                  color: Neon.texte, fontSize: 16, fontWeight: FontWeight.w600),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Vérifiez l\'orthographe ou essayez un autre mot-clé.',
               style: TextStyle(color: Neon.gris, fontSize: 12),
               textAlign: TextAlign.center,
             ),
