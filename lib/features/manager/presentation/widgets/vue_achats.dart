@@ -1200,7 +1200,8 @@ class _ModalCategoriserAchatState
             error: (e, _) =>
                 Text('$e', style: const TextStyle(color: Neon.crimson)),
             data: (cats) => DropdownButtonFormField<String?>(
-              value: _catalogueId,
+              key: ValueKey(_catalogueId),
+              initialValue: _catalogueId,
               decoration: const InputDecoration(
                 labelText: 'Catalogue / Rayon',
                 prefixIcon: Icon(Icons.category_outlined, size: 18),
@@ -1293,7 +1294,7 @@ class _SliverClassement extends StatelessWidget {
         delegate: SliverChildListDelegate([
           // ── Section catalogues ──
           if (catalogueList.isNotEmpty) ...[
-            _SectionTitre(label: 'PAR CATALOGUE'),
+            const _SectionTitre(label: 'PAR CATALOGUE'),
             for (final entry in catalogueList) ...[
               _CarteClassement(
                 rang: catalogueList.indexOf(entry),
@@ -1311,7 +1312,7 @@ class _SliverClassement extends StatelessWidget {
           ],
 
           // ── Section articles ──
-          _SectionTitre(label: 'PAR ARTICLE'),
+          const _SectionTitre(label: 'PAR ARTICLE'),
           for (int idx = 0; idx < articleList.length; idx++)
             _CarteClassement(
               rang: idx,
@@ -1874,7 +1875,8 @@ class _FormulaireAchatState extends ConsumerState<_FormulaireAchat> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 DropdownButtonFormField<CategorieAchat>(
-                  value: _categorie,
+                  key: ValueKey(_categorie),
+                  initialValue: _categorie,
                   decoration: const InputDecoration(labelText: 'Catégorie'),
                   items: [
                     for (final c in cats)
@@ -2024,18 +2026,18 @@ class _HistoriqueSuppressions extends ConsumerWidget {
               error: (e, _) => Center(child: Text('$e')),
               data: (suppressions) {
                 if (suppressions.isEmpty) {
-                  return Center(
+                  return const Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.delete_outline, size: 48, color: Neon.gris),
-                        const SizedBox(height: 12),
-                        const Text(
+                        Icon(Icons.delete_outline, size: 48, color: Neon.gris),
+                        SizedBox(height: 12),
+                        Text(
                           'Aucun achat supprimé',
                           style: TextStyle(color: Neon.texte, fontSize: 15, fontWeight: FontWeight.w600),
                         ),
-                        const SizedBox(height: 6),
-                        const Text(
+                        SizedBox(height: 6),
+                        Text(
                           'L\'historique des suppressions apparaîtra ici.',
                           style: TextStyle(color: Neon.gris, fontSize: 12),
                           textAlign: TextAlign.center,
@@ -2131,8 +2133,8 @@ class _CarteSuppressionAchat extends StatelessWidget {
       decoration: BoxDecoration(
         color: Neon.carte,
         borderRadius: BorderRadius.circular(14),
-        border: Border(
-          left: const BorderSide(color: Neon.crimson, width: 3),
+        border: const Border(
+          left: BorderSide(color: Neon.crimson, width: 3),
           top: BorderSide(color: Neon.bordure),
           right: BorderSide(color: Neon.bordure),
           bottom: BorderSide(color: Neon.bordure),

@@ -52,8 +52,8 @@ class _VueCatalogueState extends ConsumerState<VueCatalogue> {
   void _nouvelleCategorie(BuildContext context, List<ActiviteCatalogue> toutes) {
     Navigator.of(context).push(MaterialPageRoute<void>(
       fullscreenDialog: true,
-      builder: (_) => PageActivite(
-        activite: const ActiviteCatalogue(
+      builder: (_) => const PageActivite(
+        activite: ActiviteCatalogue(
           id: '', nom: '', poste: 'aucun', visibleService: true, articles: [],
           icone: '🍽️', couleur: '#607D8B',
         ),
@@ -150,7 +150,7 @@ class _VueCatalogueState extends ConsumerState<VueCatalogue> {
                   child: Text(
                     'Aucun résultat pour "$_query".',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5)),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5)),
                   ),
                 )
               else
@@ -207,7 +207,7 @@ class _CarteActivite extends StatelessWidget {
           // ── En-tête colorée ────────────────────────────────────────────
           Container(
             decoration: BoxDecoration(
-              color: accent.withOpacity(0.12),
+              color: accent.withValues(alpha: 0.12),
               borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
             ),
             padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
@@ -217,7 +217,7 @@ class _CarteActivite extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: accent.withOpacity(0.2),
+                  color: accent.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 alignment: Alignment.center,
@@ -235,7 +235,7 @@ class _CarteActivite extends StatelessWidget {
                       '${a.libellePoste} · '
                       '${a.visibleService ? 'serveuses' : 'comptoir uniquement'}',
                       style: theme.textTheme.bodySmall
-                          ?.copyWith(color: couleurs.onSurface.withOpacity(0.6)),
+                          ?.copyWith(color: couleurs.onSurface.withValues(alpha: 0.6)),
                     ),
                   ],
                 ),
@@ -441,7 +441,7 @@ class _PageActiviteState extends ConsumerState<PageActivite> {
                 width: 72,
                 height: 72,
                 decoration: BoxDecoration(
-                  color: accent.withOpacity(0.2),
+                  color: accent.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(18),
                 ),
                 alignment: Alignment.center,
@@ -506,7 +506,7 @@ class _PageActiviteState extends ConsumerState<PageActivite> {
                       height: 44,
                       decoration: BoxDecoration(
                         color: _icone == e
-                            ? accent.withOpacity(0.25)
+                            ? accent.withValues(alpha: 0.25)
                             : couleurs.surface,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
@@ -545,7 +545,7 @@ class _PageActiviteState extends ConsumerState<PageActivite> {
                           width: 2.5,
                         ),
                         boxShadow: _couleur == c
-                            ? [BoxShadow(color: _couleurHex(c).withOpacity(0.5), blurRadius: 6)]
+                            ? [BoxShadow(color: _couleurHex(c).withValues(alpha: 0.5), blurRadius: 6)]
                             : null,
                       ),
                       child: _couleur == c
@@ -630,7 +630,7 @@ class _PageArticleState extends ConsumerState<PageArticle> {
   bool _gererEntree(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     if (event.logicalKey != LogicalKeyboardKey.enter &&
-        event.logicalKey != LogicalKeyboardKey.numpadEnter) return false;
+        event.logicalKey != LogicalKeyboardKey.numpadEnter) { return false; }
     final maintenant = DateTime.now().millisecondsSinceEpoch;
     final intervalle = maintenant - _derniereEntree;
     _derniereEntree = maintenant;

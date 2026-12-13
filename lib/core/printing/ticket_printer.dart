@@ -232,19 +232,19 @@ abstract final class TicketPrinter {
         pw.Center(
           child: pw.Text(
             destination,
-            style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold),
+            style: const pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold),
           ),
         ),
         pw.SizedBox(height: 4),
         pw.Center(
           child: pw.Text(
             '--- #$numero ---',
-            style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
+            style: const pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
           ),
         ),
         pw.SizedBox(height: 4),
         if (table != null && table.isNotEmpty)
-          pw.Center(child: pw.Text('Table $table', style: pw.TextStyle(fontSize: 14))),
+          pw.Center(child: pw.Text('Table $table', style: const pw.TextStyle(fontSize: 14))),
         if (employe != null)
           pw.Center(child: pw.Text(employe, style: const pw.TextStyle(fontSize: 11))),
         pw.Center(
@@ -261,11 +261,11 @@ abstract final class TicketPrinter {
               children: [
                 pw.Expanded(
                   child: pw.Text(l.produit,
-                      style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                      style: const pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
                 ),
                 pw.Text(
                   'x${l.quantite}',
-                  style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold),
+                  style: const pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold),
                 ),
               ],
             ),
@@ -311,19 +311,19 @@ abstract final class TicketPrinter {
         pw.Center(
           child: pw.Text(
             destination,
-            style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold),
+            style: const pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold),
           ),
         ),
         pw.SizedBox(height: 4),
         pw.Center(
           child: pw.Text(
             '--- #$numero ---',
-            style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
+            style: const pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
           ),
         ),
         pw.SizedBox(height: 4),
         if (table != null && table.isNotEmpty)
-          pw.Center(child: pw.Text('Table $table', style: pw.TextStyle(fontSize: 14))),
+          pw.Center(child: pw.Text('Table $table', style: const pw.TextStyle(fontSize: 14))),
         if (employe != null)
           pw.Center(child: pw.Text(employe, style: const pw.TextStyle(fontSize: 11))),
         pw.Center(
@@ -341,11 +341,11 @@ abstract final class TicketPrinter {
               children: [
                 pw.Expanded(
                   child: pw.Text(l.produit.nom,
-                      style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                      style: const pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
                 ),
                 pw.Text(
                   'x${l.quantite}',
-                  style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold),
+                  style: const pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold),
                 ),
               ],
             ),
@@ -371,7 +371,7 @@ abstract final class TicketPrinter {
         // ── En-tête ──────────────────────────────────────────────────────────
         pw.Text(
           'LA CAPITALE',
-          style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
+          style: const pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
           textAlign: pw.TextAlign.center,
         ),
         pw.SizedBox(height: 2),
@@ -403,21 +403,21 @@ abstract final class TicketPrinter {
             pw.Expanded(
                 flex: 5,
                 child: pw.Text('Article',
-                    style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold))),
+                    style: const pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold))),
             pw.Container(
                 width: 18,
                 child: pw.Text('Qté',
-                    style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+                    style: const pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
                     textAlign: pw.TextAlign.center)),
             pw.Expanded(
                 flex: 3,
                 child: pw.Text('P.U.',
-                    style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+                    style: const pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
                     textAlign: pw.TextAlign.right)),
             pw.Expanded(
                 flex: 3,
                 child: pw.Text('Total',
-                    style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+                    style: const pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
                     textAlign: pw.TextAlign.right)),
           ],
         ),
@@ -456,9 +456,9 @@ abstract final class TicketPrinter {
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
             pw.Text('TOTAL',
-                style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+                style: const pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
             pw.Text(_fmt(total),
-                style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+                style: const pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
           ],
         ),
         pw.SizedBox(height: 2),
@@ -491,7 +491,7 @@ abstract final class TicketPrinter {
         // ── En-tête ──────────────────────────────────────────────────────────
         pw.Text(
           'LA CAPITALE',
-          style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
+          style: const pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
           textAlign: pw.TextAlign.center,
         ),
         pw.SizedBox(height: 2),
@@ -523,21 +523,21 @@ abstract final class TicketPrinter {
             pw.Expanded(
                 flex: 5,
                 child: pw.Text('Article',
-                    style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold))),
+                    style: const pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold))),
             pw.Container(
                 width: 18,
                 child: pw.Text('Qté',
-                    style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+                    style: const pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
                     textAlign: pw.TextAlign.center)),
             pw.Expanded(
                 flex: 3,
                 child: pw.Text('P.U.',
-                    style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+                    style: const pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
                     textAlign: pw.TextAlign.right)),
             pw.Expanded(
                 flex: 3,
                 child: pw.Text('Total',
-                    style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+                    style: const pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
                     textAlign: pw.TextAlign.right)),
           ],
         ),
@@ -578,9 +578,9 @@ abstract final class TicketPrinter {
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
             pw.Text('TOTAL',
-                style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+                style: const pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
             pw.Text(_fmt(total),
-                style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+                style: const pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
           ],
         ),
         pw.SizedBox(height: 2),

@@ -147,7 +147,9 @@ class _DialogueImprimanteState extends ConsumerState<_DialogueImprimante> {
                           dense: true,
                           leading: Radio<String>(
                             value: p.url,
+                            // ignore: deprecated_member_use
                             groupValue: selectionnee?.url,
+                            // ignore: deprecated_member_use
                             onChanged: (_) =>
                                 ref.read(imprimanteProvider.notifier).selectionner(p),
                           ),
@@ -158,7 +160,7 @@ class _DialogueImprimanteState extends ConsumerState<_DialogueImprimante> {
                                   style: const TextStyle(fontSize: 12))
                               : null,
                           trailing: p.isDefault
-                              ? Tooltip(
+                              ? const Tooltip(
                                   message: 'Imprimante par défaut du système',
                                   child: Icon(Icons.star_outline,
                                       size: 16, color: Neon.ambre),
