@@ -16,38 +16,73 @@ import 'package:resto_manager/shared/domain/statut_commande.dart';
 import 'package:resto_manager/shared/domain/type_commande.dart';
 import '../controllers/prise_commande_providers.dart';
 
-/// Suivi des commandes du jour de la serveuse (actualisé automatiquement).
+/// Suivi des commandes récentes de la serveuse (fenêtre 48h par défaut).
 class MesCommandesVue extends ConsumerWidget {
   const MesCommandesVue({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final commandes = ref.watch(mesCommandesProvider);
+    final fenetre = ref.watch(fenetreCommandesProvider);
 
-    Widget message(String texte) => ListView(
+    Widget messageVide() => ListView(
           children: [
             Padding(
               padding: const EdgeInsets.all(32),
-              child: Text(texte, textAlign: TextAlign.center),
+              child: Text(fenetre.messagevide, textAlign: TextAlign.center),
             ),
           ],
         );
 
     return RefreshIndicator(
       onRefresh: () => ref.refresh(mesCommandesProvider.future),
-      child: commandes.when(
-        skipLoadingOnReload: true,
-        skipLoadingOnRefresh: true,
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => message('$e\nTirez vers le bas pour réessayer.'),
-        data: (liste) => liste.isEmpty
-            ? message("Aucune commande aujourd'hui.")
-            : ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                itemCount: liste.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
-                itemBuilder: (_, i) => _CarteCommande(liste[i]),
-              ),
+      child: Column(
+        children: [
+          // ── Sélecteur de période ──────────────────────────────────────────
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              children: [
+                for (final f in FenetreCommandes.values)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      showCheckmark: false,
+                      label: Text(f.libelle),
+                      selected: fenetre == f,
+                      onSelected: (_) =>
+                          ref.read(fenetreCommandesProvider.notifier).state = f,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          // ── Liste des commandes ───────────────────────────────────────────
+          Expanded(
+            child: commandes.when(
+              skipLoadingOnReload: true,
+              skipLoadingOnRefresh: true,
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => ListView(children: [
+                Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Text('$e\nTirez vers le bas pour réessayer.',
+                      textAlign: TextAlign.center),
+                ),
+              ]),
+              data: (liste) => liste.isEmpty
+                  ? messageVide()
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                      itemCount: liste.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (_, i) => _CarteCommande(liste[i]),
+                    ),
+            ),
+          ),
+        ],
       ),
     );
   }

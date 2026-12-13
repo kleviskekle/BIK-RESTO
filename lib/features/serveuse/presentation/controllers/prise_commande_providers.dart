@@ -21,12 +21,45 @@ final produitsProvider = FutureProvider.autoDispose<List<Produit>>(
   (ref) => ref.watch(commandeRepositoryProvider).listerProduits(),
 );
 
-/// Commandes du jour de l'employé (rafraîchies par [synchroServeuseProvider]).
-final mesCommandesProvider = FutureProvider.autoDispose<List<CommandeResume>>(
-  (ref) => ref.watch(commandeRepositoryProvider).mesCommandesDuJour(),
+/// Fenêtre temporelle pour l'affichage des commandes.
+/// 0 = depuis minuit local, sinon fenêtre glissante en heures.
+enum FenetreCommandes {
+  h48(libelle: '48h', heures: 48),
+  aujourdhui(libelle: "Auj.", heures: 0),
+  h72(libelle: '72h', heures: 72),
+  j7(libelle: '7j', heures: 168);
+
+  const FenetreCommandes({required this.libelle, required this.heures});
+  final String libelle;
+  final int heures;
+
+  String get titreVentes => switch (this) {
+        FenetreCommandes.h48 => 'Mes ventes (48h)',
+        FenetreCommandes.aujourdhui => 'Mes ventes du jour',
+        FenetreCommandes.h72 => 'Mes ventes (72h)',
+        FenetreCommandes.j7 => 'Mes ventes (7j)',
+      };
+
+  String get messagevide => switch (this) {
+        FenetreCommandes.aujourdhui => "Aucune commande aujourd'hui.",
+        _ => 'Aucune commande sur cette période.',
+      };
+}
+
+/// Période sélectionnée par la serveuse — persist le temps de la session.
+final fenetreCommandesProvider = StateProvider<FenetreCommandes>(
+  (ref) => FenetreCommandes.h48,
 );
 
-/// Compteur « Mes ventes du jour », dérivé de ses commandes.
+/// Commandes de la fenêtre active (rafraîchies par [synchroServeuseProvider]).
+final mesCommandesProvider = FutureProvider.autoDispose<List<CommandeResume>>(
+  (ref) {
+    final heures = ref.watch(fenetreCommandesProvider).heures;
+    return ref.watch(commandeRepositoryProvider).mesCommandesDuJour(heures: heures);
+  },
+);
+
+/// Compteur « Mes ventes », dérivé de ses commandes.
 final mesVentesProvider = Provider.autoDispose<MesVentes?>((ref) {
   final commandes = ref.watch(mesCommandesProvider).valueOrNull;
   return commandes == null ? null : MesVentes.depuis(commandes);

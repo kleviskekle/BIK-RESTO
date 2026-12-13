@@ -47,8 +47,8 @@ class CommandeRepositoryImpl implements CommandeRepository {
       });
 
   @override
-  Future<List<CommandeResume>> mesCommandesDuJour() => executerRequete(() async {
-        final lignes = await _remote.mesCommandesDuJour();
+  Future<List<CommandeResume>> mesCommandesDuJour({int heures = 48}) => executerRequete(() async {
+        final lignes = await _remote.mesCommandesDuJour(heures: heures);
         return lignes.map(CommandeModel.resumeDepuisJson).toList();
       });
 

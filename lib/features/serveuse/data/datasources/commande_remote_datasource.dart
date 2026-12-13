@@ -32,8 +32,11 @@ class CommandeRemoteDataSource {
     return Map<String, dynamic>.from(resultat as Map);
   }
 
-  Future<List<Map<String, dynamic>>> mesCommandesDuJour() async {
-    final lignes = await _client.rpc('mes_commandes_du_jour') as List<dynamic>;
+  Future<List<Map<String, dynamic>>> mesCommandesDuJour({int heures = 48}) async {
+    final lignes = await _client.rpc(
+      'mes_commandes_du_jour',
+      params: {'p_heures': heures},
+    ) as List<dynamic>;
     return lignes.cast<Map<String, dynamic>>();
   }
 

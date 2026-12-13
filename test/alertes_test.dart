@@ -105,7 +105,7 @@ class _RepoServeuse implements CommandeRepository {
   Future<CommandeCreee> envoyerCommande(Panier panier, {ModePaiement? modePaiement}) async =>
       const CommandeCreee(id: 'x', numero: 1, total: 0);
   @override
-  Future<List<CommandeResume>> mesCommandesDuJour() async => [
+  Future<List<CommandeResume>> mesCommandesDuJour({int heures = 48}) async => [
         for (final e in cuisine.statuts.entries)
           CommandeResume(
             id: e.key,

@@ -55,7 +55,7 @@ class BandeauMesVentes extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Mes ventes du jour',
+                              ref.watch(fenetreCommandesProvider).titreVentes,
                               style: TextStyle(
                                   fontSize: 12, fontWeight: FontWeight.w500, color: couleurs.onSurfaceVariant),
                             ),

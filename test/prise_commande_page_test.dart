@@ -105,7 +105,7 @@ class _FauxRepo implements CommandeRepository {
   }
 
   @override
-  Future<List<CommandeResume>> mesCommandesDuJour() async => [
+  Future<List<CommandeResume>> mesCommandesDuJour({int heures = 48}) async => [
         for (final p in envoyes)
           CommandeResume(
             id: p.idCommande,

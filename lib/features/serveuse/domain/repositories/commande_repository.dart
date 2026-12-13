@@ -15,7 +15,7 @@ abstract interface class CommandeRepository {
   /// par le serveur, sans passage en préparation) ; ignoré pour les autres rôles.
   Future<CommandeCreee> envoyerCommande(Panier panier, {ModePaiement? modePaiement});
 
-  Future<List<CommandeResume>> mesCommandesDuJour();
+  Future<List<CommandeResume>> mesCommandesDuJour({int heures = 48});
 
   /// La serveuse confirme avoir récupéré une commande prête : le montant est
   /// en même temps enregistré comme encaissé (fonds reçus, [mode]).
