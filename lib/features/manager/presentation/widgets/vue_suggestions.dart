@@ -8,6 +8,7 @@ import '../../../../core/utils/fcfa.dart';
 import '../../domain/entities/catalogue_entities.dart';
 import '../../domain/entities/suggestion_manager_entities.dart';
 import '../controllers/manager_providers.dart';
+import '../../../serveuse/presentation/widgets/vue_top_suggestions.dart';
 
 class VueSuggestions extends ConsumerStatefulWidget {
   const VueSuggestions({super.key});
@@ -23,7 +24,7 @@ class _VueSuggestionsState extends ConsumerState<VueSuggestions>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
+    _tabs = TabController(length: 3, vsync: this);
   }
 
   @override
@@ -44,6 +45,7 @@ class _VueSuggestionsState extends ConsumerState<VueSuggestions>
           tabs: const [
             Tab(text: 'Règles & Commissions'),
             Tab(text: 'Performances'),
+            Tab(text: 'Top Produits'),
           ],
         ),
         Expanded(
@@ -52,6 +54,7 @@ class _VueSuggestionsState extends ConsumerState<VueSuggestions>
             children: const [
               _OngletRegles(),
               _OngletPerformances(),
+              VueTopSuggestions(),
             ],
           ),
         ),

@@ -443,6 +443,31 @@ class ManagerRepositoryImpl implements ManagerRepository {
   Future<StatsSuggestions> statsSuggestions() =>
       executerRequete(() async => _statsMap(_objet(await _rpc('stats_suggestions_manager'))));
 
+  @override
+  Future<List<TopProduitSuggestion>> topProduitsSuggestions({String critere = 'conversion'}) =>
+      executerRequete(() async {
+        final lignes = await _client.rpc(
+          'top_produits_suggestions',
+          params: {'p_critere': critere},
+        ) as List<dynamic>;
+        return lignes.cast<Map<String, dynamic>>().map(_topProduit).toList();
+      });
+
+  static TopProduitSuggestion _topProduit(Map<String, dynamic> m) =>
+      TopProduitSuggestion(
+        produitId:               m['produit_id'] as String,
+        nom:                     m['nom'] as String,
+        activiteNom:             m['activite_nom'] as String,
+        prix:                    (m['prix'] as num).toInt(),
+        imageUrl:                m['image_url'] as String?,
+        nbAffiches:              (m['nb_affiches'] as num).toInt(),
+        nbAcceptes:              (m['nb_acceptes'] as num).toInt(),
+        tauxConversionPercent:   (m['taux_conversion_percent'] as num).toInt(),
+        commissionTotalCfa:      (m['commission_total_cfa'] as num).toInt(),
+        commissionMoyCfa:        (m['commission_moy_cfa'] as num).toInt(),
+        accroche:                (m['accroche'] as String?) ?? '',
+      );
+
   static SuggestionRegle _regle(Map<String, dynamic> m) => SuggestionRegle(
         id:                       m['id'] as String,
         produitDeclencheurId:     m['produit_declencheur_id'] as String?,

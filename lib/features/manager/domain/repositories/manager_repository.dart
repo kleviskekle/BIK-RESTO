@@ -206,4 +206,8 @@ abstract interface class ManagerRepository {
   Future<void> supprimerSuggestionRegle(String id);
 
   Future<StatsSuggestions> statsSuggestions();
+
+  /// Produits classés par taux de conversion, commission ou volume (30 j).
+  /// [critere] : 'conversion' | 'commission' | 'ventes'
+  Future<List<TopProduitSuggestion>> topProduitsSuggestions({String critere = 'conversion'});
 }

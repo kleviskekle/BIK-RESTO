@@ -105,6 +105,42 @@ class StatsSuggestions extends Equatable {
       ];
 }
 
+/// Produit à fort taux — retourné par [top_produits_suggestions].
+class TopProduitSuggestion extends Equatable {
+  const TopProduitSuggestion({
+    required this.produitId,
+    required this.nom,
+    required this.activiteNom,
+    required this.prix,
+    this.imageUrl,
+    required this.nbAffiches,
+    required this.nbAcceptes,
+    required this.tauxConversionPercent,
+    required this.commissionTotalCfa,
+    required this.commissionMoyCfa,
+    required this.accroche,
+  });
+
+  final String produitId;
+  final String nom;
+  final String activiteNom;
+  final int prix;
+  final String? imageUrl;
+  final int nbAffiches;
+  final int nbAcceptes;
+  final int tauxConversionPercent;
+  final int commissionTotalCfa;
+  final int commissionMoyCfa;
+  final String accroche;
+
+  bool get aCommission => commissionMoyCfa > 0;
+
+  @override
+  List<Object?> get props => [produitId, nom, activiteNom, prix,
+        nbAffiches, nbAcceptes, tauxConversionPercent,
+        commissionTotalCfa, commissionMoyCfa];
+}
+
 class FicheSuggestionRegle {
   const FicheSuggestionRegle({
     this.id,

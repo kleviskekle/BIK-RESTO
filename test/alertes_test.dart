@@ -297,6 +297,8 @@ class _RepoManager implements ManagerRepository {
         commissionsCrediteesCfa: 0,
         topPerformers: [],
       );
+  @override
+  Future<List<TopProduitSuggestion>> topProduitsSuggestions({String critere = 'conversion'}) async => [];
 }
 
 /// Laisse passer le regroupement des événements (300-400 ms) et le rechargement.

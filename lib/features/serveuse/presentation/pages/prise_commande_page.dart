@@ -35,6 +35,7 @@ import '../widgets/choix_type_commande.dart';
 import '../widgets/validation_commande_sheet.dart';
 import '../widgets/verrou_recuperation.dart';
 import '../widgets/vue_mes_taches_serveuse.dart';
+import '../widgets/vue_top_suggestions.dart';
 import '../../../taches/presentation/taches_providers.dart';
 
 /// Interface 1 — Mobile serveuses : prise de commande ultra-rapide.
@@ -209,14 +210,15 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
       child: AmbianceRole(
       ambiance: role == RoleEmploye.brochettier ? Ambiance.grill : Ambiance.serveuse,
       child: EcranModule(
-        titre: _onglet == 0
-            ? switch (role) {
-                // Nom de l'établissement (profil choisi à la configuration de l'appareil).
+        titre: switch (_onglet) {
+          0 => switch (role) {
                 RoleEmploye.serveuse => session is EmployeConnecte ? session.restaurant.nom : 'Nouvelle commande',
                 RoleEmploye.brochettier => 'Vente Brochettes',
                 _ => 'Vente au comptoir',
-              }
-            : 'Mes commandes',
+              },
+          1 => 'Mes commandes',
+          _ => 'Top recommandations',
+        },
         actions: [
           const BoutonWallet(),
           Badge.count(
@@ -246,8 +248,30 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
         ],
         corps: Column(
           children: [
-            BandeauMesVentes(onTap: _onglet == 0 ? () => setState(() => _onglet = 1) : null),
-            Expanded(child: _onglet == 0 ? const _PanneauCommande() : const MesCommandesVue()),
+            if (_onglet != 2)
+              BandeauMesVentes(onTap: _onglet == 0 ? () => setState(() => _onglet = 1) : null),
+            Expanded(
+              child: switch (_onglet) {
+                0 => const _PanneauCommande(),
+                1 => const MesCommandesVue(),
+                _ => VueTopSuggestions(
+                    onAjouter: (produitId) {
+                      final produits = ref.read(produitsProvider).valueOrNull ?? [];
+                      final p = produits.where((p) => p.id == produitId).firstOrNull;
+                      if (p != null && p.disponible) {
+                        ref.read(panierProvider.notifier).ajouter(p);
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(SnackBar(
+                            content: Text('${p.nom} ajouté au panier'),
+                            duration: const Duration(seconds: 2),
+                          ));
+                        setState(() => _onglet = 0);
+                      }
+                    },
+                  ),
+              },
+            ),
           ],
         ),
         // Navigation épurée : fond blanc, fine ligne de séparation en haut.
@@ -273,6 +297,11 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
                 icon: Icon(Icons.receipt_long_outlined),
                 selectedIcon: _IconeActive(Icons.receipt_long),
                 label: 'Mes commandes',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.emoji_events_outlined),
+                selectedIcon: _IconeActive(Icons.emoji_events),
+                label: 'Top',
               ),
             ],
           ),

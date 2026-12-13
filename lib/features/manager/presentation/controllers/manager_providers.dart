@@ -37,6 +37,17 @@ final commandesManagerProvider = FutureProvider.autoDispose<List<CommandeManager
   (ref) => ref.watch(managerRepositoryProvider).commandes(),
 );
 
+/// Critère de tri du Top produits : 'conversion' | 'commission' | 'ventes'.
+final critereTopProduitsProvider = StateProvider<String>((ref) => 'conversion');
+
+/// Classement des produits à fort taux (30 jours).
+final topProduitsSuggestionsProvider = FutureProvider.autoDispose<List<TopProduitSuggestion>>(
+  (ref) {
+    final critere = ref.watch(critereTopProduitsProvider);
+    return ref.watch(managerRepositoryProvider).topProduitsSuggestions(critere: critere);
+  },
+);
+
 final remisesCaisseProvider = FutureProvider.autoDispose<List<RemiseCaisseManager>>(
   (ref) => ref.watch(managerRepositoryProvider).listeRemisesCaisse(),
 );
