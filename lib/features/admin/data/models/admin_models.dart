@@ -31,6 +31,7 @@ abstract final class AdminModels {
         ca: _fcfa(j['ca']),
         caPrecedent: _fcfa(j['ca_precedent']),
         charges: _fcfa(j['charges']),
+        chargesPrecedent: _fcfa(j['charges_precedent']),
         chargesNonAffectees: _fcfa(j['charges_non_affectees']),
         activites: [
           for (final a in _liste(j['activites']))
@@ -43,6 +44,8 @@ abstract final class AdminModels {
             ),
         ],
         parJour: _points(j['par_jour'], 'ca'),
+        debutComp: _date(j['debut_comp']),
+        finComp: _date(j['fin_comp']),
       );
 
   static Charge charge(Map<String, dynamic> j) => Charge(

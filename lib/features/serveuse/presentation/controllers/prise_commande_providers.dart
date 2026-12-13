@@ -12,6 +12,7 @@ import '../../domain/entities/commande.dart';
 import '../../domain/entities/panier.dart';
 import '../../domain/entities/produit.dart';
 import 'package:resto_manager/shared/domain/type_commande.dart';
+import 'suggestion_providers.dart';
 
 const _uuid = Uuid();
 
@@ -68,7 +69,21 @@ class PanierController extends AutoDisposeNotifier<Panier> {
   @override
   Panier build() => Panier(idCommande: _uuid.v4());
 
-  void ajouter(Produit produit) => state = state.ajouter(produit);
+  /// Ajoute un produit et déclenche le calcul de suggestion connexe.
+  /// La suggestion ne se déclenche qu'une seule fois par commande.
+  void ajouter(Produit produit) {
+    state = state.ajouter(produit);
+    if (ref.read(suggestionAutoriseeProvider)) {
+      final ids = state.lignes.map((l) => l.produit.id).toList();
+      ref.read(suggestionTriggerProvider.notifier).state = ids;
+    }
+  }
+
+  /// Ajoute un produit suggéré sans déclencher de nouvelle suggestion
+  /// (évite la cascade de popups après acceptation).
+  void ajouterSuggere(Produit produit) {
+    state = state.ajouter(produit);
+  }
 
   void retirer(String produitId) => state = state.retirer(produitId);
 
@@ -76,7 +91,12 @@ class PanierController extends AutoDisposeNotifier<Panier> {
 
   void changerType(TypeCommande type) => state = state.avecType(type);
 
-  void vider() => state = state.suivant(_uuid.v4());
+  void vider() {
+    state = state.suivant(_uuid.v4());
+    ref.read(suggestionTriggerProvider.notifier).state = const [];
+    // Réautorise la suggestion pour la prochaine commande
+    ref.read(suggestionAutoriseeProvider.notifier).state = true;
+  }
 
   /// Envoie la commande puis prépare un panier vide. En cas d'échec, le
   /// panier (et son identifiant) est conservé pour pouvoir renvoyer.

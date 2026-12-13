@@ -10,15 +10,24 @@ final etablissementsProvider = FutureProvider.autoDispose<List<Etablissement>>(
 /// Établissement filtré (null = tous, vue consolidée).
 final filtreEtablissementProvider = StateProvider.autoDispose<String?>((ref) => null);
 
-/// Période d'analyse de la performance, en jours (7, 30 ou 90).
-final periodeProvider = StateProvider.autoDispose<int>((ref) => 30);
+/// Configuration de la période d'analyse de la performance.
+final configPeriodeProvider = StateProvider.autoDispose<ConfigPeriode>(
+  (ref) => ConfigPeriode.jours(30, libelle: '1 mois'),
+);
 
 /// Part de la capacité d'épargne à mettre de côté (%).
 final tauxEpargneProvider = StateProvider.autoDispose<int>((ref) => 30);
 
-final performanceProvider = FutureProvider.autoDispose<Performance>((ref) => ref
-    .watch(adminRepositoryProvider)
-    .performance(ref.watch(filtreEtablissementProvider), ref.watch(periodeProvider)));
+final performanceProvider = FutureProvider.autoDispose<Performance>((ref) {
+  final config = ref.watch(configPeriodeProvider);
+  return ref.watch(adminRepositoryProvider).performancePlage(
+    ref.watch(filtreEtablissementProvider),
+    config.debut,
+    config.fin,
+    debutComp: config.debutComp,
+    finComp: config.finComp,
+  );
+});
 
 final previsionsProvider = FutureProvider.autoDispose<Previsions>(
   (ref) => ref.watch(adminRepositoryProvider).previsions(ref.watch(filtreEtablissementProvider)),

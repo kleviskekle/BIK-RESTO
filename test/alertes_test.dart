@@ -22,6 +22,7 @@ import 'package:resto_manager/features/manager/domain/entities/catalogue_entitie
 import 'package:resto_manager/features/manager/domain/entities/alertes_entities.dart';
 import 'package:resto_manager/features/manager/domain/entities/manager_entities.dart';
 import 'package:resto_manager/features/manager/domain/entities/rapport_entities.dart';
+import 'package:resto_manager/features/manager/domain/entities/suggestion_manager_entities.dart';
 import 'package:resto_manager/features/manager/domain/entities/ventes_entities.dart';
 import 'package:resto_manager/features/manager/domain/repositories/manager_repository.dart';
 import 'package:resto_manager/features/manager/presentation/pages/tableau_bord_manager_page.dart';
@@ -280,6 +281,22 @@ class _RepoManager implements ManagerRepository {
   Future<void> modifierCategorieAchat({required String id, required String nom, required String emoji}) async {}
   @override
   Future<List<PeriodeVentes>> ventesHistorique(String granularite, {int? annee}) async => const [];
+  @override
+  Future<List<SuppressionAchat>> listeSuppressionsAchats() async => const [];
+  @override
+  Future<List<SuggestionRegle>> listerSuggestionRegles() async => const [];
+  @override
+  Future<String> enregistrerSuggestionRegle(FicheSuggestionRegle fiche) async => '';
+  @override
+  Future<void> supprimerSuggestionRegle(String id) async {}
+  @override
+  Future<StatsSuggestions> statsSuggestions() async => const StatsSuggestions(
+        nbSuggestions: 0,
+        totalVentesCfa: 0,
+        totalCommissionsCfa: 0,
+        commissionsCrediteesCfa: 0,
+        topPerformers: [],
+      );
 }
 
 /// Laisse passer le regroupement des événements (300-400 ms) et le rechargement.

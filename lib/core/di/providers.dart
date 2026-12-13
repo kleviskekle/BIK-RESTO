@@ -15,8 +15,11 @@ import '../../features/cuisine/domain/repositories/cuisine_repository.dart';
 import '../../features/manager/data/repositories/manager_repository_impl.dart';
 import '../../features/manager/domain/repositories/manager_repository.dart';
 import '../../features/serveuse/data/datasources/commande_remote_datasource.dart';
+import '../../features/serveuse/data/datasources/suggestion_remote_datasource.dart';
 import '../../features/serveuse/data/repositories/commande_repository_impl.dart';
+import '../../features/serveuse/data/repositories/suggestion_repository_impl.dart';
 import '../../features/serveuse/domain/repositories/commande_repository.dart';
+import '../../features/serveuse/domain/repositories/suggestion_repository.dart';
 
 /// Injection de dépendances : un provider par brique technique.
 /// Les tests peuvent surcharger n'importe lequel via `ProviderScope(overrides:)`.
@@ -47,6 +50,12 @@ final adminRepositoryProvider = Provider<AdminRepository>(
 
 final managerRepositoryProvider = Provider<ManagerRepository>(
   (ref) => ManagerRepositoryImpl(ref.watch(supabaseClientProvider)),
+);
+
+final suggestionRepositoryProvider = Provider<SuggestionRepository>(
+  (ref) => SuggestionRepositoryImpl(
+    SuggestionRemoteDataSource(ref.watch(supabaseClientProvider)),
+  ),
 );
 
 final cuisineRepositoryProvider = Provider<CuisineRepository>(

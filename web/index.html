@@ -89,6 +89,31 @@
   <script src="flutter_bootstrap.js" async></script>
 
   <script>
+    // Installation PWA : conserver l'invite jusqu'au clic explicite de l'utilisateur.
+    var _bikInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', function (event) {
+      event.preventDefault();
+      _bikInstallPrompt = event;
+    });
+
+    window.bikInstallPwa = async function () {
+      if (!_bikInstallPrompt) return false;
+      var prompt = _bikInstallPrompt;
+      _bikInstallPrompt = null;
+      await prompt.prompt();
+      var choix = await prompt.userChoice;
+      return choix.outcome === 'accepted';
+    };
+
+    window.bikDownloadAndroidApk = function () {
+      var lien = document.createElement('a');
+      lien.href = '/downloads/bik-resto.apk';
+      lien.download = 'BIK-Resto.apk';
+      document.body.appendChild(lien);
+      lien.click();
+      lien.remove();
+    };
+
     // ── Service Worker PWA ────────────────────────────────────────────────────
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {

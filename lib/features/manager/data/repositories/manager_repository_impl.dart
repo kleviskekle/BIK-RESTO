@@ -19,6 +19,7 @@ import '../../domain/entities/catalogue_entities.dart';
 import '../../domain/entities/charges_fixes_entities.dart';
 import '../../domain/entities/manager_entities.dart';
 import '../../domain/entities/rapport_entities.dart';
+import '../../domain/entities/suggestion_manager_entities.dart';
 import '../../domain/entities/ventes_entities.dart';
 import '../../domain/repositories/manager_repository.dart';
 import '../models/manager_models.dart';
@@ -407,4 +408,74 @@ class ManagerRepositoryImpl implements ManagerRepository {
             'p_granularite': granularite,
             if (annee != null) 'p_annee': annee,
           })).map(ManagerModels.periodeVentes).toList());
+
+  // --- Module Suggestions ---
+
+  @override
+  Future<List<SuggestionRegle>> listerSuggestionRegles() =>
+      executerRequete(() async {
+        final raw = await _rpc('lister_suggestion_regles');
+        return (raw as List<dynamic>).cast<Map<String, dynamic>>().map(_regle).toList();
+      });
+
+  @override
+  Future<String> enregistrerSuggestionRegle(FicheSuggestionRegle fiche) =>
+      executerRequete(() async {
+        final r = await _rpc('enregistrer_suggestion_regle', {
+          'p_id':                       fiche.id,
+          'p_produit_declencheur_id':   fiche.produitDeclencheurId,
+          'p_activite_declencheur_id':  fiche.activiteDeclencheurId,
+          'p_produit_suggere_id':       fiche.produitSuggereId,
+          'p_libelle':                  fiche.libelle,
+          'p_commission_percent':       fiche.commissionPercent,
+          'p_commission_montant_cfa':   fiche.commissionMontantCfa,
+          'p_priorite':                 fiche.priorite,
+          'p_actif':                    fiche.actif,
+        });
+        return r as String;
+      });
+
+  @override
+  Future<void> supprimerSuggestionRegle(String id) =>
+      executerRequete(() => _rpc('supprimer_suggestion_regle', {'p_id': id}));
+
+  @override
+  Future<StatsSuggestions> statsSuggestions() =>
+      executerRequete(() async => _statsMap(_objet(await _rpc('stats_suggestions_manager'))));
+
+  static SuggestionRegle _regle(Map<String, dynamic> m) => SuggestionRegle(
+        id:                       m['id'] as String,
+        produitDeclencheurId:     m['produit_declencheur_id'] as String?,
+        produitDeclencheurNom:    m['produit_declencheur_nom'] as String?,
+        activiteDeclencheurId:    m['activite_declencheur_id'] as String?,
+        activiteDeclencheurNom:   m['activite_declencheur_nom'] as String?,
+        produitSuggereId:         m['produit_suggere_id'] as String,
+        produitSuggereNom:        m['produit_suggere_nom'] as String,
+        produitSuggerePrix:       (m['produit_suggere_prix'] as num).toInt(),
+        libelle:                  (m['libelle'] as String?) ?? '',
+        commissionPercent:        (m['commission_percent'] as num).toDouble(),
+        commissionMontantCfa:     (m['commission_montant_cfa'] as num).toInt(),
+        priorite:                 (m['priorite'] as num).toInt(),
+        actif:                    m['actif'] as bool,
+        creeLe:                   DateTime.parse(m['cree_le'] as String),
+      );
+
+  static StatsSuggestions _statsMap(Map<String, dynamic> m) => StatsSuggestions(
+        nbSuggestions:            (m['nb_suggestions'] as num).toInt(),
+        totalVentesCfa:           (m['total_ventes_cfa'] as num).toInt(),
+        totalCommissionsCfa:      (m['total_commissions_cfa'] as num).toInt(),
+        commissionsCrediteesCfa:  (m['commissions_creditees_cfa'] as num).toInt(),
+        nbAffiches:               (m['nb_affiches'] as num? ?? 0).toInt(),
+        tauxConversionPercent:    (m['taux_conversion_percent'] as num? ?? 0).toInt(),
+        topPerformers: ((m['top_performers'] as List?) ?? [])
+            .cast<Map<String, dynamic>>()
+            .map((e) => PerformanceSuggestion(
+                  employeId:      e['employe_id'] as String,
+                  employeNom:     e['employe_nom'] as String,
+                  nbVentes:       (e['nb_ventes'] as num).toInt(),
+                  ventesCfa:      (e['ventes_cfa'] as num).toInt(),
+                  commissionsCfa: (e['commissions_cfa'] as num).toInt(),
+                ))
+            .toList(),
+      );
 }

@@ -4,24 +4,43 @@ import '../../../../core/utils/dates.dart';
 import '../../../../core/utils/fcfa.dart';
 import '../../domain/entities/admin_entities.dart';
 
-/// Histogramme d'une seule série (montant par jour), une seule teinte.
-/// Marques fines à bout arrondi, 2 px d'espace, infobulle par barre,
-/// libellés en couleur de texte, grille discrète.
+String _tooltipPoint(PointJour p, String granularite) {
+  final val = Fcfa.formater(p.montant);
+  return switch (granularite) {
+    'semaine' => "Sem. ${Dates.jourMois(p.jour)} : $val",
+    'mois' => "${Dates.moisAnnee(p.jour)} : $val",
+    'trimestre' => "${Dates.trimestre(p.jour)} : $val",
+    _ => "${Dates.complet(p.jour)} : $val",
+  };
+}
+
+String _labelAxe(DateTime d, String granularite) => switch (granularite) {
+      'mois' || 'trimestre' => Dates.moisAnnee(d),
+      _ => Dates.jourMois(d),
+    };
+
+/// Histogramme d’une seule série, une seule teinte.
+/// Supporte plusieurs granularités : jour, semaine, mois, trimestre.
 class BarresJours extends StatelessWidget {
   const BarresJours({
     super.key,
     required this.points,
     this.hauteur = 180,
-    this.libelleSerie = 'Chiffre d’affaires',
+    this.libelleSerie = "Chiffre d'affaires",
     this.etiquettesSemaine = false,
+    this.granularite = "jour",
   });
 
   final List<PointJour> points;
   final double hauteur;
   final String libelleSerie;
 
-  /// Libellés « lun. 29 » sous chaque barre (séries courtes).
+  /// Libellés « lun. 29 » sous chaque barre (séries courtes ≤ 7 j).
   final bool etiquettesSemaine;
+
+  /// Granularité pour les infobulles et les étiquettes d’axe.
+  /// Valeurs : "jour" | ‘semaine’ | ‘mois’ | ‘trimestre’
+  final String granularite;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +52,7 @@ class BarresJours extends StatelessWidget {
     if (points.isEmpty) return const SizedBox.shrink();
 
     return Semantics(
-      label: '$libelleSerie par jour, maximum ${Fcfa.formater(max)}',
+      label: '$libelleSerie, maximum ${Fcfa.formater(max)}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -54,7 +73,7 @@ class BarresJours extends StatelessWidget {
                   for (final p in points)
                     Expanded(
                       child: Tooltip(
-                        message: '${Dates.complet(p.jour)} : ${Fcfa.formater(p.montant)}',
+                        message: _tooltipPoint(p, granularite),
                         child: Container(
                           // Zone de survol sur toute la hauteur, plus grande que la barre
                           color: Colors.transparent,
@@ -90,9 +109,9 @@ class BarresJours extends StatelessWidget {
           else
             Row(
               children: [
-                Text(Dates.jourMois(points.first.jour), style: texteDiscret),
+                Text(_labelAxe(points.first.jour, granularite), style: texteDiscret),
                 const Spacer(),
-                Text(Dates.jourMois(points.last.jour), style: texteDiscret),
+                Text(_labelAxe(points.last.jour, granularite), style: texteDiscret),
               ],
             ),
         ],

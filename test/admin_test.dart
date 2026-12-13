@@ -105,6 +105,15 @@ class _FauxRepo implements AdminRepository {
   Future<Performance> performance(String? restaurantId, int jours) async => AdminModels.performance(_perf);
 
   @override
+  Future<Performance> performancePlage(
+    String? restaurantId,
+    DateTime debut,
+    DateTime fin, {
+    DateTime? debutComp,
+    DateTime? finComp,
+  }) async => AdminModels.performance(_perf);
+
+  @override
   Future<Previsions> previsions(String? restaurantId) async => AdminModels.previsions(_prev);
 
   @override

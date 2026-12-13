@@ -22,6 +22,10 @@ import '../../domain/entities/commande.dart';
 import '../../domain/entities/panier.dart';
 import '../../domain/entities/produit.dart';
 import '../controllers/prise_commande_providers.dart';
+import '../controllers/suggestion_providers.dart';
+import '../../domain/entities/suggestion.dart';
+import '../widgets/popup_suggestion.dart';
+import '../widgets/vue_wallet.dart';
 import '../widgets/bandeau_mes_ventes.dart';
 import '../widgets/barre_panier.dart';
 import '../widgets/detail_panier_sheet.dart';
@@ -44,6 +48,91 @@ class PriseCommandePage extends ConsumerStatefulWidget {
 class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
   int _onglet = 0;
   final _detecteur = DetecteurTransitions();
+  bool _suggestionEnCours = false;
+
+  /// Affiche le popup de suggestion plein écran (1 fois par commande, anti-spam).
+  void _afficherSuggestion(SuggestionProduit suggestion) async {
+    if (_suggestionEnCours || !mounted) return;
+    _suggestionEnCours = true;
+    // Bloquer toute nouvelle suggestion pour cette commande.
+    ref.read(suggestionAutoriseeProvider.notifier).state = false;
+    // Vider le trigger pour annuler d'éventuels calculs concurrents.
+    ref.read(suggestionTriggerProvider.notifier).state = const [];
+    // Incrémenter le compteur de vues (rotation anti-lassitude : skip après 3×).
+    final countMap =
+        Map<String, int>.from(ref.read(suggestionsVuesCountProvider));
+    countMap[suggestion.produitId] =
+        (countMap[suggestion.produitId] ?? 0) + 1;
+    ref.read(suggestionsVuesCountProvider.notifier).state = countMap;
+
+    // Enregistrer l'événement "affiche" pour le scoring de conversion.
+    ref.read(actionsSuggestionProvider).enregistrerEvenement(
+      type: 'affiche',
+      produitId: suggestion.produitId,
+      regleId: suggestion.regleId,
+    );
+
+    final resultat = await afficherPopupSuggestion(
+      context,
+      suggestion: suggestion,
+      onAjouter: () {
+        final produits = ref.read(produitsProvider).valueOrNull ?? [];
+        final produit = produits
+            .where((p) => p.id == suggestion.produitId)
+            .firstOrNull;
+        if (produit != null && produit.disponible) {
+          final qte = ref.read(panierProvider).quantiteDe(produit.id);
+          final maxAtteint =
+              produit.quantiteMax != null && qte >= produit.quantiteMax!;
+          if (!maxAtteint) ref.read(panierProvider.notifier).ajouterSuggere(produit);
+        }
+      },
+      onAjouterCombo: suggestion.comboItem == null
+          ? null
+          : () {
+              final produits = ref.read(produitsProvider).valueOrNull ?? [];
+              final combo = produits
+                  .where((p) => p.id == suggestion.comboItem!.produitId)
+                  .firstOrNull;
+              if (combo != null && combo.disponible) {
+                ref.read(panierProvider.notifier).ajouterSuggere(combo);
+              }
+            },
+    );
+
+    if (!mounted) return;
+    _suggestionEnCours = false;
+
+    if (resultat != SuggestionResultat.rien) {
+      final actions = ref.read(actionsSuggestionProvider);
+      // Article principal toujours enregistré.
+      actions.accepter(SuggestionAcceptee(
+        produitId: suggestion.produitId,
+        regleId: suggestion.regleId,
+        commissionPercent: suggestion.commissionPercent,
+        commissionMontantFcfa: suggestion.commissionMontantFcfa,
+      ));
+      // Combo : enregistré sans commission propre (conversion tracée dans suggestion_evenements).
+      if (resultat == SuggestionResultat.duo &&
+          suggestion.comboItem != null) {
+        actions.accepter(SuggestionAcceptee(
+          produitId: suggestion.comboItem!.produitId,
+        ));
+      }
+    } else {
+      // Enregistrer le refus pour la pénalité de scoring.
+      ref.read(actionsSuggestionProvider).enregistrerEvenement(
+        type: 'refuse',
+        produitId: suggestion.produitId,
+        regleId: suggestion.regleId,
+      );
+      final refusees = ref.read(suggestionsRefuseesProvider);
+      ref.read(suggestionsRefuseesProvider.notifier).state = {
+        ...refusees,
+        suggestion.produitId,
+      };
+    }
+  }
 
   /// Alertes sur ses commandes, reçues en temps réel :
   /// en préparation -> bandeau + bip ; prête -> l'écran de récupération
@@ -71,6 +160,10 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
   Widget build(BuildContext context) {
     // Surveillé ici pour que le panier survive au changement d'onglet.
     final nbArticles = ref.watch(panierProvider.select((p) => p.nbArticles));
+    // Garder ces providers en vie le temps de la commande (autoDispose).
+    ref.watch(suggestionsAccepteesProvider);
+    ref.watch(suggestionAutoriseeProvider);
+    ref.watch(suggestionsVuesCountProvider);
     // Temps réel + compteur : actifs sur les deux onglets.
     ref.watch(synchroServeuseProvider);
     final mesCommandes = ref.watch(mesCommandesProvider).valueOrNull ?? const <CommandeResume>[];
@@ -84,6 +177,13 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
       _alerter(_detecteur.analyser([
         for (final c in liste) EtatCommande(c.id, c.numero, c.type, c.statut),
       ]));
+    });
+
+    ref.listen(suggestionProvider, (_, suivant) {
+      if (!suivant.hasValue || !mounted) return;
+      final s = suivant.value;
+      if (s == null) return;
+      _afficherSuggestion(s);
     });
 
     // Verrou de récupération pour tout vendeur (serveuse, brochettier,
@@ -118,6 +218,7 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
               }
             : 'Mes commandes',
         actions: [
+          const BoutonWallet(),
           Badge.count(
             count: nbTachesEnAttente,
             isLabelVisible: nbTachesEnAttente > 0,
@@ -442,7 +543,8 @@ class _CarteState extends ConsumerState<_Carte> {
     } catch (_) {
       activites = const [];
     }
-    if (!mounted || activites.isEmpty) {
+    if (!mounted) return;
+    if (activites.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Code « $codeBarre » inconnu dans la carte')),
       );

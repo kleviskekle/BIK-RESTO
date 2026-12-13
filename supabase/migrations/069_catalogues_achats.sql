@@ -34,11 +34,10 @@ create function public._init_catalogues_achats(p_restaurant_id uuid)
 returns void language plpgsql security definer set search_path = public as $fn$
 begin
   insert into public.catalogues_achats (restaurant_id, nom, emoji, ordre) values
-    (p_restaurant_id, 'Cuisine',    '🍳', 1),
-    (p_restaurant_id, 'Boissons',   '🧃', 2),
-    (p_restaurant_id, 'Glaces',     '🍦', 3),
-    (p_restaurant_id, 'Emballages', '📦', 4),
-    (p_restaurant_id, 'Divers',     '🧺', 99)
+    (p_restaurant_id, 'Bières',      '🍺', 1),
+    (p_restaurant_id, 'Glaces',      '🍦', 2),
+    (p_restaurant_id, 'Mini Market', '🛒', 3),
+    (p_restaurant_id, 'Restaurant',  '🍽️', 4)
   on conflict (restaurant_id, nom) do nothing;
 end;
 $fn$;

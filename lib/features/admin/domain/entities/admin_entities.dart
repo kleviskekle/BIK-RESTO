@@ -22,6 +22,48 @@ class Etablissement extends Equatable {
   List<Object?> get props => [id, nom, activites, actif];
 }
 
+/// Configuration de la période d'analyse (raccourci ou plage libre).
+class ConfigPeriode {
+  const ConfigPeriode({
+    required this.debut,
+    required this.fin,
+    this.debutComp,
+    this.finComp,
+    this.libelle,
+  });
+
+  final DateTime debut;
+  final DateTime fin;
+
+  /// Début de la période de comparaison (null = période précédente auto).
+  final DateTime? debutComp;
+
+  /// Fin de la période de comparaison (null = période précédente auto).
+  final DateTime? finComp;
+
+  /// Libellé court affiché dans les chips (ex. « 1 mois »).
+  final String? libelle;
+
+  /// Crée une période « derniers [n] jours » à partir d'aujourd'hui.
+  static ConfigPeriode jours(int n, {String? libelle}) {
+    final auj = DateTime.now();
+    final fin = DateTime(auj.year, auj.month, auj.day);
+    final debut = fin.subtract(Duration(days: n - 1));
+    return ConfigPeriode(debut: debut, fin: fin, libelle: libelle);
+  }
+
+  int get dureeJours => fin.difference(debut).inDays + 1;
+
+  /// Granularité du graphique selon la durée de la période.
+  String get granularite {
+    final d = dureeJours;
+    if (d <= 60) return 'jour';
+    if (d <= 180) return 'semaine';
+    if (d <= 1095) return 'mois';
+    return 'trimestre';
+  }
+}
+
 /// Montant d'un jour (historique ou prévision).
 class PointJour extends Equatable {
   const PointJour(this.jour, this.montant);
@@ -67,9 +109,12 @@ class Performance extends Equatable {
     required this.ca,
     required this.caPrecedent,
     required this.charges,
+    this.chargesPrecedent = 0,
     required this.chargesNonAffectees,
     required this.activites,
     required this.parJour,
+    this.debutComp,
+    this.finComp,
   });
 
   final int jours;
@@ -78,15 +123,32 @@ class Performance extends Equatable {
 
   /// Toutes les charges échues sur la période (affectées ou non).
   final int charges;
+
+  /// Charges de la période de comparaison (0 si non disponible).
+  final int chargesPrecedent;
   final int chargesNonAffectees;
   final List<PerformanceActivite> activites;
   final List<PointJour> parJour;
 
+  /// Bornes de la période de comparaison (null = période précédente auto).
+  final DateTime? debutComp;
+  final DateTime? finComp;
+
   int get resultat => ca - charges;
+  int get resultatPrecedent => caPrecedent - chargesPrecedent;
   int? get evolutionPct => evolution(ca, caPrecedent);
+  int? get evolutionChargesPct =>
+      chargesPrecedent > 0 ? evolution(charges, chargesPrecedent) : null;
+  int? get evolutionResultatPct =>
+      chargesPrecedent > 0 || caPrecedent > 0
+          ? evolution(resultat, resultatPrecedent)
+          : null;
 
   @override
-  List<Object?> get props => [jours, ca, caPrecedent, charges, chargesNonAffectees, activites, parJour];
+  List<Object?> get props => [
+        jours, ca, caPrecedent, charges, chargesPrecedent,
+        chargesNonAffectees, activites, parJour, debutComp, finComp,
+      ];
 }
 
 /// Valeurs de `depenses.categorie` (contrainte depenses_categorie_check).

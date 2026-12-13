@@ -7,6 +7,16 @@ abstract interface class AdminRepository {
 
   Future<Performance> performance(String? restaurantId, int jours);
 
+  /// Performance sur une plage de dates explicite. Si [debutComp]/[finComp]
+  /// sont null, la période précédente équivalente est calculée automatiquement.
+  Future<Performance> performancePlage(
+    String? restaurantId,
+    DateTime debut,
+    DateTime fin, {
+    DateTime? debutComp,
+    DateTime? finComp,
+  });
+
   Future<Previsions> previsions(String? restaurantId);
 
   Future<List<Charge>> charges(String? restaurantId);

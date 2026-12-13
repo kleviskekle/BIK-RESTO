@@ -16,7 +16,10 @@ import 'package:resto_manager/shared/domain/evenement_temps_reel.dart';
 import 'package:resto_manager/shared/domain/mode_paiement.dart';
 import 'package:resto_manager/shared/domain/statut_commande.dart';
 import 'package:resto_manager/shared/domain/type_commande.dart';
+import 'package:resto_manager/features/serveuse/domain/entities/suggestion.dart';
+import 'package:resto_manager/features/serveuse/domain/entities/wallet.dart';
 import 'package:resto_manager/features/serveuse/domain/repositories/commande_repository.dart';
+import 'package:resto_manager/features/serveuse/domain/repositories/suggestion_repository.dart';
 import 'package:resto_manager/features/serveuse/presentation/pages/prise_commande_page.dart';
 import 'package:resto_manager/features/serveuse/presentation/widgets/detail_panier_sheet.dart';
 import 'package:resto_manager/features/serveuse/presentation/widgets/tuile_produit.dart';
@@ -123,6 +126,30 @@ class _FauxRepo implements CommandeRepository {
   Future<void> demanderRemiseCaisse(String commandeId, int montant) async {}
 }
 
+class _FauxSuggestionRepo implements SuggestionRepository {
+  @override
+  Future<SuggestionProduit?> suggererProduit(List<String> produitIds) async => null;
+  @override
+  Future<void> enregistrerSuggestion({
+    required String commandeId,
+    required String produitId,
+    String? regleId,
+    required double commissionPercent,
+    required int commissionMontantFcfa,
+  }) async {}
+  @override
+  Future<void> crediterCommissions(String commandeId) async {}
+  @override
+  Future<WalletSolde> monWallet() async =>
+      const WalletSolde(solde: 0, transactions: []);
+  @override
+  Future<void> enregistrerEvenement({
+    required String type,
+    required String produitId,
+    String? regleId,
+  }) async {}
+}
+
 void main() {
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
@@ -138,6 +165,7 @@ void main() {
       overrides: [
         sessionControllerProvider.overrideWith(_SessionBrochettier.new),
         commandeRepositoryProvider.overrideWithValue(repo),
+        suggestionRepositoryProvider.overrideWithValue(_FauxSuggestionRepo()),
         sharedPreferencesProvider.overrideWithValue(_preferences),
       ],
       child: MaterialApp(theme: AppTheme.clair(), home: const PriseCommandePage()),
@@ -175,6 +203,7 @@ void main() {
       overrides: [
         sessionControllerProvider.overrideWith(_FausseSession.new),
         commandeRepositoryProvider.overrideWithValue(repo),
+        suggestionRepositoryProvider.overrideWithValue(_FauxSuggestionRepo()),
         sharedPreferencesProvider.overrideWithValue(_preferences),
       ],
       child: MaterialApp(theme: AppTheme.clair(), home: const PriseCommandePage()),
@@ -223,6 +252,7 @@ void main() {
       overrides: [
         sessionControllerProvider.overrideWith(_FausseSession.new),
         commandeRepositoryProvider.overrideWithValue(repo),
+        suggestionRepositoryProvider.overrideWithValue(_FauxSuggestionRepo()),
         sharedPreferencesProvider.overrideWithValue(_preferences),
       ],
       child: MaterialApp(theme: AppTheme.clair(), home: const PriseCommandePage()),
@@ -279,6 +309,7 @@ void main() {
       overrides: [
         sessionControllerProvider.overrideWith(_FausseSession.new),
         commandeRepositoryProvider.overrideWithValue(repo),
+        suggestionRepositoryProvider.overrideWithValue(_FauxSuggestionRepo()),
         sharedPreferencesProvider.overrideWithValue(_preferences),
       ],
       child: MaterialApp(theme: AppTheme.clair(), home: const PriseCommandePage()),
@@ -312,6 +343,7 @@ void main() {
       overrides: [
         sessionControllerProvider.overrideWith(_FausseSession.new),
         commandeRepositoryProvider.overrideWithValue(_FauxRepo()),
+        suggestionRepositoryProvider.overrideWithValue(_FauxSuggestionRepo()),
         sharedPreferencesProvider.overrideWithValue(_preferences),
       ],
       child: MaterialApp(
@@ -342,6 +374,7 @@ void main() {
       overrides: [
         sessionControllerProvider.overrideWith(_FausseSession.new),
         commandeRepositoryProvider.overrideWithValue(repo),
+        suggestionRepositoryProvider.overrideWithValue(_FauxSuggestionRepo()),
         sharedPreferencesProvider.overrideWithValue(_preferences),
       ],
       child: MaterialApp(theme: AppTheme.clair(), home: const PriseCommandePage()),
@@ -544,6 +577,7 @@ void main() {
       overrides: [
         sessionControllerProvider.overrideWith(_FausseSession.new),
         commandeRepositoryProvider.overrideWithValue(_FauxRepo()),
+        suggestionRepositoryProvider.overrideWithValue(_FauxSuggestionRepo()),
         sharedPreferencesProvider.overrideWithValue(_preferences),
       ],
       child: MaterialApp(theme: AppTheme.clair(), home: const PriseCommandePage()),

@@ -13,6 +13,7 @@ import '../entities/catalogue_entities.dart';
 import '../entities/charges_fixes_entities.dart';
 import '../entities/manager_entities.dart';
 import '../entities/rapport_entities.dart';
+import '../entities/suggestion_manager_entities.dart';
 import '../entities/ventes_entities.dart';
 
 /// Toutes les méthodes lèvent une `Failure` en cas d'erreur.
@@ -195,4 +196,14 @@ abstract interface class ManagerRepository {
   /// Historique agrégé par [granularite] ('jour'|'semaine'|'mois'|'trimestre'|'annee').
   /// [annee] null → année courante. Pour 'annee', retourne 5 ans glissants.
   Future<List<PeriodeVentes>> ventesHistorique(String granularite, {int? annee});
+
+  // --- Module Suggestions ---
+
+  Future<List<SuggestionRegle>> listerSuggestionRegles();
+
+  Future<String> enregistrerSuggestionRegle(FicheSuggestionRegle fiche);
+
+  Future<void> supprimerSuggestionRegle(String id);
+
+  Future<StatsSuggestions> statsSuggestions();
 }

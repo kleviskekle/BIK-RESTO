@@ -77,6 +77,18 @@ flutter test
 Pour cibler un autre projet Supabase :
 `--dart-define=SUPABASE_URL=https://xxx.supabase.co --dart-define=SUPABASE_ANON_KEY=sb_publishable_...`
 
+### Télécharger ou installer l’application mobile
+
+Sur l’écran de connexion web, **Installer l’application** propose l’installation PWA du navigateur. Sur Android, **Télécharger l’APK Android** récupère l’application native. Sur iPhone/iPad, utiliser Safari → Partager → Ajouter à l’écran d’accueil.
+
+Pour préparer le site et l’APK à publier sur Vercel :
+```powershell
+.\scripts\build_web_release.ps1
+vercel deploy build\web --prod
+```
+
+La version APK est signée avec la clé de publication locale décrite dans `android/app/build.gradle.kts` : `~/.android/bik-resto-release.p12`, avec ses paramètres dans `~/.android/bik-resto-signing.properties`. Sauvegarder la clé et ses paramètres dans un emplacement chiffré et sûr ; sans cette même clé, Android refusera les mises à jour de l’APK installé. Ne jamais committer ni partager ces fichiers.
+
 ### Connexion
 Écran unique : **numéro de téléphone (8 chiffres) + code PIN (4 à 6 chiffres)**, vérifiés par le serveur (`connexion_telephone`), qui renvoie le rôle et l'établissement du compte. Aucune liste d'employés n'est exposée. Numéro inconnu ou PIN faux : même message. Blocage : 5 échecs sur un compte (5 min), 10 échecs depuis un appareil (15 min).
 

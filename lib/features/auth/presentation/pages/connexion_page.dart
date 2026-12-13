@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/config/app_constants.dart';
 import '../../../../core/errors/failures.dart';
+import '../../../../core/install/installation.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/marque_bik.dart';
 import '../../domain/usecases/connexion_par_telephone.dart';
@@ -44,9 +46,11 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
     });
   }
 
-  bool get _bloque => _bloqueJusqua != null && DateTime.now().isBefore(_bloqueJusqua!);
+  bool get _bloque =>
+      _bloqueJusqua != null && DateTime.now().isBefore(_bloqueJusqua!);
 
-  bool get _saisieComplete => telephoneValide(_telephone.text) && pinValide(_pin.text);
+  bool get _saisieComplete =>
+      telephoneValide(_telephone.text) && pinValide(_pin.text);
 
   @override
   void dispose() {
@@ -73,7 +77,9 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
       _erreur = null;
     });
     try {
-      await ref.read(sessionControllerProvider.notifier).connecter(telephone: _telephone.text, pin: _pin.text);
+      await ref
+          .read(sessionControllerProvider.notifier)
+          .connecter(telephone: _telephone.text, pin: _pin.text);
       // Succès : le routeur ouvre l'interface du rôle.
     } on Failure catch (f) {
       if (!mounted) return;
@@ -105,7 +111,57 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
 
   String _compteARebours() {
     final s = _bloqueJusqua!.difference(DateTime.now()).inSeconds + 1;
-    return s >= 60 ? '${s ~/ 60} min ${(s % 60).toString().padLeft(2, '0')} s' : '$s s';
+    return s >= 60
+        ? '${s ~/ 60} min ${(s % 60).toString().padLeft(2, '0')} s'
+        : '$s s';
+  }
+
+  Future<void> _installerPwa() async {
+    try {
+      final installee = await installerPwa();
+      if (!mounted) return;
+      if (installee) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Installation de BIK Resto confirmée.')),
+        );
+      } else {
+        await showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Installer BIK Resto'),
+            content: const Text(
+              'Dans le menu de votre navigateur, choisissez « Installer l’application » '
+              'ou « Ajouter à l’écran d’accueil ». Sur iPhone/iPad, utilisez le menu Partager de Safari.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Compris'),
+              ),
+            ],
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Impossible de lancer l’installation : $e')),
+      );
+    }
+  }
+
+  void _telechargerApk() {
+    try {
+      telechargerApkAndroid();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Téléchargement de l’application Android lancé.')),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Impossible de télécharger l’application : $e')),
+      );
+    }
   }
 
   @override
@@ -113,7 +169,9 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
     // Écouter les transitions de session pour afficher le message d'expiration.
     ref.listen<AsyncValue<EtatSession>>(sessionControllerProvider, (_, next) {
       final etat = next.valueOrNull;
-      if (etat is EmployeDeconnecte && etat.messageExpiration != null && mounted) {
+      if (etat is EmployeDeconnecte &&
+          etat.messageExpiration != null &&
+          mounted) {
         setState(() => _erreur = etat.messageExpiration);
       }
     });
@@ -125,9 +183,13 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
 
   Widget _contenu(BuildContext context) {
     final couleurs = Theme.of(context).colorScheme;
-    final message = _bloque ? 'Trop de tentatives. Réessayez dans ${_compteARebours()}.' : _erreur;
+    final message = _bloque
+        ? 'Trop de tentatives. Réessayez dans ${_compteARebours()}.'
+        : _erreur;
 
-    InputDecoration champ(String libelle, IconData icone, {String? aide, Widget? suffixe}) => InputDecoration(
+    InputDecoration champ(String libelle, IconData icone,
+            {String? aide, Widget? suffixe}) =>
+        InputDecoration(
           labelText: libelle,
           helperText: aide,
           prefixIcon: Icon(icone),
@@ -162,7 +224,8 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
                     Text(
                       'Connectez-vous avec votre numéro de téléphone et votre code PIN',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14, color: couleurs.onSurfaceVariant),
+                      style: TextStyle(
+                          fontSize: 14, color: couleurs.onSurfaceVariant),
                     ),
                     const SizedBox(height: 28),
                     TextField(
@@ -196,11 +259,17 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
                       decoration: champ(
                         'Code PIN',
                         Icons.lock_outline,
-                        aide: '${AppConstants.pinMin} à ${AppConstants.pinMax} chiffres',
+                        aide:
+                            '${AppConstants.pinMin} à ${AppConstants.pinMax} chiffres',
                         suffixe: IconButton(
-                          tooltip: _pinVisible ? 'Masquer le code' : 'Afficher le code',
-                          icon: Icon(_pinVisible ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                          onPressed: () => setState(() => _pinVisible = !_pinVisible),
+                          tooltip: _pinVisible
+                              ? 'Masquer le code'
+                              : 'Afficher le code',
+                          icon: Icon(_pinVisible
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined),
+                          onPressed: () =>
+                              setState(() => _pinVisible = !_pinVisible),
                         ),
                       ),
                       onChanged: (_) => setState(() => _erreur = null),
@@ -214,13 +283,16 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               child: Row(
                                 children: [
-                                  Icon(Icons.error_outline, color: couleurs.error, size: 20),
+                                  Icon(Icons.error_outline,
+                                      color: couleurs.error, size: 20),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
                                       message,
                                       key: const ValueKey('message-connexion'),
-                                      style: TextStyle(color: couleurs.error, fontWeight: FontWeight.w600),
+                                      style: TextStyle(
+                                          color: couleurs.error,
+                                          fontWeight: FontWeight.w600),
                                     ),
                                   ),
                                 ],
@@ -232,14 +304,19 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
                         minimumSize: const Size.fromHeight(54),
                         backgroundColor: Neutres.ambreFonce,
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14)),
+                        textStyle: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w700),
                       ),
-                      onPressed: _verification || _bloque || !_saisieComplete ? null : _connecter,
+                      onPressed: _verification || _bloque || !_saisieComplete
+                          ? null
+                          : _connecter,
                       child: _verification
                           ? const SizedBox.square(
                               dimension: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2.5, color: Colors.white),
                             )
                           : const Text('Se connecter'),
                     ),
@@ -247,15 +324,34 @@ class _ConnexionPageState extends ConsumerState<ConnexionPage> {
                     Text(
                       'Code oublié ou compte bloqué ? Demandez au manager de réinitialiser votre code PIN.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12, color: couleurs.onSurfaceVariant),
+                      style: TextStyle(
+                          fontSize: 12, color: couleurs.onSurfaceVariant),
                     ),
+                    if (kIsWeb) ...[
+                      const SizedBox(height: 20),
+                      OutlinedButton.icon(
+                        key: const ValueKey('installer-pwa'),
+                        onPressed: _installerPwa,
+                        icon: const Icon(Icons.install_mobile),
+                        label: const Text('Installer l’application'),
+                      ),
+                      TextButton.icon(
+                        key: const ValueKey('telecharger-apk-android'),
+                        onPressed: _telechargerApk,
+                        icon: const Icon(Icons.android),
+                        label: const Text('Télécharger l’APK Android'),
+                      ),
+                    ],
                     const SizedBox(height: 28),
                     // Pied de page : nom complet et version
                     Text(
                       '${AppConstants.nomComplet} · v${AppConstants.version}',
                       key: const ValueKey('pied-de-page-bik'),
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 11, letterSpacing: 0.3, color: couleurs.onSurfaceVariant),
+                      style: TextStyle(
+                          fontSize: 11,
+                          letterSpacing: 0.3,
+                          color: couleurs.onSurfaceVariant),
                     ),
                   ],
                 ),

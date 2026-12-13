@@ -7,6 +7,7 @@ import 'package:resto_manager/shared/domain/mode_paiement.dart';
 import 'package:resto_manager/shared/domain/statut_commande.dart';
 import 'package:resto_manager/shared/domain/type_commande.dart';
 
+import '../../../../core/di/providers.dart';
 import '../../../../core/printing/imprimante_config.dart';
 import '../../../../core/printing/ticket_printer.dart';
 import '../../../../core/utils/durees.dart';
@@ -115,7 +116,7 @@ class _BandeauSynthese extends StatelessWidget {
     final (libelle, couleur, icone) = switch (filtre) {
       FiltreCommandes.aEncaisser => ('Total restant à encaisser', Neon.ambre, Icons.hourglass_bottom),
       FiltreCommandes.enCuisine => ('Valeur en cuisine', Neon.cyan, Icons.soup_kitchen_outlined),
-      FiltreCommandes.encaissees => ('Total encaissé aujourd’hui', Neon.emeraude, Icons.check_circle_outline),
+      FiltreCommandes.encaissees => ("Total encaissé aujourd'hui", Neon.emeraude, Icons.check_circle_outline),
       FiltreCommandes.annulees => ('Total annulé', Neon.crimson, Icons.block),
       FiltreCommandes.toutes => ('Total des commandes', Neon.gris, Icons.receipt_long_outlined),
     };
@@ -280,16 +281,42 @@ class _CarteAEncaisser extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// « En cuisine » : suivi de production (lecture seule)
+// « En cuisine » : suivi de production + action rapide de retrait
 // ---------------------------------------------------------------------------
 
-class _CarteEnCuisine extends StatelessWidget {
+class _CarteEnCuisine extends ConsumerStatefulWidget {
   const _CarteEnCuisine(this.c);
 
   final CommandeManager c;
 
   @override
+  ConsumerState<_CarteEnCuisine> createState() => _CarteEnCuisineState();
+}
+
+class _CarteEnCuisineState extends ConsumerState<_CarteEnCuisine> {
+  bool _enCours = false;
+
+  Future<void> _marquerRetire() async {
+    setState(() => _enCours = true);
+    try {
+      await ref.read(cuisineRepositoryProvider).marquerServie(widget.c.id);
+      ref.invalidate(commandesManagerProvider);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Erreur : $e'),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _enCours = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final c = widget.c;
     final minutes = DateTime.now().difference(c.creeLe).inMinutes.clamp(0, 999);
     final (texte, couleur, icone) = switch (c.statut) {
       StatutCommande.enCuisine => ('En préparation', const Color(0xFFEAB308), Icons.local_fire_department),
@@ -302,11 +329,24 @@ class _CarteEnCuisine extends StatelessWidget {
             ? Neon.ambre
             : Neon.gris;
 
+    // Temps écoulé depuis le passage à "Prête" (attente de retrait physique).
+    final prete = c.statut == StatutCommande.prete;
+    final minutesPrete = prete && c.preteLe != null
+        ? DateTime.now().difference(c.preteLe!).inMinutes.clamp(0, 999)
+        : null;
+    final couleurPrete = minutesPrete == null
+        ? Neon.emeraude
+        : minutesPrete >= 4
+            ? Neon.crimson
+            : minutesPrete >= 2
+                ? Neon.ambre
+                : Neon.emeraude;
+
     return Card(
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: couleur.withValues(alpha: 0.45)),
+        side: BorderSide(color: couleur.withValues(alpha: prete ? 0.75 : 0.45), width: prete ? 2 : 1),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -343,17 +383,66 @@ class _CarteEnCuisine extends StatelessWidget {
                     style: Neon.chiffres.copyWith(fontSize: 15, fontWeight: FontWeight.w700, color: couleurAttente),
                   ),
                   const SizedBox(width: 6),
-                  Text('d’attente · envoyée à ${_heure.format(c.creeLe)}',
+                  Text("d'attente · envoyée à ${_heure.format(c.creeLe)}",
                       style: const TextStyle(fontSize: 12, color: Neon.gris)),
                 ],
               ),
+              // Bandeau "Prête depuis X min" affiché dès que le plat est prêt.
+              if (prete) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: couleurPrete.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: couleurPrete.withValues(alpha: 0.55)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.room_service, size: 16, color: couleurPrete),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          minutesPrete == null
+                              ? 'Prête · En attente de retrait'
+                              : 'Prête depuis $minutesPrete min · À retirer',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: couleurPrete,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const Divider(height: 18),
               _Articles(c, grand: true),
-              const SizedBox(height: 6),
-              const Text(
-                'Suivi uniquement : la cuisson se pilote depuis les écrans de préparation.',
-                style: TextStyle(fontSize: 11, color: Neon.gris),
-              ),
+              const SizedBox(height: 8),
+              if (prete)
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(44),
+                    backgroundColor: Neon.emeraude,
+                    foregroundColor: Colors.black,
+                    textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
+                  onPressed: _enCours ? null : _marquerRetire,
+                  icon: _enCours
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                        )
+                      : const Icon(Icons.check_circle_outline, size: 20),
+                  label: const Text('Marquer retiré'),
+                )
+              else
+                const Text(
+                  "Suivi uniquement : la cuisson se pilote depuis les écrans de préparation.",
+                  style: TextStyle(fontSize: 11, color: Neon.gris),
+                ),
             ],
           ),
         ),
@@ -662,7 +751,7 @@ class DetailCommande extends ConsumerWidget {
                           children: [
                             Text(l.produit, style: const TextStyle(fontWeight: FontWeight.w600)),
                             Text(
-                              '${Fcfa.formater(l.prixUnitaire)} l’unité · ➔ ${l.routage}',
+                              "${Fcfa.formater(l.prixUnitaire)} l'unité · ➔ ${l.routage}",
                               style: const TextStyle(fontSize: 12, color: Neon.gris),
                             ),
                           ],

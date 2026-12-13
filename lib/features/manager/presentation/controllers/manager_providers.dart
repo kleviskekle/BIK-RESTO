@@ -18,6 +18,7 @@ import '../../domain/entities/catalogue_entities.dart';
 import '../../domain/entities/charges_fixes_entities.dart';
 import '../../domain/entities/manager_entities.dart';
 import '../../domain/entities/rapport_entities.dart';
+import '../../domain/entities/suggestion_manager_entities.dart';
 import '../../domain/entities/ventes_entities.dart';
 
 /// Établissement actif dans le switcher multi-restaurant (null = le propre établissement).
@@ -189,7 +190,11 @@ class ActionsManager {
   }
 
   Future<void> encaisser(CommandeManager c, ModePaiement mode) =>
-      _puisActualiser(() => _ref.read(managerRepositoryProvider).encaisser(c.id, mode));
+      _puisActualiser(() async {
+        await _ref.read(managerRepositoryProvider).encaisser(c.id, mode);
+        // Crédite les commissions de suggestion pour cette commande (idempotent).
+        await _ref.read(suggestionRepositoryProvider).crediterCommissions(c.id);
+      });
 
   Future<void> annuler(CommandeManager c, String motif) =>
       _puisActualiser(() => _ref.read(managerRepositoryProvider).annuler(c.id, motif.trim()));
@@ -376,6 +381,24 @@ class ActionsManager {
       _ref.invalidate(seuilsAlertesProvider);
     }
   }
+
+  // --- Module Suggestions ---
+
+  Future<String> enregistrerSuggestionRegle(FicheSuggestionRegle fiche) async {
+    try {
+      return await _ref.read(managerRepositoryProvider).enregistrerSuggestionRegle(fiche);
+    } finally {
+      _ref.invalidate(suggestionReglesProvider);
+    }
+  }
+
+  Future<void> supprimerSuggestionRegle(String id) async {
+    try {
+      await _ref.read(managerRepositoryProvider).supprimerSuggestionRegle(id);
+    } finally {
+      _ref.invalidate(suggestionReglesProvider);
+    }
+  }
 }
 
 // --- Paliers de CA journalier ---
@@ -533,3 +556,13 @@ final ventesHistoriqueProvider = FutureProvider.autoDispose<List<PeriodeVentes>>
   final a = ref.watch(anneeVentesProvider);
   return ref.watch(managerRepositoryProvider).ventesHistorique(g.code, annee: a);
 });
+
+// --- Module Suggestions ---
+
+final suggestionReglesProvider = FutureProvider.autoDispose<List<SuggestionRegle>>(
+  (ref) => ref.watch(managerRepositoryProvider).listerSuggestionRegles(),
+);
+
+final statsSuggestionsProvider = FutureProvider.autoDispose<StatsSuggestions>(
+  (ref) => ref.watch(managerRepositoryProvider).statsSuggestions(),
+);

@@ -24,4 +24,10 @@ abstract final class Dates {
 
   /// « lun. 29 sept. »
   static String complet(DateTime d) => '${_jours[d.weekday - 1]} ${d.day} ${_mois[d.month - 1]}';
+
+  /// « nov. 2026 »
+  static String moisAnnee(DateTime d) => '${_mois[d.month - 1]} ${d.year}';
+
+  /// « T3 2026 »
+  static String trimestre(DateTime d) => 'T${(d.month - 1) ~/ 3 + 1} ${d.year}';
 }

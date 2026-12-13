@@ -12,6 +12,7 @@ import '../../../auth/domain/entities/role_employe.dart';
 import '../../../auth/presentation/controllers/session_controller.dart';
 import '../../domain/entities/commande.dart';
 import '../controllers/prise_commande_providers.dart';
+import '../controllers/suggestion_providers.dart';
 
 /// Étape 3 du tunnel de validation, après le choix du type
 /// ([choisirTypeCommande]) : type rappelé en haut, récapitulatif, total, puis
@@ -54,6 +55,11 @@ class _ValidationCommandeSheetState extends ConsumerState<ValidationCommandeShee
       final creee = await ref.read(panierProvider.notifier).envoyer(
           modePaiement: estVenteDirecte ? modeAvant : null);
       HapticFeedback.mediumImpact();
+      // Enregistre les attributions de suggestion ; pour les ventes directes
+      // (brochettier, bar, caisse), crédite immédiatement le wallet.
+      final actions = ref.read(actionsSuggestionProvider);
+      await actions.enregistrerApresCommande(creee.id);
+      if (estVenteDirecte) await actions.crediterEtRafraichir(creee.id);
       if (mounted) Navigator.pop(context, creee);
       if (estVenteDirecte && ref.read(autoImpressionProvider)) {
         final etat = ref.read(sessionControllerProvider).valueOrNull;

@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/providers.dart';
+import '../../../../shared/domain/statut_commande.dart';
 import '../../../../core/notifications/alertes_sonores.dart';
 import '../../../../core/printing/imprimante_config.dart';
 import '../../../../core/printing/selecteur_imprimante.dart';
@@ -36,6 +39,7 @@ import '../widgets/verrou_commande_prete_manager.dart';
 import '../widgets/vue_impressions.dart';
 import '../widgets/vue_taches.dart';
 import '../widgets/vue_tendances.dart';
+import '../widgets/vue_suggestions.dart';
 import '../widgets/vue_ventes.dart';
 
 const _sections = [
@@ -55,6 +59,7 @@ const _sections = [
   (Icons.print_outlined, Icons.print, 'Impressions'),                      // 13
   (Icons.savings_outlined, Icons.savings, 'Remises caisse'),              // 14
   (Icons.storefront_outlined, Icons.storefront, 'Ventes'),               // 15
+  (Icons.psychology_outlined, Icons.psychology, 'Suggestions'),          // 16
 ];
 
 /// Interface 3 — Web manager : tableau de bord, commandes, caisses.
@@ -83,6 +88,9 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
   final _remisesNotifiees = <String>{};
   final _remisesEnAttente = <CommandeManager>[];
 
+  /// Rappel périodique toutes les 2 min pour les plats prêts non retirés.
+  Timer? _timerRappelRetrait;
+
   @override
   void initState() {
     super.initState();
@@ -91,6 +99,17 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(alertesSonoresProvider).demanderPermissionNotifications();
     });
+    // Rappel toutes les 2 min pour les plats prêts non retirés.
+    _timerRappelRetrait = Timer.periodic(
+      const Duration(minutes: 2),
+      (_) => _rappelRetrait(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _timerRappelRetrait?.cancel();
+    super.dispose();
   }
 
   String get _nomEtablissement {
@@ -122,6 +141,67 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
       if (cmd != null) nouvelles.add(cmd);
     }
     if (nouvelles.isNotEmpty) setState(() => _pretesEnAttente.addAll(nouvelles));
+  }
+
+  /// Rappel périodique : alerte sonore + SnackBar pour chaque commande prête
+  /// non encore retirée. Se déclenche toutes les 2 min via [_timerRappelRetrait].
+  void _rappelRetrait() {
+    if (!mounted) return;
+    final commandes = ref.read(commandesManagerProvider).valueOrNull ?? [];
+    final pretes = commandes.where((c) => c.statut == StatutCommande.prete && !c.annulee).toList();
+    if (pretes.isEmpty) return;
+
+    final sons = ref.read(alertesSonoresProvider);
+    sons.bip();
+
+    final noms = pretes
+        .map((c) => c.numero != null ? '#${c.numero}' : 'Commande')
+        .join(' · ');
+
+    final minutesMax = pretes
+        .where((c) => c.preteLe != null)
+        .map((c) => DateTime.now().difference(c.preteLe!).inMinutes)
+        .fold<int>(0, (a, b) => a > b ? a : b);
+
+    final couleur = minutesMax >= 4 ? Neon.crimson : Neon.ambre;
+
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 12),
+      backgroundColor: Color.alphaBlend(couleur.withValues(alpha: 0.15), Neon.carte),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: couleur, width: 1),
+      ),
+      content: Row(
+        children: [
+          Icon(Icons.room_service, color: couleur, size: 22),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '${pretes.length} plat${pretes.length > 1 ? 's' : ''} à retirer',
+                  style: const TextStyle(color: Neon.texte, fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                Text(
+                  noms,
+                  style: TextStyle(color: couleur, fontWeight: FontWeight.w600, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      action: SnackBarAction(
+        label: 'Voir',
+        textColor: couleur,
+        onPressed: () => setState(() => _section = 1),
+      ),
+    ));
   }
 
   void _notifierNouvellesVentes(List<CommandeManager> commandes) {
@@ -380,7 +460,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
                           letterSpacing: 1.2,
                           color: Neon.gris)),
                 ),
-                for (final i in [4, 7, 11, 12, 13, 14])
+                for (final i in [4, 7, 11, 12, 13, 14, 16])
                   ListTile(
                     leading: Badge(
                       isLabelVisible: i == 14 && nbRemisesEnAttente > 0,
@@ -418,6 +498,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
       13 => const VueImpressions(),
       14 => const VueRemisesCaisse(),
       15 => const VueVentes(),
+      16 => const VueSuggestions(),
       _ => const VueTableauBord(),
     };
 

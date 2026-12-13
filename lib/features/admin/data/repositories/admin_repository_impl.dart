@@ -31,6 +31,23 @@ class AdminRepositoryImpl implements AdminRepository {
           _objet(await _rpc('admin_performance', {'p_restaurant_id': restaurantId, 'p_jours': jours}))));
 
   @override
+  Future<Performance> performancePlage(
+    String? restaurantId,
+    DateTime debut,
+    DateTime fin, {
+    DateTime? debutComp,
+    DateTime? finComp,
+  }) =>
+      executerRequete(() async => AdminModels.performance(
+          _objet(await _rpc('admin_performance_plage', {
+            'p_restaurant_id': restaurantId,
+            'p_debut': _date(debut),
+            'p_fin': _date(fin),
+            if (debutComp != null) 'p_debut_comp': _date(debutComp),
+            if (finComp != null) 'p_fin_comp': _date(finComp),
+          }))));
+
+  @override
   Future<Previsions> previsions(String? restaurantId) => executerRequete(() async =>
       AdminModels.previsions(_objet(await _rpc('admin_previsions', {'p_restaurant_id': restaurantId}))));
 
