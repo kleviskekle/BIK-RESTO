@@ -263,7 +263,7 @@ class _CarteHeroique extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [Neon.carteHaute, Neon.carte],
@@ -282,7 +282,7 @@ class _CarteHeroique extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (compact) ...[
             Row(children: [
-              const Flexible(
+              Flexible(
                 child: Text(
                   'DÉPENSES',
                   maxLines: 1,
@@ -300,7 +300,7 @@ class _CarteHeroique extends StatelessWidget {
               const SizedBox(width: 4),
               GestureDetector(
                 onTap: onActualiser,
-                child: const Icon(Icons.refresh, size: 18, color: Neon.gris),
+                child: Icon(Icons.refresh, size: 18, color: Neon.gris),
               ),
             ]),
             const SizedBox(height: 8),
@@ -313,7 +313,7 @@ class _CarteHeroique extends StatelessWidget {
             ]),
           ] else
             Row(children: [
-              const Flexible(
+              Flexible(
                 child: Text(
                   'DÉPENSES',
                   maxLines: 1,
@@ -331,7 +331,7 @@ class _CarteHeroique extends StatelessWidget {
               const SizedBox(width: 4),
               GestureDetector(
                 onTap: onActualiser,
-                child: const Icon(Icons.refresh, size: 18, color: Neon.gris),
+                child: Icon(Icons.refresh, size: 18, color: Neon.gris),
               ),
               const SizedBox(width: 8),
               _boutonCorbeille(onCorbeille),
@@ -348,19 +348,19 @@ class _CarteHeroique extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               Fcfa.formater(total),
-              style: const TextStyle(
+              style: TextStyle(
                 color: Neon.texte,
                 fontSize: 42,
                 fontWeight: FontWeight.w900,
                 letterSpacing: -1,
-                fontFeatures: [FontFeature.tabularFigures()],
+                fontFeatures: [const FontFeature.tabularFigures()],
               ),
             ),
           ),
           const SizedBox(height: 4),
           Text(
             'Dépenses — ${filtre.label.toLowerCase()}',
-            style: const TextStyle(color: Neon.gris, fontSize: 12),
+            style: TextStyle(color: Neon.gris, fontSize: 12),
           ),
 
           // Solde espèces si disponible
@@ -372,10 +372,10 @@ class _CarteHeroique extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Row(children: [
-              const Icon(Icons.account_balance_wallet_outlined,
+              Icon(Icons.account_balance_wallet_outlined,
                   size: 14, color: Neon.gris),
               const SizedBox(width: 6),
-              const Text('Caisse espèces',
+              Text('Caisse espèces',
                   style: TextStyle(color: Neon.gris, fontSize: 11)),
               const Spacer(),
               Text(
@@ -445,9 +445,9 @@ class _CarteHeroique extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: Neon.bordure),
           ),
-          child: const Row(mainAxisSize: MainAxisSize.min, children: [
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.delete_outline, size: 13, color: Neon.gris),
-            SizedBox(width: 4),
+            const SizedBox(width: 4),
             Text('Corbeille',
                 style: TextStyle(
                     color: Neon.gris,
@@ -466,9 +466,9 @@ class _CarteHeroique extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: Neon.bordure),
           ),
-          child: const Row(mainAxisSize: MainAxisSize.min, children: [
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.tune, size: 13, color: Neon.gris),
-            SizedBox(width: 4),
+            const SizedBox(width: 4),
             Text('Catalogues',
                 style: TextStyle(
                     color: Neon.gris,
@@ -486,9 +486,9 @@ class _CarteHeroique extends StatelessWidget {
             color: Neon.crimson,
             borderRadius: BorderRadius.circular(20),
           ),
-          child: const Row(mainAxisSize: MainAxisSize.min, children: [
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.add, size: 14, color: Neon.texte),
-            SizedBox(width: 4),
+            const SizedBox(width: 4),
             Text('Achat',
                 style: TextStyle(
                     color: Neon.texte,
@@ -517,7 +517,7 @@ class _LigneSoldeAchats extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: const TextStyle(color: Neon.gris, fontSize: 11),
+            style: TextStyle(color: Neon.gris, fontSize: 11),
           ),
         ),
         Text(
@@ -558,7 +558,7 @@ class _PillInfo extends StatelessWidget {
         text: TextSpan(
           style: const TextStyle(fontSize: 10),
           children: [
-            TextSpan(text: '$label ', style: const TextStyle(color: Neon.gris)),
+            TextSpan(text: '$label ', style: TextStyle(color: Neon.gris)),
             TextSpan(
                 text: valeur,
                 style: TextStyle(
@@ -872,7 +872,7 @@ class _EntetJour extends StatelessWidget {
       child: Row(children: [
         Text(
           label.toUpperCase(),
-          style: const TextStyle(
+          style: TextStyle(
             color: Neon.gris,
             fontSize: 11,
             fontWeight: FontWeight.w700,
@@ -886,11 +886,11 @@ class _EntetJour extends StatelessWidget {
         const SizedBox(width: 10),
         Text(
           Fcfa.formater(total),
-          style: const TextStyle(
+          style: TextStyle(
             color: Neon.gris,
             fontSize: 11,
             fontWeight: FontWeight.w600,
-            fontFeatures: [FontFeature.tabularFigures()],
+            fontFeatures: [const FontFeature.tabularFigures()],
           ),
         ),
       ]),
@@ -963,7 +963,7 @@ class _CarteMicroAchat extends ConsumerWidget {
               children: [
                 Text(
                   achat.nom,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: Neon.texte,
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -981,7 +981,7 @@ class _CarteMicroAchat extends ConsumerWidget {
                   const SizedBox(height: 2),
                   Text(
                     achat.note!,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: Neon.gris, fontSize: 11),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -1007,10 +1007,10 @@ class _CarteMicroAchat extends ConsumerWidget {
               const SizedBox(height: 3),
               Text(
                 heure,
-                style: const TextStyle(
+                style: TextStyle(
                     color: Neon.gris,
                     fontSize: 10,
-                    fontFeatures: [FontFeature.tabularFigures()]),
+                    fontFeatures: [const FontFeature.tabularFigures()]),
               ),
             ],
           ),
@@ -1169,13 +1169,13 @@ class _ModalCategoriserAchatState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(achat.nom,
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: Neon.texte,
                             fontSize: 13,
                             fontWeight: FontWeight.w600)),
                     Text(
                       'Catégorie : ${achat.nom}',
-                      style: const TextStyle(color: Neon.gris, fontSize: 11),
+                      style: TextStyle(color: Neon.gris, fontSize: 11),
                     ),
                   ],
                 ),
@@ -1340,7 +1340,7 @@ class _SectionTitre extends StatelessWidget {
       child: Row(children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             color: Neon.gris,
             fontSize: 10,
             fontWeight: FontWeight.w700,
@@ -1419,14 +1419,14 @@ class _CarteClassement extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(nom,
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: Neon.texte,
                           fontSize: 13,
                           fontWeight: FontWeight.w600),
                       overflow: TextOverflow.ellipsis),
                   Text(
                       '$nombre achat${nombre > 1 ? 's' : ''}',
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: Neon.gris, fontSize: 10)),
                 ],
               ),
@@ -1487,16 +1487,16 @@ class _Vide extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: Neon.bordure),
               ),
-              child: const Icon(Icons.shopping_bag_outlined,
+              child: Icon(Icons.shopping_bag_outlined,
                   size: 36, color: Neon.gris),
             ),
             const SizedBox(height: 16),
             Text(
               'Aucun achat ${filtre.label.toLowerCase()}',
-              style: const TextStyle(color: Neon.texte, fontSize: 16, fontWeight: FontWeight.w600),
+              style: TextStyle(color: Neon.texte, fontSize: 16, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Appuyez sur « Achat » pour enregistrer une dépense.',
               style: TextStyle(color: Neon.gris, fontSize: 12),
               textAlign: TextAlign.center,
@@ -1552,14 +1552,14 @@ class _BarreRechercheState extends State<_BarreRecherche> {
       child: TextField(
         controller: _ctrl,
         onChanged: widget.onChange,
-        style: const TextStyle(color: Neon.texte, fontSize: 14),
+        style: TextStyle(color: Neon.texte, fontSize: 14),
         decoration: InputDecoration(
           hintText: 'Rechercher un article…',
-          hintStyle: const TextStyle(color: Neon.gris, fontSize: 14),
-          prefixIcon: const Icon(Icons.search, color: Neon.gris, size: 20),
+          hintStyle: TextStyle(color: Neon.gris, fontSize: 14),
+          prefixIcon: Icon(Icons.search, color: Neon.gris, size: 20),
           suffixIcon: widget.valeur.isNotEmpty
               ? IconButton(
-                  icon: const Icon(Icons.close, color: Neon.gris, size: 18),
+                  icon: Icon(Icons.close, color: Neon.gris, size: 18),
                   onPressed: () {
                     _ctrl.clear();
                     widget.onChange('');
@@ -1571,7 +1571,7 @@ class _BarreRechercheState extends State<_BarreRecherche> {
           contentPadding: const EdgeInsets.symmetric(vertical: 10),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Neon.bordure),
+            borderSide: BorderSide(color: Neon.bordure),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
@@ -1627,7 +1627,7 @@ class _BandeauRecherche extends StatelessWidget {
             Expanded(
               child: RichText(
                 text: TextSpan(children: [
-                  const TextSpan(
+                  TextSpan(
                     text: 'Résultats pour ',
                     style: TextStyle(color: Neon.gris, fontSize: 12),
                   ),
@@ -1644,13 +1644,13 @@ class _BandeauRecherche extends StatelessWidget {
           Row(children: [
             Text(
               Fcfa.formater(total),
-              style: const TextStyle(
+              style: TextStyle(
                   color: Neon.texte, fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(width: 8),
             Text(
               '($count achat${count > 1 ? 's' : ''})',
-              style: const TextStyle(color: Neon.gris, fontSize: 12),
+              style: TextStyle(color: Neon.gris, fontSize: 12),
             ),
           ]),
           if (cats.isNotEmpty) ...[
@@ -1668,7 +1668,7 @@ class _BandeauRecherche extends StatelessWidget {
                   ),
                   child: Text(
                     '${c.emoji} ${c.nom}  ${Fcfa.formater(c.total)}',
-                    style: const TextStyle(color: Neon.texte, fontSize: 11),
+                    style: TextStyle(color: Neon.texte, fontSize: 11),
                   ),
                 );
               }).toList(),
@@ -1712,17 +1712,17 @@ class _VideRecherche extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: Neon.bordure),
               ),
-              child: const Icon(Icons.search_off, size: 36, color: Neon.gris),
+              child: Icon(Icons.search_off, size: 36, color: Neon.gris),
             ),
             const SizedBox(height: 16),
             Text(
               'Aucun résultat pour "$terme"',
-              style: const TextStyle(
+              style: TextStyle(
                   color: Neon.texte, fontSize: 16, fontWeight: FontWeight.w600),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Vérifiez l\'orthographe ou essayez un autre mot-clé.',
               style: TextStyle(color: Neon.gris, fontSize: 12),
               textAlign: TextAlign.center,
@@ -1991,7 +1991,7 @@ class _HistoriqueSuppressions extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
             child: Row(children: [
-              const Icon(Icons.delete_outline, size: 20, color: Neon.gris),
+              Icon(Icons.delete_outline, size: 20, color: Neon.gris),
               const SizedBox(width: 8),
               const Text(
                 'Corbeille',
@@ -2007,7 +2007,7 @@ class _HistoriqueSuppressions extends ConsumerWidget {
                   ),
                   child: Text(
                     '${async.valueOrNull!.length}',
-                    style: const TextStyle(color: Neon.gris, fontSize: 12),
+                    style: TextStyle(color: Neon.gris, fontSize: 12),
                   ),
                 ),
               ],
@@ -2018,7 +2018,7 @@ class _HistoriqueSuppressions extends ConsumerWidget {
               ),
             ]),
           ),
-          const Divider(height: 1, color: Neon.bordure),
+          Divider(height: 1, color: Neon.bordure),
           // Contenu
           Expanded(
             child: async.when(
@@ -2026,17 +2026,17 @@ class _HistoriqueSuppressions extends ConsumerWidget {
               error: (e, _) => Center(child: Text('$e')),
               data: (suppressions) {
                 if (suppressions.isEmpty) {
-                  return const Center(
+                  return Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.delete_outline, size: 48, color: Neon.gris),
-                        SizedBox(height: 12),
+                        const SizedBox(height: 12),
                         Text(
                           'Aucun achat supprimé',
                           style: TextStyle(color: Neon.texte, fontSize: 15, fontWeight: FontWeight.w600),
                         ),
-                        SizedBox(height: 6),
+                        const SizedBox(height: 6),
                         Text(
                           'L\'historique des suppressions apparaîtra ici.',
                           style: TextStyle(color: Neon.gris, fontSize: 12),
@@ -2061,7 +2061,7 @@ class _HistoriqueSuppressions extends ConsumerWidget {
                           padding: const EdgeInsets.fromLTRB(0, 12, 0, 6),
                           child: Text(
                             groupe.label,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: Neon.gris,
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -2133,8 +2133,8 @@ class _CarteSuppressionAchat extends StatelessWidget {
       decoration: BoxDecoration(
         color: Neon.carte,
         borderRadius: BorderRadius.circular(14),
-        border: const Border(
-          left: BorderSide(color: Neon.crimson, width: 3),
+        border: Border(
+          left: const BorderSide(color: Neon.crimson, width: 3),
           top: BorderSide(color: Neon.bordure),
           right: BorderSide(color: Neon.bordure),
           bottom: BorderSide(color: Neon.bordure),
@@ -2153,7 +2153,7 @@ class _CarteSuppressionAchat extends StatelessWidget {
                 Expanded(
                   child: Text(
                     s.nom,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: Neon.texte,
                         fontSize: 13,
                         fontWeight: FontWeight.w600),
@@ -2171,31 +2171,31 @@ class _CarteSuppressionAchat extends StatelessWidget {
               Row(children: [
                 Text(
                   s.categorieNom,
-                  style: const TextStyle(color: Neon.gris, fontSize: 11),
+                  style: TextStyle(color: Neon.gris, fontSize: 11),
                 ),
                 if (s.catalogueNom != null) ...[
-                  const Text(' · ',
+                  Text(' · ',
                       style: TextStyle(color: Neon.gris, fontSize: 11)),
                   Text(
                     '${s.catalogueEmoji ?? ''} ${s.catalogueNom!}',
-                    style: const TextStyle(color: Neon.gris, fontSize: 11),
+                    style: TextStyle(color: Neon.gris, fontSize: 11),
                   ),
                 ],
               ]),
               const SizedBox(height: 4),
               Row(children: [
-                const Icon(Icons.access_time, size: 11, color: Neon.gris),
+                Icon(Icons.access_time, size: 11, color: Neon.gris),
                 const SizedBox(width: 3),
                 Text(
                   'Supprimé à $heureSuppression par ${s.supprimeParNom}',
-                  style: const TextStyle(color: Neon.gris, fontSize: 10),
+                  style: TextStyle(color: Neon.gris, fontSize: 10),
                 ),
               ]),
               if (s.note != null) ...[
                 const SizedBox(height: 2),
                 Text(
                   s.note!,
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: Neon.gris,
                       fontSize: 10,
                       fontStyle: FontStyle.italic),
@@ -2263,7 +2263,7 @@ class _FiltresCataloguesSheet extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
               children: [
                 // ── FILTRE ─────────────────────────────────────────────
-                const Text(
+                Text(
                   'FILTRER PAR CATALOGUE',
                   style: TextStyle(
                     color: Neon.gris,
@@ -2330,7 +2330,7 @@ class _FiltresCataloguesSheet extends ConsumerWidget {
 
                 const SizedBox(height: 20),
                 // ── LIAISON CATÉGORIES ─────────────────────────────────
-                const Text(
+                Text(
                   'LIER LES CATÉGORIES',
                   style: TextStyle(
                     color: Neon.gris,
@@ -2340,7 +2340,7 @@ class _FiltresCataloguesSheet extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Associez chaque catégorie d\'achat à un catalogue pour calculer la marge par rayon.',
                   style: TextStyle(color: Neon.gris, fontSize: 11),
                 ),
@@ -2462,7 +2462,7 @@ class _LigneLiaisonCategorieState
         Expanded(
           child: Text(
             cat.nom,
-            style: const TextStyle(
+            style: TextStyle(
                 color: Neon.texte, fontSize: 13, fontWeight: FontWeight.w500),
             overflow: TextOverflow.ellipsis,
           ),
@@ -2478,12 +2478,12 @@ class _LigneLiaisonCategorieState
             value: cat.catalogueId,
             underline: const SizedBox.shrink(),
             isDense: true,
-            hint: const Text(
+            hint: Text(
               'Non classé',
               style: TextStyle(color: Neon.gris, fontSize: 11),
             ),
             items: [
-              const DropdownMenuItem<String?>(
+              DropdownMenuItem<String?>(
                 value: null,
                 child: Text('— Non classé',
                     style: TextStyle(color: Neon.gris, fontSize: 12)),
@@ -2572,10 +2572,10 @@ class _GestionCategoriesSheet extends ConsumerWidget {
                       ? Text('${cat.catalogueEmoji ?? ''} ${cat.catalogueNom!}',
                           style: const TextStyle(
                               color: Neon.cyan, fontSize: 11))
-                      : const Text('Non classé',
+                      : Text('Non classé',
                           style: TextStyle(color: Neon.gris, fontSize: 11)),
                   trailing: IconButton(
-                    icon: const Icon(Icons.edit_outlined, size: 18, color: Neon.gris),
+                    icon: Icon(Icons.edit_outlined, size: 18, color: Neon.gris),
                     tooltip: 'Renommer',
                     onPressed: () => _renommer(context, ref, cat),
                   ),

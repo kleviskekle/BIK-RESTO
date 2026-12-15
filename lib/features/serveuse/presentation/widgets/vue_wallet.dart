@@ -45,7 +45,7 @@ class VueWallet extends ConsumerWidget {
               data: (w) => _SoldeHeader(wallet: w),
             ),
           ),
-          const Divider(height: 1, color: Neon.bordure),
+          Divider(height: 1, color: Neon.bordure),
 
           // ── Historique ──────────────────────────────────────────────────
           Expanded(
@@ -56,7 +56,7 @@ class VueWallet extends ConsumerWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text('$e',
-                      style: const TextStyle(color: Neon.gris),
+                      style: TextStyle(color: Neon.gris),
                       textAlign: TextAlign.center),
                 ),
               ),
@@ -66,7 +66,7 @@ class VueWallet extends ConsumerWidget {
                       controller: ctrl,
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       itemCount: w.transactions.length,
-                      separatorBuilder: (_, __) => const Divider(
+                      separatorBuilder: (_, __) => Divider(
                           height: 1,
                           color: Neon.bordure,
                           indent: 56,
@@ -93,7 +93,6 @@ class _SoldeHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final solde   = wallet.solde;
-    final today   = wallet.commissionsAujourdhui;
     final positif = solde >= 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -103,7 +102,7 @@ class _SoldeHeader extends StatelessWidget {
             Icon(Icons.savings_rounded,
                 color: positif ? Neon.emeraude : Neon.crimson, size: 22),
             const SizedBox(width: 10),
-            const Text(
+            Text(
               'Mon wallet',
               style: TextStyle(
                   color: Neon.texte, fontSize: 18, fontWeight: FontWeight.w700),
@@ -135,7 +134,7 @@ class _SoldeHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Solde actuel',
                 style: TextStyle(color: Neon.gris, fontSize: 12),
               ),
@@ -150,42 +149,120 @@ class _SoldeHeader extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Commissions de vente',
                 style: TextStyle(color: Neon.gris, fontSize: 12),
               ),
-              // ── Résumé du jour ───────────────────────────────────────
-              if (today > 0) ...[
-                const SizedBox(height: 10),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Neon.emeraude.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.today_rounded,
-                          size: 14, color: Neon.emeraude),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Aujourd\'hui : +${Fcfa.formater(today)}',
-                        style: const TextStyle(
-                          color: Neon.emeraude,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+              const SizedBox(height: 12),
+              _ResumeJour(wallet: wallet),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Compteur du jour : crédité (encaissé), en attente d'encaissement et
+/// progression vers l'objectif journalier.
+class _ResumeJour extends StatelessWidget {
+  const _ResumeJour({required this.wallet});
+  final WalletSolde wallet;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = wallet.commissionsAujourdhui;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            _Puce(
+              icone: Icons.today_rounded,
+              couleur: Neon.emeraude,
+              texte: "Aujourd'hui : +${Fcfa.formater(today)}"
+                  '${wallet.nbVentesJour > 0 ? ' · ${wallet.nbVentesJour} vente${wallet.nbVentesJour > 1 ? 's' : ''}' : ''}',
+            ),
+            if (wallet.enAttenteFcfa > 0)
+              _Puce(
+                icone: Icons.hourglass_top_rounded,
+                couleur: Neon.ambre,
+                texte: 'En attente : +${Fcfa.formater(wallet.enAttenteFcfa)}',
+              ),
+          ],
+        ),
+        if (wallet.enAttenteFcfa > 0) ...[
+          const SizedBox(height: 6),
+          Text(
+            "Les commissions en attente sont créditées à l'encaissement "
+            'et annulées si l\'article est retiré.',
+            style: TextStyle(color: Neon.gris, fontSize: 11),
+          ),
+        ],
+        if (wallet.aObjectif) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: wallet.progressionObjectif,
+                    minHeight: 6,
+                    backgroundColor: Neon.bordure,
+                    color: Neon.emeraude,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                '${Fcfa.formater(today)} / ${Fcfa.formater(wallet.objectifJourFcfa)}',
+                style: TextStyle(color: Neon.gris, fontSize: 11),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            wallet.messageObjectif,
+            style: TextStyle(
+              color: wallet.objectifAtteint ? Neon.emeraude : Neon.texte,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Puce extends StatelessWidget {
+  const _Puce({required this.icone, required this.couleur, required this.texte});
+  final IconData icone;
+  final Color couleur;
+  final String texte;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: couleur.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icone, size: 14, color: couleur),
+          const SizedBox(width: 6),
+          Text(
+            texte,
+            style: TextStyle(color: couleur, fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -198,10 +275,10 @@ class _SoldeLoading extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Row(
+        Row(
           children: [
             Icon(Icons.savings_rounded, color: Neon.gris, size: 22),
-            SizedBox(width: 10),
+            const SizedBox(width: 10),
             Text('Mon wallet',
                 style: TextStyle(
                     color: Neon.texte,
@@ -228,8 +305,8 @@ class _SoldeErreur extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 24),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
       child: Text('Impossible de charger le wallet.',
           style: TextStyle(color: Neon.gris), textAlign: TextAlign.center),
     );
@@ -254,6 +331,7 @@ class _LigneTransaction extends StatelessWidget {
       WalletTransactionType.retrait => Icons.arrow_downward_rounded,
       WalletTransactionType.ajustement => Icons.tune_rounded,
       WalletTransactionType.commission => Icons.star_rounded,
+      WalletTransactionType.extourne => Icons.undo_rounded,
     };
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -275,7 +353,7 @@ class _LigneTransaction extends StatelessWidget {
               children: [
                 Text(
                   transaction.description,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: Neon.texte,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -286,7 +364,7 @@ class _LigneTransaction extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   _dateFormat.format(transaction.creeLe),
-                  style: const TextStyle(color: Neon.gris, fontSize: 11),
+                  style: TextStyle(color: Neon.gris, fontSize: 11),
                 ),
               ],
             ),
@@ -311,21 +389,21 @@ class _Vide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    return Center(
       child: Padding(
-        padding: EdgeInsets.all(32),
+        padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.savings_outlined, size: 56, color: Neon.gris),
-            SizedBox(height: 16),
+            const SizedBox(height: 16),
             Text(
               "Aucune commission pour l'instant",
               style: TextStyle(
                   color: Neon.gris, fontSize: 15, fontWeight: FontWeight.w500),
               textAlign: TextAlign.center,
             ),
-            SizedBox(height: 8),
+            const SizedBox(height: 8),
             Text(
               'Proposez des articles à vos clients\npour gagner des commissions.',
               style: TextStyle(color: Neon.gris, fontSize: 13),
@@ -339,7 +417,8 @@ class _Vide extends StatelessWidget {
 }
 
 /// Bouton wallet à intégrer dans la barre d'actions de la page de commande.
-/// Affiche un badge vert avec le cumul des commissions du jour quand > 0.
+/// Compteur discret : badge vert = commissions créditées aujourd'hui, anneau
+/// = progression vers l'objectif du jour (rafraîchi en temps réel).
 class BoutonWallet extends ConsumerWidget {
   const BoutonWallet({super.key});
 
@@ -348,6 +427,14 @@ class BoutonWallet extends ConsumerWidget {
     final wallet = ref.watch(walletProvider.select((e) => e.valueOrNull));
     final today = wallet?.commissionsAujourdhui ?? 0;
     final aCommissionDuJour = today > 0;
+    final aObjectif = wallet?.aObjectif ?? false;
+
+    final infobulle = StringBuffer('Mon wallet');
+    if (aCommissionDuJour) infobulle.write(" — +${Fcfa.formater(today)} aujourd'hui");
+    if ((wallet?.enAttenteFcfa ?? 0) > 0) {
+      infobulle.write(' (+${Fcfa.formater(wallet!.enAttenteFcfa)} en attente)');
+    }
+    if (aObjectif) infobulle.write('\n${wallet!.messageObjectif}');
 
     return Badge(
       isLabelVisible: aCommissionDuJour,
@@ -357,14 +444,27 @@ class BoutonWallet extends ConsumerWidget {
         fontWeight: FontWeight.w700,
         color: Colors.black,
       ),
-      label: aCommissionDuJour
-          ? Text(Fcfa.compacter(today))
-          : null,
+      label: aCommissionDuJour ? Text(Fcfa.compacter(today)) : null,
       child: IconButton(
-        tooltip: aCommissionDuJour
-            ? 'Mon wallet — +${Fcfa.formater(today)} aujourd\'hui'
-            : 'Mon wallet',
-        icon: const Icon(Icons.savings_outlined),
+        tooltip: infobulle.toString(),
+        icon: aObjectif
+            ? SizedBox(
+                width: 28,
+                height: 28,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    CircularProgressIndicator(
+                      value: wallet!.progressionObjectif,
+                      strokeWidth: 2.5,
+                      backgroundColor: Neon.bordure,
+                      color: Neon.emeraude,
+                    ),
+                    const Icon(Icons.savings_outlined, size: 16),
+                  ],
+                ),
+              )
+            : const Icon(Icons.savings_outlined),
         onPressed: () => ouvrirWallet(context),
       ),
     );

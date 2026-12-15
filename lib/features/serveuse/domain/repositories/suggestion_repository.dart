@@ -1,33 +1,37 @@
+import '../entities/menu_du_moment.dart';
 import '../entities/suggestion.dart';
 import '../entities/wallet.dart';
 
 abstract interface class SuggestionRepository {
-  /// Calcule la meilleure suggestion pour les produits actuellement dans le panier.
-  /// Renvoie null si aucune suggestion pertinente n'est disponible.
-  Future<SuggestionProduit?> suggererProduit(List<String> produitIds);
+  /// Calcule la meilleure suggestion pour le panier ([produitIds], dernier =
+  /// article qui vient d'être ajouté). [commandeId] = id du panier, utilisé
+  /// pour l'A/B test (groupe témoin sans suggestion).
+  Future<ResultatMoteurSuggestion> suggererProduit(List<String> produitIds, {String? commandeId});
 
-  /// Enregistre qu'un article a été ajouté via suggestion (appeler après creer_commande).
-  /// Idempotent : un doublon est ignoré silencieusement.
-  Future<void> enregistrerSuggestion({
+  /// Enregistre les suggestions acceptées après creer_commande (idempotent).
+  /// Le serveur recalcule les commissions (plafonnées par la marge).
+  Future<void> enregistrerSuggestions({
     required String commandeId,
-    required String produitId,
-    String? regleId,
-    required double commissionPercent,
-    required int commissionMontantFcfa,
+    required List<SuggestionAcceptee> acceptees,
   });
 
-  /// Crédite les commissions dues pour une commande encaissée/servie.
-  /// Idempotent : sans effet si déjà crédité ou commande pas encore payée.
+  /// Crédit manuel idempotent ; sans effet si la commande n'est pas encaissée.
   Future<void> crediterCommissions(String commandeId);
 
-  /// Renvoie le solde actuel et les 20 dernières transactions de l'employé connecté.
+  /// Menus du moment (écran Top) : plats très vendus + meilleur combo.
+  Future<List<MenuDuMoment>> menusDuMoment();
+
+  /// Solde, compteur du jour, en attente, objectif, 20 dernières transactions.
   Future<WalletSolde> monWallet();
 
-  /// Enregistre un événement de suggestion (affiche / refuse) pour le scoring.
+  /// Événement de suggestion (affiche / refuse / accepte) pour l'apprentissage.
   /// Appelé en fire-and-forget ; les erreurs ne bloquent pas le flux principal.
   Future<void> enregistrerEvenement({
     required String type,
     required String produitId,
     String? regleId,
+    String? declencheurId,
+    String? commandeId,
+    bool estCombo = false,
   });
 }

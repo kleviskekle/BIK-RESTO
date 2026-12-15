@@ -455,9 +455,9 @@ class _SectionSauvegardes extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
-              const Icon(Icons.folder_outlined, size: 15, color: Neon.gris),
+              Icon(Icons.folder_outlined, size: 15, color: Neon.gris),
               const SizedBox(width: 6),
-              const Text(
+              Text(
                 'RAPPORTS SAUVEGARDÉS',
                 style: TextStyle(
                   fontSize: 10,
@@ -469,7 +469,7 @@ class _SectionSauvegardes extends ConsumerWidget {
               const Spacer(),
               Text(
                 '${liste.length} fichier${liste.length > 1 ? 's' : ''}',
-                style: const TextStyle(fontSize: 10, color: Neon.gris),
+                style: TextStyle(fontSize: 10, color: Neon.gris),
               ),
             ]),
             const SizedBox(height: 10),
@@ -510,7 +510,7 @@ class _CarteFichier extends ConsumerWidget {
               ),
               Text(
                 _ddmmyyyyhhmm(fichier.modifie),
-                style: const TextStyle(fontSize: 10, color: Neon.gris),
+                style: TextStyle(fontSize: 10, color: Neon.gris),
               ),
             ],
           ),
@@ -584,7 +584,7 @@ class _EcranErreur extends StatelessWidget {
               style: const TextStyle(color: Neon.crimson, fontSize: 13),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Vérifiez que les migrations SQL ont été appliquées\n'
               'dans votre projet Supabase.',
               textAlign: TextAlign.center,
@@ -666,7 +666,7 @@ class _Ligne extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(color: Neon.gris, fontSize: 13),
+              style: TextStyle(color: Neon.gris, fontSize: 13),
             ),
           ),
           Text(

@@ -99,14 +99,14 @@ class _Contenu extends StatelessWidget {
               onEditer: () => onEditer(c),
             ),
         ] else
-          const Padding(
-            padding: EdgeInsets.only(top: 48),
+          Padding(
+            padding: const EdgeInsets.only(top: 48),
             child: Column(children: [
               Icon(Icons.account_balance_wallet_outlined, size: 64, color: Neon.gris),
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               Text('Aucune charge enregistrée',
                   style: TextStyle(color: Neon.gris, fontSize: 16)),
-              SizedBox(height: 4),
+              const SizedBox(height: 4),
               Text(
                 'Appuyez sur « Nouvelle charge » pour commencer.',
                 style: TextStyle(color: Neon.gris, fontSize: 12),
@@ -165,7 +165,7 @@ class _CarteSommaire extends StatelessWidget {
           const SizedBox(width: 16),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text(
+              Text(
                 'Couverture du mois',
                 style: TextStyle(color: Neon.gris, fontSize: 12),
               ),
@@ -207,7 +207,7 @@ class _LigneInfo extends StatelessWidget {
     return Row(children: [
       Flexible(
         child: Text(label,
-            style: const TextStyle(color: Neon.gris, fontSize: 12),
+            style: TextStyle(color: Neon.gris, fontSize: 12),
             overflow: TextOverflow.ellipsis),
       ),
       const SizedBox(width: 6),
@@ -443,7 +443,7 @@ class _BulleIntelligentState extends ConsumerState<_BulleIntelligente> {
             ),
           ),
           const SizedBox(height: 8),
-          const Divider(height: 1, color: Neon.bordure),
+          Divider(height: 1, color: Neon.bordure),
           const SizedBox(height: 10),
 
           if (toutEstRegle) ...[
@@ -486,10 +486,10 @@ class _BulleIntelligentState extends ConsumerState<_BulleIntelligente> {
 
             // 4. Déjà payées (pliées)
             if (dejaPays.isNotEmpty) ...[
-              const Divider(height: 1, color: Neon.bordure),
+              Divider(height: 1, color: Neon.bordure),
               const SizedBox(height: 6),
               Text('Payées ce mois (${dejaPays.length})',
-                  style: const TextStyle(color: Neon.gris, fontSize: 11)),
+                  style: TextStyle(color: Neon.gris, fontSize: 11)),
               const SizedBox(height: 6),
               for (final c in dejaPays) ...[
                 _TuilePayee(charge: c, onReouvrir: () => _reouvrirCharge(c.id)),
@@ -553,7 +553,7 @@ class _TuileEcheance extends StatelessWidget {
                   color: couleur, fontSize: 13, fontWeight: FontWeight.w700)),
           const SizedBox(height: 2),
           Text(detail,
-              style: const TextStyle(color: Neon.gris, fontSize: 11)),
+              style: TextStyle(color: Neon.gris, fontSize: 11)),
         ]),
       ),
     ]);
@@ -594,7 +594,7 @@ class _TuileItem extends StatelessWidget {
                   fontWeight: FontWeight.w700)),
           const SizedBox(height: 2),
           Text(detail,
-              style: const TextStyle(color: Neon.gris, fontSize: 11)),
+              style: TextStyle(color: Neon.gris, fontSize: 11)),
         ]),
       ),
     ]);
@@ -638,7 +638,7 @@ class _TuileActionPaiement extends StatelessWidget {
             ),
             Text(
               'Vous pouvez procéder au paiement — ${Fcfa.formater(charge.montantMensuel)} disponibles.',
-              style: const TextStyle(color: Neon.gris, fontSize: 11),
+              style: TextStyle(color: Neon.gris, fontSize: 11),
             ),
           ]),
         ),
@@ -698,17 +698,17 @@ class _TuilePayee extends StatelessWidget {
       Expanded(
         child: Text(charge.libelle,
             style:
-                const TextStyle(color: Neon.gris, fontSize: 12)),
+                TextStyle(color: Neon.gris, fontSize: 12)),
       ),
       Text(Fcfa.formater(charge.montantMensuel),
-          style: const TextStyle(
+          style: TextStyle(
               color: Neon.gris,
               fontSize: 11,
-              fontFeatures: [FontFeature.tabularFigures()])),
+              fontFeatures: [const FontFeature.tabularFigures()])),
       const SizedBox(width: 6),
       GestureDetector(
         onTap: onReouvrir,
-        child: const Icon(Icons.undo, color: Neon.gris, size: 14),
+        child: Icon(Icons.undo, color: Neon.gris, size: 14),
       ),
     ]);
   }
@@ -756,7 +756,7 @@ class _CarteCharge extends ConsumerWidget {
             Expanded(
               child: Text(
                 charge.libelle,
-                style: const TextStyle(color: Neon.texte, fontSize: 14, fontWeight: FontWeight.w600),
+                style: TextStyle(color: Neon.texte, fontSize: 14, fontWeight: FontWeight.w600),
               ),
             ),
             if (charge.couvert)
@@ -794,10 +794,10 @@ class _CarteCharge extends ConsumerWidget {
                 Row(children: [
                   Text(
                     '${Fcfa.formater(charge.montantCouvert)} / ${Fcfa.formater(charge.montantMensuel)}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: Neon.gris,
                       fontSize: 11,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                      fontFeatures: [const FontFeature.tabularFigures()],
                     ),
                   ),
                   const Spacer(),

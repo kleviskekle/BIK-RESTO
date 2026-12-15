@@ -59,7 +59,7 @@ class _VueRemisesCaisseState extends ConsumerState<VueRemisesCaisse> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('$e', style: const TextStyle(color: Neon.gris)),
+            Text('$e', style: TextStyle(color: Neon.gris)),
             const SizedBox(height: 12),
             FilledButton(
               onPressed: () => ref.invalidate(remisesCaisseProvider),
@@ -122,7 +122,7 @@ class _VueRemisesCaisseState extends ConsumerState<VueRemisesCaisse> {
                   ? Center(
                       child: Text(
                         'Aucune remise${_filtre != null ? ' dans ce filtre' : ''}',
-                        style: const TextStyle(color: Neon.gris),
+                        style: TextStyle(color: Neon.gris),
                       ),
                     )
                   : RefreshIndicator(
@@ -210,7 +210,7 @@ class _CarteRemiseState extends State<_CarteRemise> {
                   children: [
                     Text(
                       r.serveuseNom,
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: Neon.texte,
                           fontWeight: FontWeight.w700,
                           fontSize: 14),
@@ -218,7 +218,7 @@ class _CarteRemiseState extends State<_CarteRemise> {
                     const SizedBox(height: 2),
                     Text(
                       'Commande #${r.numero ?? '—'} · ${_fmtDate.format(r.createdAt)}',
-                      style: const TextStyle(color: Neon.gris, fontSize: 12),
+                      style: TextStyle(color: Neon.gris, fontSize: 12),
                     ),
                   ],
                 ),
@@ -391,7 +391,7 @@ class _Info extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label,
-              style: const TextStyle(color: Neon.gris, fontSize: 11)),
+              style: TextStyle(color: Neon.gris, fontSize: 11)),
           Text(
             valeur,
             style: TextStyle(

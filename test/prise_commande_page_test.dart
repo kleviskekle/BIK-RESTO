@@ -11,6 +11,7 @@ import 'package:resto_manager/features/auth/domain/entities/role_employe.dart';
 import 'package:resto_manager/features/auth/presentation/controllers/session_controller.dart';
 import 'package:resto_manager/features/serveuse/domain/entities/commande.dart';
 import 'package:resto_manager/features/serveuse/domain/entities/panier.dart';
+import 'package:resto_manager/features/serveuse/domain/entities/menu_du_moment.dart';
 import 'package:resto_manager/features/serveuse/domain/entities/produit.dart';
 import 'package:resto_manager/shared/domain/evenement_temps_reel.dart';
 import 'package:resto_manager/shared/domain/mode_paiement.dart';
@@ -128,17 +129,17 @@ class _FauxRepo implements CommandeRepository {
 
 class _FauxSuggestionRepo implements SuggestionRepository {
   @override
-  Future<SuggestionProduit?> suggererProduit(List<String> produitIds) async => null;
+  Future<ResultatMoteurSuggestion> suggererProduit(List<String> produitIds, {String? commandeId}) async =>
+      ResultatMoteurSuggestion.aucune;
   @override
-  Future<void> enregistrerSuggestion({
+  Future<void> enregistrerSuggestions({
     required String commandeId,
-    required String produitId,
-    String? regleId,
-    required double commissionPercent,
-    required int commissionMontantFcfa,
+    required List<SuggestionAcceptee> acceptees,
   }) async {}
   @override
   Future<void> crediterCommissions(String commandeId) async {}
+  @override
+  Future<List<MenuDuMoment>> menusDuMoment() async => const [];
   @override
   Future<WalletSolde> monWallet() async =>
       const WalletSolde(solde: 0, transactions: []);
@@ -147,6 +148,9 @@ class _FauxSuggestionRepo implements SuggestionRepository {
     required String type,
     required String produitId,
     String? regleId,
+    String? declencheurId,
+    String? commandeId,
+    bool estCombo = false,
   }) async {}
 }
 

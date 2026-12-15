@@ -154,7 +154,7 @@ BoxDecoration _verre(Color accent, {double lueur = 0.10}) => BoxDecoration(
       ],
     );
 
-const _styleTitre = TextStyle(fontSize: 11, letterSpacing: 0.5, fontWeight: FontWeight.w500, color: Neon.gris);
+TextStyle get _styleTitre => TextStyle(fontSize: 11, letterSpacing: 0.5, fontWeight: FontWeight.w500, color: Neon.gris);
 
 /// « Encaissé aujourd'hui » : montant en grand, part encaissée / reste.
 class _Hero extends StatelessWidget {
@@ -176,7 +176,7 @@ class _Hero extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Expanded(child: Text('Encaissé aujourd’hui', style: _styleTitre)),
+                Expanded(child: Text('Encaissé aujourd’hui', style: _styleTitre)),
                 _Pastille(
                   texte: '${t.nbEncaissees} commande${t.nbEncaissees > 1 ? 's' : ''}',
                   couleur: Neon.emeraude,
@@ -303,7 +303,7 @@ class _Kpi extends StatelessWidget {
                     detail,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: Neon.gris),
+                    style: TextStyle(fontSize: 12, color: Neon.gris),
                   ),
                 ),
                 if (live) ...[
@@ -397,7 +397,7 @@ class _Pastille extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        child: Text(texte, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Neon.texte)),
+        child: Text(texte, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Neon.texte)),
       ),
     );
   }
@@ -447,10 +447,10 @@ class _BlocJauges extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(titre, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Neon.texte)),
+            Text(titre, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Neon.texte)),
             const SizedBox(height: 14),
             if (lignes.isEmpty || max == 0)
-              const Text('Aucune vente encaissée aujourd’hui.', style: TextStyle(color: Neon.gris))
+              Text('Aucune vente encaissée aujourd’hui.', style: TextStyle(color: Neon.gris))
             else
               for (final l in lignes) _Jauge(ligne: l, total: total, max: max),
           ],
@@ -486,7 +486,7 @@ class _Jauge extends StatelessWidget {
                     l.libelle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, color: Neon.texte),
+                    style: TextStyle(fontSize: 13, color: Neon.texte),
                   ),
                 ),
                 Text('$pourcent %', style: Neon.chiffres.copyWith(fontSize: 12, color: Neon.gris)),
@@ -599,7 +599,7 @@ class _LigneSolde extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 5),
       child: Row(children: [
         Expanded(
-          child: Text(label, style: const TextStyle(fontSize: 12, color: Neon.gris)),
+          child: Text(label, style: TextStyle(fontSize: 12, color: Neon.gris)),
         ),
         Text(
           solde < 0 ? '-${Fcfa.formater(-solde)}' : Fcfa.formater(solde),

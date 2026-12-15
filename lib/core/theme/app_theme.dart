@@ -14,13 +14,18 @@ abstract final class Neutres {
 /// Palette « Dark Cyber » de l'espace manager : fond obsidienne, cartes en
 /// verre dépoli, accents néon porteurs de sens.
 abstract final class Neon {
-  static const fond = Color(0xFF09090B);
-  static const fondBarre = Color(0xFF0C0C0E);
-  static const carte = Color(0xFF121215);
-  static const carteHaute = Color(0xFF18181B);
-  static const bordure = Color(0xFF27272A);
-  static const texte = Color(0xFFFAFAFA);
-  static const gris = Color(0xFFA1A1AA);
+  /// Palette sombre (défaut) ou claire, selon le mode d'affichage choisi
+  /// (cf. [modeAffichageProvider]). Positionné par l'application avant la
+  /// construction des écrans ; l'arbre est reconstruit à chaque changement.
+  static bool sombre = true;
+
+  static Color get fond => sombre ? const Color(0xFF09090B) : const Color(0xFFF4F4F5);
+  static Color get fondBarre => sombre ? const Color(0xFF0C0C0E) : const Color(0xFFFFFFFF);
+  static Color get carte => sombre ? const Color(0xFF121215) : const Color(0xFFFFFFFF);
+  static Color get carteHaute => sombre ? const Color(0xFF18181B) : const Color(0xFFFAFAFA);
+  static Color get bordure => sombre ? const Color(0xFF27272A) : const Color(0xFFE4E4E7);
+  static Color get texte => sombre ? const Color(0xFFFAFAFA) : const Color(0xFF18181B);
+  static Color get gris => sombre ? const Color(0xFFA1A1AA) : const Color(0xFF71717A);
 
   /// Encaissé, réussite.
   static const emeraude = Color(0xFF10B981);
@@ -57,18 +62,45 @@ enum Ambiance {
   manager,
 }
 
+/// Apparence choisie dans l'application.
+enum ModeAffichage {
+  /// Ambiance d'origine de chaque poste (serveuse claire, manager sombre…).
+  auto,
+
+  /// Tout en clair.
+  clair,
+
+  /// Tout en sombre.
+  sombre,
+}
+
 abstract final class AppTheme {
   static const Color _primaire = Color(0xFFE65100); // écrans d'accueil (connexion)
+
+  /// Mode courant, positionné par l'application (cf. modeAffichageProvider).
+  static ModeAffichage mode = ModeAffichage.auto;
+
+  /// Applique un mode : palette [Neon] et thèmes d'ambiance.
+  static void appliquerMode(ModeAffichage m) {
+    mode = m;
+    Neon.sombre = m != ModeAffichage.clair;
+  }
 
   static ThemeData clair() => _base(ColorScheme.fromSeed(seedColor: _primaire));
 
   static ThemeData sombre() => _base(ColorScheme.fromSeed(seedColor: _primaire, brightness: Brightness.dark));
 
-  static ThemeData ambiance(Ambiance a) => switch (a) {
-        Ambiance.serveuse => _serveuse(),
-        Ambiance.cuisine => _cuisine(),
-        Ambiance.grill => _grill(),
-        Ambiance.manager => _manager(),
+  static ThemeData ambiance(Ambiance a) => switch ((mode, a)) {
+        (ModeAffichage.sombre, Ambiance.serveuse) =>
+          _manager(accent: Neutres.ambre, surAccent: Colors.black),
+        (ModeAffichage.clair, Ambiance.cuisine) =>
+          _base(ColorScheme.fromSeed(seedColor: const Color(0xFFCA8A04))),
+        (ModeAffichage.clair, Ambiance.grill) =>
+          _base(ColorScheme.fromSeed(seedColor: const Color(0xFFB23A2B))),
+        (_, Ambiance.serveuse) => _serveuse(),
+        (_, Ambiance.cuisine) => _cuisine(),
+        (_, Ambiance.grill) => _grill(),
+        (_, Ambiance.manager) => _manager(),
       };
 
   // ---------------------------------------------------------------------------
@@ -211,36 +243,48 @@ abstract final class AppTheme {
 
   /// Espace manager : « Dark Cyber » (fond obsidienne, cartes #121215 à
   /// bordure fine #27272A, accents néon cyan / émeraude / ambre / crimson).
-  static ThemeData _manager() {
-    final c = ColorScheme.fromSeed(seedColor: Neon.cyan, brightness: Brightness.dark).copyWith(
-      primary: Neon.cyan,
-      onPrimary: const Color(0xFF042F2E), // texte sombre sur cyan (contraste 8:1)
-      primaryContainer: const Color(0xFF083344),
-      onPrimaryContainer: const Color(0xFFA5F3FC),
+  static ThemeData _manager({Color accent = Neon.cyan, Color surAccent = const Color(0xFF042F2E)}) {
+    final sombre = Neon.sombre;
+    final base = ColorScheme.fromSeed(
+      seedColor: accent,
+      brightness: sombre ? Brightness.dark : Brightness.light,
+    );
+    final c = (sombre
+            ? base.copyWith(
+                primaryContainer: const Color(0xFF083344),
+                onPrimaryContainer: const Color(0xFFA5F3FC),
+                secondaryContainer: const Color(0xFF052E22),
+                onSecondaryContainer: const Color(0xFFA7F3D0),
+                errorContainer: const Color(0xFF3B0D0D),
+                onErrorContainer: const Color(0xFFFECACA),
+                surfaceContainerHigh: const Color(0xFF1F1F23),
+                outline: const Color(0xFF52525B),
+              )
+            : base.copyWith(
+                surfaceContainerHigh: const Color(0xFFF4F4F5),
+                outline: const Color(0xFFA1A1AA),
+              ))
+        .copyWith(
+      primary: accent,
+      onPrimary: surAccent, // texte sombre sur l'accent (contraste élevé)
       secondary: Neon.emeraude,
       onSecondary: const Color(0xFF022C22),
-      secondaryContainer: const Color(0xFF052E22),
-      onSecondaryContainer: const Color(0xFFA7F3D0),
       tertiary: Neon.ambre,
       onTertiary: Colors.black,
       error: Neon.crimson,
       onError: Colors.white,
-      errorContainer: const Color(0xFF3B0D0D),
-      onErrorContainer: const Color(0xFFFECACA),
       surface: Neon.fond,
       onSurface: Neon.texte,
       onSurfaceVariant: Neon.gris,
       surfaceContainerLowest: Neon.carte,
       surfaceContainerLow: Neon.carte,
       surfaceContainer: Neon.carteHaute,
-      surfaceContainerHigh: const Color(0xFF1F1F23),
       surfaceContainerHighest: Neon.bordure,
-      outline: const Color(0xFF52525B),
       outlineVariant: Neon.bordure,
     );
     return _base(c).copyWith(
       scaffoldBackgroundColor: Neon.fond,
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: Neon.fond,
         foregroundColor: Neon.texte,
         surfaceTintColor: Colors.transparent,
@@ -254,37 +298,37 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Neon.bordure),
+          side: BorderSide(color: Neon.bordure),
         ),
       ),
-      dialogTheme: const DialogThemeData(backgroundColor: Neon.carteHaute, surfaceTintColor: Colors.transparent),
-      bottomSheetTheme: const BottomSheetThemeData(backgroundColor: Neon.carteHaute, surfaceTintColor: Colors.transparent),
+      dialogTheme: DialogThemeData(backgroundColor: Neon.carteHaute, surfaceTintColor: Colors.transparent),
+      bottomSheetTheme: BottomSheetThemeData(backgroundColor: Neon.carteHaute, surfaceTintColor: Colors.transparent),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: Neon.fondBarre,
-        indicatorColor: Neon.cyan.withValues(alpha: 0.16),
-        selectedIconTheme: const IconThemeData(color: Neon.cyan),
-        unselectedIconTheme: const IconThemeData(color: Neon.gris),
-        selectedLabelTextStyle: const TextStyle(color: Neon.texte, fontWeight: FontWeight.w700, fontSize: 12),
-        unselectedLabelTextStyle: const TextStyle(color: Neon.gris, fontSize: 12),
+        indicatorColor: accent.withValues(alpha: 0.16),
+        selectedIconTheme: IconThemeData(color: accent),
+        unselectedIconTheme: IconThemeData(color: Neon.gris),
+        selectedLabelTextStyle: TextStyle(color: Neon.texte, fontWeight: FontWeight.w700, fontSize: 12),
+        unselectedLabelTextStyle: TextStyle(color: Neon.gris, fontSize: 12),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Neon.fondBarre,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: Neon.cyan.withValues(alpha: 0.16),
+        indicatorColor: accent.withValues(alpha: 0.16),
         iconTheme: WidgetStateProperty.resolveWith(
-          (etats) => IconThemeData(color: etats.contains(WidgetState.selected) ? Neon.cyan : Neon.gris),
+          (etats) => IconThemeData(color: etats.contains(WidgetState.selected) ? accent : Neon.gris),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (etats) => etats.contains(WidgetState.selected)
-              ? const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Neon.texte)
-              : const TextStyle(fontSize: 12, color: Neon.gris),
+              ? TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Neon.texte)
+              : TextStyle(fontSize: 12, color: Neon.gris),
         ),
       ),
-      dividerTheme: const DividerThemeData(color: Neon.bordure),
-      snackBarTheme: const SnackBarThemeData(
+      dividerTheme: DividerThemeData(color: Neon.bordure),
+      snackBarTheme: SnackBarThemeData(
         backgroundColor: Neon.carteHaute,
         contentTextStyle: TextStyle(color: Neon.texte),
-        actionTextColor: Neon.cyan,
+        actionTextColor: accent,
       ),
     );
   }
@@ -309,6 +353,8 @@ abstract final class AppTheme {
 /// Applique l'ambiance d'un poste à tout ce qui est en dessous (y compris
 /// les dialogues et tiroirs ouverts depuis cet écran).
 class AmbianceRole extends StatelessWidget {
+  // Le mode (AppTheme.mode) est appliqué par l'application, qui reconstruit
+  // tout l'arbre quand il change.
   const AmbianceRole({super.key, required this.ambiance, required this.child});
 
   final Ambiance ambiance;

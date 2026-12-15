@@ -89,7 +89,7 @@ class _DialogueRemiseCaisseState extends ConsumerState<DialogueRemiseCaisse> {
                   // Icône
                   const Icon(Icons.savings_outlined, size: 48, color: Color(0xFF7C3AED)),
                   const SizedBox(height: 16),
-                  const Text(
+                  Text(
                     'Remise de fonds',
                     style: TextStyle(
                         color: Neon.texte, fontSize: 20, fontWeight: FontWeight.bold),
@@ -98,7 +98,7 @@ class _DialogueRemiseCaisseState extends ConsumerState<DialogueRemiseCaisse> {
                   Text(
                     '${c.serveuse ?? 'Serveuse'} vous remet les fonds de la commande #${c.numero ?? '–'}',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: Neon.gris, fontSize: 14, height: 1.5),
                   ),
                   const SizedBox(height: 20),
@@ -124,7 +124,7 @@ class _DialogueRemiseCaisseState extends ConsumerState<DialogueRemiseCaisse> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
+                            Text(
                               'MONTANT',
                               style: TextStyle(
                                   fontSize: 11,
@@ -134,7 +134,7 @@ class _DialogueRemiseCaisseState extends ConsumerState<DialogueRemiseCaisse> {
                             ),
                             Text(
                               Fcfa.formater(c.total),
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w800,
                                   color: Neon.texte),
@@ -202,9 +202,9 @@ class _Ligne extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label,
-              style: const TextStyle(fontSize: 12, color: Neon.gris)),
+              style: TextStyle(fontSize: 12, color: Neon.gris)),
           Text(valeur,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: Neon.texte)),

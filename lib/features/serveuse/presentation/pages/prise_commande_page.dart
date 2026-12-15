@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../../core/notifications/alertes_sonores.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../shared/domain/alertes_commandes.dart';
 import '../../../../shared/widgets/notifications.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/mode_affichage.dart';
 import '../../../../core/utils/texte.dart';
 import '../../../../core/utils/fcfa.dart';
 import '../../../../shared/widgets/confirmation_sortie.dart';
@@ -19,6 +21,7 @@ import '../../../manager/presentation/widgets/vue_catalogue.dart';
 
 import '../../../auth/presentation/controllers/session_controller.dart';
 import '../../domain/entities/commande.dart';
+import '../../domain/entities/menu_du_moment.dart';
 import '../../domain/entities/panier.dart';
 import '../../domain/entities/produit.dart';
 import '../controllers/prise_commande_providers.dart';
@@ -59,44 +62,53 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
     ref.read(suggestionAutoriseeProvider.notifier).state = false;
     // Vider le trigger pour annuler d'éventuels calculs concurrents.
     ref.read(suggestionTriggerProvider.notifier).state = const [];
-    // Incrémenter le compteur de vues (rotation anti-lassitude : skip après 3×).
-    final countMap =
-        Map<String, int>.from(ref.read(suggestionsVuesCountProvider));
-    countMap[suggestion.produitId] =
-        (countMap[suggestion.produitId] ?? 0) + 1;
+    // Compteur de vues (rotation anti-lassitude : ignoré après 3 vues).
+    final countMap = Map<String, int>.from(ref.read(suggestionsVuesCountProvider));
+    countMap[suggestion.produitId] = (countMap[suggestion.produitId] ?? 0) + 1;
     ref.read(suggestionsVuesCountProvider.notifier).state = countMap;
 
-    // Enregistrer l'événement "affiche" pour le scoring de conversion.
-    ref.read(actionsSuggestionProvider).enregistrerEvenement(
+    final actions = ref.read(actionsSuggestionProvider);
+    final commandeId = ref.read(panierProvider).idCommande;
+    final combo = suggestion.combo;
+    // « affiche » : base du taux de conversion réel (par paire et créneau).
+    actions.enregistrerEvenement(
       type: 'affiche',
       produitId: suggestion.produitId,
       regleId: suggestion.regleId,
+      declencheurId: suggestion.declencheurId,
+      commandeId: commandeId,
+      estCombo: combo != null,
     );
 
+    Produit? produitDuCatalogue(String id) {
+      final produits = ref.read(produitsProvider).valueOrNull ?? [];
+      final p = produits.where((p) => p.id == id).firstOrNull;
+      if (p == null || !p.disponible) return null;
+      final qte = ref.read(panierProvider).quantiteDe(p.id);
+      if (p.quantiteMax != null && qte >= p.quantiteMax!) return null;
+      return p;
+    }
+
+    final ajoutes = <String>[];
     final resultat = await afficherPopupSuggestion(
       context,
       suggestion: suggestion,
       onAjouter: () {
-        final produits = ref.read(produitsProvider).valueOrNull ?? [];
-        final produit = produits
-            .where((p) => p.id == suggestion.produitId)
-            .firstOrNull;
-        if (produit != null && produit.disponible) {
-          final qte = ref.read(panierProvider).quantiteDe(produit.id);
-          final maxAtteint =
-              produit.quantiteMax != null && qte >= produit.quantiteMax!;
-          if (!maxAtteint) ref.read(panierProvider.notifier).ajouterSuggere(produit);
+        final p = produitDuCatalogue(suggestion.produitId);
+        if (p != null) {
+          ref.read(panierProvider.notifier).ajouterSuggere(p);
+          ajoutes.add(p.id);
         }
       },
-      onAjouterCombo: suggestion.comboItem == null
+      onAjouterCombo: combo == null
           ? null
           : () {
-              final produits = ref.read(produitsProvider).valueOrNull ?? [];
-              final combo = produits
-                  .where((p) => p.id == suggestion.comboItem!.produitId)
-                  .firstOrNull;
-              if (combo != null && combo.disponible) {
-                ref.read(panierProvider.notifier).ajouterSuggere(combo);
+              for (final item in combo.items.skip(1)) {
+                final p = produitDuCatalogue(item.produitId);
+                if (p != null) {
+                  ref.read(panierProvider.notifier).ajouterSuggere(p);
+                  ajoutes.add(p.id);
+                }
               }
             },
     );
@@ -104,35 +116,113 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
     if (!mounted) return;
     _suggestionEnCours = false;
 
-    if (resultat != SuggestionResultat.rien) {
-      final actions = ref.read(actionsSuggestionProvider);
-      // Article principal toujours enregistré.
-      actions.accepter(SuggestionAcceptee(
+    if (resultat != SuggestionResultat.rien && ajoutes.isNotEmpty) {
+      actions.enregistrerEvenement(
+        type: 'accepte',
         produitId: suggestion.produitId,
         regleId: suggestion.regleId,
-        commissionPercent: suggestion.commissionPercent,
-        commissionMontantFcfa: suggestion.commissionMontantFcfa,
-      ));
-      // Combo : enregistré sans commission propre (conversion tracée dans suggestion_evenements).
-      if (resultat == SuggestionResultat.duo &&
-          suggestion.comboItem != null) {
+        declencheurId: suggestion.declencheurId,
+        commandeId: commandeId,
+        estCombo: resultat == SuggestionResultat.duo,
+      );
+      // Combiné complet : commission combo, due seulement si tous les
+      // articles sont encore au panier à l'envoi (prix normal, sans remise).
+      final groupe = resultat == SuggestionResultat.duo && ajoutes.length >= 2 ? const Uuid().v4() : null;
+      if (groupe != null) {
+        ref.read(panierProvider.notifier).ajouterCombo(ComboPanier(groupe: groupe, produitIds: ajoutes));
+      }
+      for (final id in ajoutes) {
         actions.accepter(SuggestionAcceptee(
-          produitId: suggestion.comboItem!.produitId,
+          produitId: id,
+          regleId: id == suggestion.produitId ? suggestion.regleId : null,
+          commissionPercent: groupe == null ? suggestion.commissionPercent : 0,
+          commissionMontantFcfa: groupe == null ? suggestion.commissionMontantFcfa : 0,
+          declencheurId: suggestion.declencheurId,
+          comboGroupe: groupe,
         ));
       }
-    } else {
-      // Enregistrer le refus pour la pénalité de scoring.
-      ref.read(actionsSuggestionProvider).enregistrerEvenement(
+    } else if (resultat == SuggestionResultat.rien) {
+      // Refus : pénalité douce + rotation côté serveur (même contexte).
+      actions.enregistrerEvenement(
         type: 'refuse',
         produitId: suggestion.produitId,
         regleId: suggestion.regleId,
+        declencheurId: suggestion.declencheurId,
+        commandeId: commandeId,
+        estCombo: combo != null,
       );
-      final refusees = ref.read(suggestionsRefuseesProvider);
       ref.read(suggestionsRefuseesProvider.notifier).state = {
-        ...refusees,
+        ...ref.read(suggestionsRefuseesProvider),
         suggestion.produitId,
       };
     }
+  }
+
+  /// Menu du moment accepté depuis l'écran Top : plat + accompagnements au
+  /// panier ; les accompagnements comptent comme ventes suggérées (commission
+  /// recalculée et sécurisée côté serveur, au prix normal).
+  void _ajouterMenuDuMoment(MenuDuMoment menu) {
+    final produits = ref.read(produitsProvider).valueOrNull ?? [];
+    final panier = ref.read(panierProvider.notifier);
+    Produit? dispo(String id) {
+      final p = produits.where((p) => p.id == id).firstOrNull;
+      if (p == null || !p.disponible) return null;
+      final qte = ref.read(panierProvider).quantiteDe(p.id);
+      if (p.quantiteMax != null && qte >= p.quantiteMax!) return null;
+      return p;
+    }
+
+    final plat = dispo(menu.plat.produitId);
+    if (plat == null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('${menu.plat.nom} n\'est plus disponible')));
+      return;
+    }
+    panier.ajouter(plat);
+    final ajoutes = <String>[];
+    for (final item in menu.items) {
+      final p = dispo(item.produitId);
+      if (p != null) {
+        panier.ajouterSuggere(p);
+        ajoutes.add(p.id);
+      }
+    }
+    // L'ajout du plat a pu déclencher le moteur : le menu en tient lieu.
+    ref.read(suggestionAutoriseeProvider.notifier).state = false;
+    ref.read(suggestionTriggerProvider.notifier).state = const [];
+
+    if (ajoutes.isNotEmpty) {
+      final actions = ref.read(actionsSuggestionProvider);
+      final commandeId = ref.read(panierProvider).idCommande;
+      actions.enregistrerEvenement(
+        type: 'accepte',
+        produitId: ajoutes.first,
+        declencheurId: plat.id,
+        commandeId: commandeId,
+        estCombo: true,
+      );
+      final groupe = ajoutes.length >= 2 ? const Uuid().v4() : null;
+      if (groupe != null) {
+        panier.ajouterCombo(ComboPanier(groupe: groupe, produitIds: ajoutes));
+      }
+      for (final id in ajoutes) {
+        actions.accepter(SuggestionAcceptee(
+          produitId: id,
+          commissionPercent: 0,
+          commissionMontantFcfa: 0,
+          declencheurId: plat.id,
+          comboGroupe: groupe,
+        ));
+      }
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('Menu ajouté : ${1 + ajoutes.length} article${ajoutes.isEmpty ? '' : 's'}'),
+        duration: const Duration(seconds: 2),
+      ));
+    setState(() => _onglet = 0);
   }
 
   /// Alertes sur ses commandes, reçues en temps réel :
@@ -220,6 +310,7 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
           _ => 'Top recommandations',
         },
         actions: [
+          const BoutonModeAffichage(),
           const BoutonWallet(),
           Badge.count(
             count: nbTachesEnAttente,
@@ -269,6 +360,7 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
                         setState(() => _onglet = 0);
                       }
                     },
+                    onProposerMenu: _ajouterMenuDuMoment,
                   ),
               },
             ),

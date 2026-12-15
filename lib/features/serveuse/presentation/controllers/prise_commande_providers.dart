@@ -107,10 +107,18 @@ class PanierController extends AutoDisposeNotifier<Panier> {
   void ajouter(Produit produit) {
     state = state.ajouter(produit);
     if (ref.read(suggestionAutoriseeProvider)) {
-      final ids = state.lignes.map((l) => l.produit.id).toList();
+      // Le dernier id = article qui vient d'être ajouté (déclencheur).
+      final ids = [
+        for (final l in state.lignes)
+          if (l.produit.id != produit.id) l.produit.id,
+        produit.id,
+      ];
       ref.read(suggestionTriggerProvider.notifier).state = ids;
     }
   }
+
+  /// Mémorise un combiné accepté (remise appliquée tant qu'il est complet).
+  void ajouterCombo(ComboPanier combo) => state = state.avecCombo(combo);
 
   /// Ajoute un produit suggéré sans déclencher de nouvelle suggestion
   /// (évite la cascade de popups après acceptation).

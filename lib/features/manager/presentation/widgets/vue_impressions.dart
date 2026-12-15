@@ -309,7 +309,7 @@ class _CarteImpressionState extends ConsumerState<_CarteImpression> {
                       Row(
                         children: [
                           Text(_fmt.format(c.creeLe),
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 12, color: Neon.gris)),
                           const SizedBox(width: 6),
                           _Pilule(libelleStatut, couleur),
@@ -341,18 +341,18 @@ class _CarteImpressionState extends ConsumerState<_CarteImpression> {
                       SizedBox(
                         width: 30,
                         child: Text('${l.quantite}×',
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: Neon.gris)),
                       ),
                       Expanded(
                           child: Text(l.produit,
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 12, color: Neon.texte))),
                       Text(
                         Fcfa.formater(l.sousTotal),
-                        style: const TextStyle(fontSize: 12, color: Neon.gris),
+                        style: TextStyle(fontSize: 12, color: Neon.gris),
                       ),
                     ],
                   ),
@@ -501,7 +501,7 @@ class _DialogueFusionState extends ConsumerState<_DialogueFusion> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // En-tête colonnes
-                    const Row(
+                    Row(
                       children: [
                         Expanded(
                             flex: 5,
@@ -545,7 +545,7 @@ class _DialogueFusionState extends ConsumerState<_DialogueFusion> {
                               child: Text(
                                 '${l.quantite}×',
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
                                     color: Neon.gris),

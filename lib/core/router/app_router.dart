@@ -141,6 +141,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           sectionInitiale: switch (state.uri.queryParameters['section']) {
             'utilisateurs' => TableauBordManagerPage.sectionUtilisateurs,
             'analyses' => TableauBordManagerPage.sectionAnalyses,
+            'suggestions' => TableauBordManagerPage.sectionSuggestions,
             _ => 0,
           },
         ),

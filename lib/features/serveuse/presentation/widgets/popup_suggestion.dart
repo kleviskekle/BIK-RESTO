@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/fcfa.dart';
 import '../../domain/entities/suggestion.dart';
+import '../../domain/services/accroche_orale.dart';
 
 /// Affiche le popup plein écran de suggestion dès qu'un produit est ajouté.
 /// Retourne [SuggestionResultat.rien] si l'utilisateur passe,
@@ -39,6 +40,7 @@ Future<SuggestionResultat> afficherPopupSuggestion(
   return resultat ?? SuggestionResultat.rien;
 }
 
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Corps du dialogue
 // ─────────────────────────────────────────────────────────────────────────────
@@ -54,13 +56,16 @@ class _DialogContenu extends StatelessWidget {
   final VoidCallback onAjouter;
   final VoidCallback? onAjouterCombo;
 
+  bool get _menu => suggestion.combo != null && onAjouterCombo != null;
+
   @override
   Widget build(BuildContext context) {
     final padding = MediaQuery.paddingOf(context);
+    final combo = suggestion.combo;
     return Align(
       alignment: Alignment.bottomCenter,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(12, padding.top + 48, 12, padding.bottom + 16),
+        padding: EdgeInsets.fromLTRB(12, padding.top + 24, 12, padding.bottom + 16),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
           child: Material(
@@ -68,7 +73,6 @@ class _DialogContenu extends StatelessWidget {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                // ── Carte principale ─────────────────────────────────────
                 Container(
                   decoration: BoxDecoration(
                     color: Neon.carte,
@@ -82,154 +86,165 @@ class _DialogContenu extends StatelessWidget {
                       ),
                     ],
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // ── Visuel produit ───────────────────────────────
-                      ClipRRect(
-                        borderRadius:
-                            const BorderRadius.vertical(top: Radius.circular(28)),
-                        child: SizedBox(
-                          height: 196,
-                          child: _VisuelProduit(suggestion: suggestion),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // ── Visuel produit ───────────────────────────────
+                        ClipRRect(
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                          child: SizedBox(
+                            height: _menu ? 132 : 172,
+                            child: _VisuelProduit(suggestion: suggestion),
+                          ),
                         ),
-                      ),
-
-                      // ── Corps ────────────────────────────────────────
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _BadgeRaison(label: suggestion.raisonLabel),
-                            const SizedBox(height: 10),
-
-                            Text(
-                              suggestion.nom,
-                              style: const TextStyle(
-                                color: Neon.texte,
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                                height: 1.1,
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(child: _BadgeRaison(label: suggestion.raisonLabel)),
+                                  if (suggestion.tauxConversionPercent >= 15) ...[
+                                    const SizedBox(width: 6),
+                                    _BadgeSucces(taux: combo?.tauxConversionPercent ??
+                                        suggestion.tauxConversionPercent),
+                                  ],
+                                ],
                               ),
-                            ),
-                            const SizedBox(height: 8),
-
-                            Row(
-                              children: [
-                                _Pastille(label: suggestion.activiteNom),
-                                const Spacer(),
+                              const SizedBox(height: 10),
+                              Text(
+                                _menu ? 'PROPOSER CE MENU AU CLIENT' : 'PROPOSER CET ARTICLE AU CLIENT',
+                                style: TextStyle(
+                                  color: Neon.gris,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 1.2,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              if (_menu)
+                                _CompositionMenu(suggestion: suggestion)
+                              else ...[
                                 Text(
-                                  Fcfa.formater(suggestion.prix),
-                                  style: const TextStyle(
+                                  suggestion.nom,
+                                  style: TextStyle(
                                     color: Neon.texte,
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w700,
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.1,
                                   ),
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    _Pastille(label: suggestion.activiteNom),
+                                    const Spacer(),
+                                    Text(
+                                      Fcfa.formater(suggestion.prix),
+                                      style: TextStyle(
+                                        color: Neon.texte,
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
-                            ),
 
-                            // ── Combo disponible ──────────────────────
-                            if (suggestion.aCombo) ...[
-                              const SizedBox(height: 10),
-                              _BandeauCombo(suggestion: suggestion),
-                            ],
+                              // ── Phrase d'accroche orale ───────────────
+                              const SizedBox(height: 14),
+                              _PhraseAccroche(phrase: suggestion.phraseAccroche),
 
-                            if (suggestion.aCommission) ...[
-                              const SizedBox(height: 10),
-                              _BandeauCommission(suggestion: suggestion),
-                            ],
+                              // ── Commission serveuse + valeur client ───
+                              if (suggestion.aCommission || _menu) ...[
+                                const SizedBox(height: 12),
+                                _GainsDuo(suggestion: suggestion, menu: _menu),
+                              ],
 
-                            // ── Phrase d'accroche orale ───────────────
-                            const SizedBox(height: 14),
-                            _PhraseAccroche(phrase: suggestion.phraseAccroche),
-
-                            const SizedBox(height: 14),
-
-                            // ── Boutons ───────────────────────────────
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: OutlinedButton(
-                                    onPressed: () => Navigator.of(context)
-                                        .pop(SuggestionResultat.rien),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: Neon.gris,
-                                      side: const BorderSide(color: Neon.bordure),
-                                      shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(14)),
-                                      padding: const EdgeInsets.symmetric(vertical: 14),
-                                    ),
-                                    child: const Text('Passer'),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  flex: 2,
+                              const SizedBox(height: 16),
+                              if (_menu) ...[
+                                SizedBox(
+                                  width: double.infinity,
                                   child: FilledButton.icon(
                                     onPressed: () {
                                       onAjouter();
-                                      Navigator.of(context)
-                                          .pop(SuggestionResultat.article);
+                                      onAjouterCombo!();
+                                      Navigator.of(context).pop(SuggestionResultat.duo);
                                     },
                                     style: FilledButton.styleFrom(
                                       backgroundColor: Neon.ambre,
                                       foregroundColor: Colors.white,
-                                      shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(14)),
-                                      padding: const EdgeInsets.symmetric(vertical: 14),
-                                      textStyle: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 14,
-                                      ),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                      padding: const EdgeInsets.symmetric(vertical: 15),
+                                      textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                                     ),
-                                    icon: const Icon(
-                                        Icons.add_shopping_cart_rounded,
-                                        size: 18),
-                                    label: const Text('Ajouter à la commande'),
+                                    icon: const Icon(Icons.restaurant_menu_rounded, size: 18),
+                                    label: Text('Ajouter le menu — +${Fcfa.formater(combo!.prixTotal)}'),
                                   ),
                                 ),
+                                const SizedBox(height: 8),
                               ],
-                            ),
-
-                            // ── Bouton duo (si combo disponible) ──────
-                            if (suggestion.aCombo && onAjouterCombo != null) ...[
-                              const SizedBox(height: 8),
-                              SizedBox(
-                                width: double.infinity,
-                                child: OutlinedButton.icon(
-                                  onPressed: () {
-                                    onAjouter();
-                                    onAjouterCombo!();
-                                    Navigator.of(context)
-                                        .pop(SuggestionResultat.duo);
-                                  },
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: Neon.emeraude,
-                                    side: BorderSide(
-                                        color: Neon.emeraude.withValues(alpha: 0.5)),
-                                    shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(14)),
-                                    padding:
-                                        const EdgeInsets.symmetric(vertical: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: () => Navigator.of(context).pop(SuggestionResultat.rien),
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: Neon.gris,
+                                        side: BorderSide(color: Neon.bordure),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                        padding: const EdgeInsets.symmetric(vertical: 14),
+                                      ),
+                                      child: const Text('Le client refuse'),
+                                    ),
                                   ),
-                                  icon: const Icon(Icons.shopping_bag_outlined,
-                                      size: 16),
-                                  label: Text(
-                                    'Prendre le duo — ${Fcfa.formater(suggestion.prix + (suggestion.comboItem?.prix ?? 0))}',
-                                    style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    flex: _menu ? 1 : 2,
+                                    child: _menu
+                                        ? OutlinedButton(
+                                            onPressed: () {
+                                              onAjouter();
+                                              Navigator.of(context).pop(SuggestionResultat.article);
+                                            },
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: Neon.ambre,
+                                              side: BorderSide(color: Neon.ambre.withValues(alpha: 0.5)),
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                              padding: const EdgeInsets.symmetric(vertical: 14),
+                                            ),
+                                            child: Text(
+                                              'Seulement ${AccrocheOrale.nomLisible(suggestion.nom)}',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          )
+                                        : FilledButton.icon(
+                                            onPressed: () {
+                                              onAjouter();
+                                              Navigator.of(context).pop(SuggestionResultat.article);
+                                            },
+                                            style: FilledButton.styleFrom(
+                                              backgroundColor: Neon.ambre,
+                                              foregroundColor: Colors.white,
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                              padding: const EdgeInsets.symmetric(vertical: 14),
+                                              textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                                            ),
+                                            icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
+                                            label: const Text('Le client accepte'),
+                                          ),
                                   ),
-                                ),
+                                ],
                               ),
                             ],
-                          ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
 
@@ -249,8 +264,7 @@ class _DialogContenu extends StatelessWidget {
                         onTap: () => Navigator.of(context).pop(SuggestionResultat.rien),
                         child: const Padding(
                           padding: EdgeInsets.all(6),
-                          child: Icon(Icons.close_rounded,
-                              size: 18, color: Colors.white),
+                          child: Icon(Icons.close_rounded, size: 18, color: Colors.white),
                         ),
                       ),
                     ),
@@ -406,9 +420,61 @@ class _Config {
   final List<Color> couleurs;
 }
 
+
 // ─────────────────────────────────────────────────────────────────────────────
-// Sous-composants visuels
+// Composition du menu (plat déjà commandé + articles proposés)
 // ─────────────────────────────────────────────────────────────────────────────
+
+class _CompositionMenu extends StatelessWidget {
+  const _CompositionMenu({required this.suggestion});
+  final SuggestionProduit suggestion;
+
+  @override
+  Widget build(BuildContext context) {
+    final combo = suggestion.combo!;
+    Widget ligne(IconData icone, String nom, String prix, {bool acquis = false}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            children: [
+              Icon(icone, size: 18, color: acquis ? Neon.gris : Neon.ambre),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  nom,
+                  style: TextStyle(
+                    color: acquis ? Neon.gris : Neon.texte,
+                    fontSize: acquis ? 13 : 17,
+                    fontWeight: acquis ? FontWeight.w500 : FontWeight.w800,
+                  ),
+                ),
+              ),
+              Text(prix,
+                  style: TextStyle(
+                    color: acquis ? Neon.gris : Neon.texte,
+                    fontSize: acquis ? 12 : 15,
+                    fontWeight: FontWeight.w700,
+                  )),
+            ],
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (suggestion.declencheurNom != null)
+          ligne(Icons.check_circle_outline, suggestion.declencheurNom!, 'déjà commandé', acquis: true),
+        for (final i in combo.items)
+          ligne(_icone(i.famille), '+ ${i.nom}', Fcfa.formater(i.prix)),
+      ],
+    );
+  }
+
+  static IconData _icone(FamilleArticle f) => switch (f) {
+        FamilleArticle.boisson => Icons.local_bar_rounded,
+        FamilleArticle.accompagnement => Icons.rice_bowl_rounded,
+        FamilleArticle.dessert => Icons.icecream_rounded,
+        _ => Icons.restaurant_rounded,
+      };
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Phrase d'accroche orale pour la serveuse
@@ -422,27 +488,38 @@ class _PhraseAccroche extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
       decoration: BoxDecoration(
-        color: Neon.carteHaute,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Neon.bordure),
+        color: Neon.ambre.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Neon.ambre.withValues(alpha: 0.30)),
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.mic_rounded, size: 16, color: Neon.gris),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              phrase,
-              style: const TextStyle(
-                color: Neon.texte,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                fontStyle: FontStyle.italic,
-                height: 1.4,
+          const Row(
+            children: [
+              Icon(Icons.record_voice_over_rounded, size: 15, color: Neon.ambre),
+              SizedBox(width: 6),
+              Text(
+                'À DIRE AU CLIENT',
+                style: TextStyle(
+                  color: Neon.ambre,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.1,
+                ),
               ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '« $phrase »',
+            style: TextStyle(
+              color: Neon.texte,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              height: 1.35,
             ),
           ),
         ],
@@ -452,39 +529,124 @@ class _PhraseAccroche extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Bandeau combo
+// Commission de la serveuse + valeur ajoutée pour le client (sans remise)
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _BandeauCombo extends StatelessWidget {
-  const _BandeauCombo({required this.suggestion});
+class _GainsDuo extends StatelessWidget {
+  const _GainsDuo({required this.suggestion, required this.menu});
   final SuggestionProduit suggestion;
+  final bool menu;
 
   @override
   Widget build(BuildContext context) {
-    final combo = suggestion.comboItem!;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-      decoration: BoxDecoration(
-        color: Neon.ambre.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Neon.ambre.withValues(alpha: 0.28)),
-      ),
+    final combo = suggestion.combo;
+    final commission = menu && combo != null ? combo.commissionFcfa : suggestion.commissionEffective;
+    final String clientTitre;
+    final String clientValeur;
+    if (menu && combo != null) {
+      clientTitre = 'Pour le client';
+      clientValeur = combo.repasComplet ? 'Repas complet' : 'Duo complet';
+    } else {
+      clientTitre = 'Pour le client';
+      clientValeur = switch (suggestion.famille) {
+        FamilleArticle.boisson => 'Boisson fraîche',
+        FamilleArticle.accompagnement => 'Plat plus complet',
+        FamilleArticle.dessert => 'Fin de repas',
+        _ => 'Bien assorti',
+      };
+    }
+    return IntrinsicHeight(
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Icon(Icons.link_rounded, size: 16, color: Neon.ambre),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Duo disponible : ${combo.nom} (${Fcfa.formater(combo.prix)})',
-              style: const TextStyle(
-                color: Neon.ambre,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+          if (commission > 0)
+            Expanded(
+              child: _TuileGain(
+                icone: Icons.savings_rounded,
+                couleur: Neon.emeraude,
+                titre: 'Votre commission',
+                valeur: '+${Fcfa.formater(commission)}',
+                note: 'créditée à l\'encaissement',
               ),
+            ),
+          if (commission > 0) const SizedBox(width: 8),
+          Expanded(
+            child: _TuileGain(
+              icone: Icons.favorite_rounded,
+              couleur: Neon.ambre,
+              titre: clientTitre,
+              valeur: clientValeur,
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _TuileGain extends StatelessWidget {
+  const _TuileGain({
+    required this.icone,
+    required this.couleur,
+    required this.titre,
+    required this.valeur,
+    this.note,
+  });
+
+  final IconData icone;
+  final Color couleur;
+  final String titre;
+  final String valeur;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: couleur.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: couleur.withValues(alpha: 0.30)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icone, size: 14, color: couleur),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(titre,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: couleur, fontSize: 11, fontWeight: FontWeight.w600)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(valeur, style: TextStyle(color: couleur, fontSize: 17, fontWeight: FontWeight.w800)),
+          if (note != null)
+            Text(note!, style: TextStyle(color: Neon.gris, fontSize: 10)),
+        ],
+      ),
+    );
+  }
+}
+
+class _BadgeSucces extends StatelessWidget {
+  const _BadgeSucces({required this.taux});
+  final int taux;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Neon.emeraude.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        '$taux % de oui',
+        style: const TextStyle(color: Neon.emeraude, fontSize: 11, fontWeight: FontWeight.w700),
       ),
     );
   }
@@ -508,12 +670,11 @@ class _BadgeRaison extends StatelessWidget {
         children: [
           const Icon(Icons.auto_awesome_rounded, size: 12, color: Neon.ambre),
           const SizedBox(width: 5),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Neon.ambre,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Neon.ambre, fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -537,68 +698,11 @@ class _Pastille extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           color: Neon.gris,
           fontSize: 11,
           fontWeight: FontWeight.w500,
         ),
-      ),
-    );
-  }
-}
-
-class _BandeauCommission extends StatelessWidget {
-  const _BandeauCommission({required this.suggestion});
-  final SuggestionProduit suggestion;
-
-  String get _texte {
-    final buf = StringBuffer();
-    final pct = suggestion.commissionPercent;
-    final montant = suggestion.commissionEffective;
-    if (pct > 0) {
-      final s = pct == pct.roundToDouble()
-          ? pct.toInt().toString()
-          : pct.toStringAsFixed(1);
-      buf.write('+$s %');
-    }
-    if (montant > 0) {
-      if (buf.isNotEmpty) buf.write('  ·  ');
-      buf.write('+${Fcfa.formater(montant)}');
-    }
-    buf.write(' de commission sur cet article');
-    return buf.toString();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            Neon.emeraude.withValues(alpha: 0.14),
-            Neon.emeraude.withValues(alpha: 0.04),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Neon.emeraude.withValues(alpha: 0.28)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.savings_rounded, color: Neon.emeraude, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              _texte,
-              style: const TextStyle(
-                color: Neon.emeraude,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

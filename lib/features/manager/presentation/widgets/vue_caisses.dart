@@ -80,7 +80,7 @@ class _VueCaissesState extends ConsumerState<VueCaisses> {
               ),
             ],
             const SizedBox(height: 10),
-            const Text(
+            Text(
               'Les encaissements de la période sont arrêtés et le tableau de bord repart à zéro pour le service suivant.',
               style: TextStyle(fontSize: 12, color: Neon.gris),
             ),
@@ -142,8 +142,8 @@ class _VueCaissesState extends ConsumerState<VueCaisses> {
               ],
               const SizedBox(height: 14),
               if (e.agents.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(24),
+                Padding(
+                  padding: const EdgeInsets.all(24),
                   child: Text('Aucun encaissement depuis le dernier arrêté.',
                       textAlign: TextAlign.center, style: TextStyle(color: Neon.gris)),
                 )
@@ -163,8 +163,8 @@ class _VueCaissesState extends ConsumerState<VueCaisses> {
                 label: const Text('Valider et clôturer la journée'),
               ),
               if (!tousComptes)
-                const Padding(
-                  padding: EdgeInsets.only(top: 6),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
                   child: Text(
                     'Saisissez les espèces comptées pour chaque agent pour pouvoir clôturer.',
                     textAlign: TextAlign.center,
@@ -175,11 +175,11 @@ class _VueCaissesState extends ConsumerState<VueCaisses> {
               // Bilan du mois : primes suggérées, ajustables et validées par le manager.
               const SectionPrimes(),
               const SizedBox(height: 24),
-              const Text('Arrêtés précédents',
+              Text('Arrêtés précédents',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Neon.texte)),
               const SizedBox(height: 8),
               if (historique.isEmpty)
-                const Text('Aucun arrêté clôturé pour le moment.', style: TextStyle(color: Neon.gris))
+                Text('Aucun arrêté clôturé pour le moment.', style: TextStyle(color: Neon.gris))
               else
                 for (final h in historique) _LigneHistorique(h),
             ],
@@ -207,17 +207,17 @@ class _EnTeteArrete extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Arrêté de caisse — période en cours',
+          Text('Arrêté de caisse — période en cours',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Neon.texte)),
           const SizedBox(height: 2),
-          Text('Depuis le ${_date.format(e.debut)}', style: const TextStyle(fontSize: 12, color: Neon.gris)),
+          Text('Depuis le ${_date.format(e.debut)}', style: TextStyle(fontSize: 12, color: Neon.gris)),
           const SizedBox(height: 12),
           Text(
             Fcfa.formater(e.totalEncaisse),
             key: const ValueKey('total-periode-caisse'),
             style: Neon.chiffres.copyWith(fontSize: 28, fontWeight: FontWeight.w700, color: Neon.emeraude),
           ),
-          const Text('encaissés', style: TextStyle(fontSize: 12, color: Neon.gris)),
+          Text('encaissés', style: TextStyle(fontSize: 12, color: Neon.gris)),
           const SizedBox(height: 10),
           Wrap(
             spacing: 18,
@@ -247,7 +247,7 @@ class _Chiffre extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(libelle, style: const TextStyle(fontSize: 11, color: Neon.gris)),
+        Text(libelle, style: TextStyle(fontSize: 11, color: Neon.gris)),
         Text(montant ? Fcfa.formater(valeur) : '$valeur',
             style: Neon.chiffres.copyWith(fontSize: 14, fontWeight: FontWeight.w700, color: Neon.texte)),
       ],
@@ -279,7 +279,7 @@ class _Reportees extends StatelessWidget {
               '${e.nbNonEncaissees} commande(s) non encaissée(s) · ${Fcfa.formater(e.montantNonEncaisse)}\n'
               '${e.nonEncaissees.map((n) => '${n.nom} : ${n.nb} (${Fcfa.formater(n.montant)})').join(' · ')}\n'
               'Encaissez-les ou annulez-les ; sinon elles seront reportées au service suivant.',
-              style: const TextStyle(fontSize: 12.5, color: Neon.texte, height: 1.4),
+              style: TextStyle(fontSize: 12.5, color: Neon.texte, height: 1.4),
             ),
           ),
         ],
@@ -317,10 +317,10 @@ class _CarteAgent extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(a.nom, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Neon.texte)),
+                    Text(a.nom, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Neon.texte)),
                     Text(
                       '${RoleEmploye.depuisBase(a.role).libelle} · ${a.nb} encaissement${a.nb > 1 ? 's' : ''}',
-                      style: const TextStyle(fontSize: 12, color: Neon.gris),
+                      style: TextStyle(fontSize: 12, color: Neon.gris),
                     ),
                   ],
                 ),
@@ -354,7 +354,7 @@ class _CarteAgent extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 10),
                 child: etat == null
-                    ? const Text('À compter', style: TextStyle(color: Neon.gris))
+                    ? Text('À compter', style: TextStyle(color: Neon.gris))
                     : Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -438,7 +438,7 @@ Future<void> afficherRapportArrete(BuildContext context, ArreteCaisse r) => show
                 children: [
                   Text('Du ${_date.format(r.debut)} au ${_date.format(r.fin)}'
                       '${r.cloturePar == null ? '' : '\nClôturé par ${r.cloturePar}'}',
-                      style: const TextStyle(fontSize: 12, color: Neon.gris)),
+                      style: TextStyle(fontSize: 12, color: Neon.gris)),
                   const SizedBox(height: 12),
                   _LigneMontant('Total encaissé (${r.nbEncaissements})', r.totalEncaisse, gras: true),
                   _LigneMontant('Espèces attendues', r.totalEspeces),
@@ -470,7 +470,7 @@ Future<void> afficherRapportArrete(BuildContext context, ArreteCaisse r) => show
                                 Text(
                                   'Espèces ${Fcfa.formater(a.especes)} · comptées ${Fcfa.formater(a.reel ?? 0)}'
                                   ' · Mobile ${Fcfa.formater(a.mobileMoney)}',
-                                  style: const TextStyle(fontSize: 12, color: Neon.gris),
+                                  style: TextStyle(fontSize: 12, color: Neon.gris),
                                 ),
                               ],
                             ),

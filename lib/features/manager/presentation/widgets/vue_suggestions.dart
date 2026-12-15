@@ -8,6 +8,7 @@ import '../../../../core/utils/fcfa.dart';
 import '../../domain/entities/catalogue_entities.dart';
 import '../../domain/entities/suggestion_manager_entities.dart';
 import '../controllers/manager_providers.dart';
+import 'vue_pilotage_suggestions.dart';
 import '../../../serveuse/presentation/widgets/vue_top_suggestions.dart';
 
 class VueSuggestions extends ConsumerStatefulWidget {
@@ -24,7 +25,7 @@ class _VueSuggestionsState extends ConsumerState<VueSuggestions>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 3, vsync: this);
+    _tabs = TabController(length: 5, vsync: this);
   }
 
   @override
@@ -42,19 +43,25 @@ class _VueSuggestionsState extends ConsumerState<VueSuggestions>
           labelColor: Neon.emeraude,
           unselectedLabelColor: Neon.gris,
           indicatorColor: Neon.emeraude,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
           tabs: const [
+            Tab(text: 'Ventes suggérées'),
             Tab(text: 'Règles & Commissions'),
             Tab(text: 'Performances'),
-            Tab(text: 'Top Produits'),
+            Tab(text: 'Vitrine Top'),
+            Tab(text: 'Boosts & Réglages'),
           ],
         ),
         Expanded(
           child: TabBarView(
             controller: _tabs,
             children: const [
+              VueVentesSuggerees(),
               _OngletRegles(),
               _OngletPerformances(),
               VueTopSuggestions(),
+              VueBoostsReglages(),
             ],
           ),
         ),
@@ -100,7 +107,7 @@ class _ListeRegles extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
                 itemCount: regles.length,
                 separatorBuilder: (_, __) =>
-                    const Divider(height: 1, color: Neon.bordure, indent: 56),
+                    Divider(height: 1, color: Neon.bordure, indent: 56),
                 itemBuilder: (_, i) => _CarteRegle(regle: regles[i]),
               ),
         Positioned(
@@ -168,7 +175,7 @@ class _CarteRegle extends ConsumerWidget {
         children: [
           Text(
             'Si : ${regle.declencheurLabel}',
-            style: const TextStyle(color: Neon.gris, fontSize: 12),
+            style: TextStyle(color: Neon.gris, fontSize: 12),
           ),
           if (regle.aCommission)
             Text(
@@ -182,12 +189,12 @@ class _CarteRegle extends ConsumerWidget {
               ),
             ),
           if (!regle.actif)
-            const Text('Désactivée',
+            Text('Désactivée',
                 style: TextStyle(color: Neon.gris, fontSize: 11)),
         ],
       ),
       trailing: PopupMenuButton<_ActionRegle>(
-        icon: const Icon(Icons.more_vert, color: Neon.gris),
+        icon: Icon(Icons.more_vert, color: Neon.gris),
         color: Neon.carteHaute,
         onSelected: (action) => _traiter(context, ref, action),
         itemBuilder: (_) => [
@@ -251,11 +258,11 @@ class _CarteRegle extends ConsumerWidget {
           context: context,
           builder: (_) => AlertDialog(
             backgroundColor: Neon.carte,
-            title: const Text('Supprimer la règle ?',
+            title: Text('Supprimer la règle ?',
                 style: TextStyle(color: Neon.texte)),
             content: Text(
               '« ${regle.produitSuggereNom} » ne sera plus suggéré.',
-              style: const TextStyle(color: Neon.gris),
+              style: TextStyle(color: Neon.gris),
             ),
             actions: [
               TextButton(
@@ -397,7 +404,7 @@ class _FormRegleState extends ConsumerState<_FormRegle> {
               children: [
                 Text(
                   widget.regle == null ? 'Nouvelle règle' : 'Modifier la règle',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: Neon.texte,
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
@@ -445,12 +452,12 @@ class _FormRegleState extends ConsumerState<_FormRegle> {
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _libelleCtrl,
-                  style: const TextStyle(color: Neon.texte),
+                  style: TextStyle(color: Neon.texte),
                   decoration: _deco('Message court (ex: Souvent pris ensemble)'),
                   maxLength: 60,
                   buildCounter: (_, {required currentLength, required isFocused, maxLength}) =>
                       Text('$currentLength/$maxLength',
-                          style: const TextStyle(color: Neon.gris, fontSize: 11)),
+                          style: TextStyle(color: Neon.gris, fontSize: 11)),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -458,7 +465,7 @@ class _FormRegleState extends ConsumerState<_FormRegle> {
                     Expanded(
                       child: TextFormField(
                         controller: _commPctCtrl,
-                        style: const TextStyle(color: Neon.texte),
+                        style: TextStyle(color: Neon.texte),
                         decoration: _deco('Commission %'),
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         inputFormatters: [
@@ -470,7 +477,7 @@ class _FormRegleState extends ConsumerState<_FormRegle> {
                     Expanded(
                       child: TextFormField(
                         controller: _commMontantCtrl,
-                        style: const TextStyle(color: Neon.texte),
+                        style: TextStyle(color: Neon.texte),
                         decoration: _deco('Commission fixe (FCFA)'),
                         keyboardType: TextInputType.number,
                         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -478,8 +485,8 @@ class _FormRegleState extends ConsumerState<_FormRegle> {
                     ),
                   ],
                 ),
-                const Padding(
-                  padding: EdgeInsets.only(top: 6, bottom: 4),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, bottom: 4),
                   child: Text(
                     'Si les deux sont définis, le montant fixe prend la priorité.',
                     style: TextStyle(color: Neon.gris, fontSize: 11),
@@ -489,7 +496,7 @@ class _FormRegleState extends ConsumerState<_FormRegle> {
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _prioriteCtrl,
-                  style: const TextStyle(color: Neon.texte),
+                  style: TextStyle(color: Neon.texte),
                   decoration: _deco('Priorité (0 = normale, plus élevé = prioritaire)'),
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -498,7 +505,7 @@ class _FormRegleState extends ConsumerState<_FormRegle> {
                 const SizedBox(height: 12),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Règle active',
+                  title: Text('Règle active',
                       style: TextStyle(color: Neon.texte, fontWeight: FontWeight.w600)),
                   value: _actif,
                   activeThumbColor: Neon.emeraude,
@@ -550,16 +557,16 @@ class _FormRegleState extends ConsumerState<_FormRegle> {
 
   static InputDecoration _deco(String label) => InputDecoration(
         labelText: label,
-        labelStyle: const TextStyle(color: Neon.gris),
+        labelStyle: TextStyle(color: Neon.gris),
         filled: true,
         fillColor: Neon.carteHaute,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Neon.bordure),
+          borderSide: BorderSide(color: Neon.bordure),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Neon.bordure),
+          borderSide: BorderSide(color: Neon.bordure),
         ),
       );
 }
@@ -588,16 +595,16 @@ class _SelectorProduit extends StatelessWidget {
     return InputDecorator(
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: const TextStyle(color: Neon.gris, fontSize: 13),
+        labelStyle: TextStyle(color: Neon.gris, fontSize: 13),
         filled: true,
         fillColor: Neon.carteHaute,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Neon.bordure),
+          borderSide: BorderSide(color: Neon.bordure),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Neon.bordure),
+          borderSide: BorderSide(color: Neon.bordure),
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       ),
@@ -606,14 +613,14 @@ class _SelectorProduit extends StatelessWidget {
           value: selectedId,
           isExpanded: true,
           dropdownColor: Neon.carte,
-          style: const TextStyle(color: Neon.texte, fontSize: 14),
+          style: TextStyle(color: Neon.texte, fontSize: 14),
           hint: Text(
             obligatoire ? 'Sélectionner *' : 'Aucun (optionnel)',
-            style: const TextStyle(color: Neon.gris, fontSize: 13),
+            style: TextStyle(color: Neon.gris, fontSize: 13),
           ),
           items: [
             if (!obligatoire)
-              const DropdownMenuItem<String?>(
+              DropdownMenuItem<String?>(
                 value: null,
                 child: Text('Aucun', style: TextStyle(color: Neon.gris)),
               ),
@@ -630,7 +637,7 @@ class _SelectorProduit extends StatelessWidget {
           onChanged: onChanged,
           selectedItemBuilder: (_) => [
             if (!obligatoire)
-              const Text('Aucun', style: TextStyle(color: Neon.gris)),
+              Text('Aucun', style: TextStyle(color: Neon.gris)),
             for (final act in activites)
               for (final art in act.articles)
                 Text(art.nom, overflow: TextOverflow.ellipsis),
@@ -659,16 +666,16 @@ class _SelectorActivite extends StatelessWidget {
     return InputDecorator(
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: const TextStyle(color: Neon.gris, fontSize: 13),
+        labelStyle: TextStyle(color: Neon.gris, fontSize: 13),
         filled: true,
         fillColor: Neon.carteHaute,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Neon.bordure),
+          borderSide: BorderSide(color: Neon.bordure),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Neon.bordure),
+          borderSide: BorderSide(color: Neon.bordure),
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       ),
@@ -677,11 +684,11 @@ class _SelectorActivite extends StatelessWidget {
           value: selectedId,
           isExpanded: true,
           dropdownColor: Neon.carte,
-          style: const TextStyle(color: Neon.texte, fontSize: 14),
-          hint: const Text('Aucune (optionnel)',
+          style: TextStyle(color: Neon.texte, fontSize: 14),
+          hint: Text('Aucune (optionnel)',
               style: TextStyle(color: Neon.gris, fontSize: 13)),
           items: [
-            const DropdownMenuItem<String?>(
+            DropdownMenuItem<String?>(
               value: null,
               child: Text('Aucune', style: TextStyle(color: Neon.gris)),
             ),
@@ -693,7 +700,7 @@ class _SelectorActivite extends StatelessWidget {
           ],
           onChanged: onChanged,
           selectedItemBuilder: (_) => [
-            const Text('Aucune', style: TextStyle(color: Neon.gris)),
+            Text('Aucune', style: TextStyle(color: Neon.gris)),
             for (final act in activites) Text(act.nom, overflow: TextOverflow.ellipsis),
           ],
         ),
@@ -836,7 +843,7 @@ class _PanneauStats extends StatelessWidget {
             sousTexte: 'Les données apparaîtront ici\naprès les premières suggestions vendues.',
           )
         else ...[
-          const Text(
+          Text(
             'TOP VENDEURS DE SUGGESTIONS',
             style: TextStyle(
               color: Neon.gris,
@@ -859,13 +866,14 @@ class _StatCell extends StatelessWidget {
     required this.label,
     required this.valeur,
     required this.icone,
-    this.couleur = Neon.texte,
+    this.couleur,
   });
 
   final String label;
   final String valeur;
   final IconData icone;
-  final Color couleur;
+  final Color? couleur;
+  Color get _coul => couleur ?? Neon.texte;
 
   @override
   Widget build(BuildContext context) {
@@ -874,11 +882,11 @@ class _StatCell extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(icone, size: 14, color: couleur),
+            Icon(icone, size: 14, color: _coul),
             const SizedBox(width: 6),
             Flexible(
               child: Text(label,
-                  style: const TextStyle(color: Neon.gris, fontSize: 11),
+                  style: TextStyle(color: Neon.gris, fontSize: 11),
                   overflow: TextOverflow.ellipsis),
             ),
           ],
@@ -887,7 +895,7 @@ class _StatCell extends StatelessWidget {
         Text(
           valeur,
           style: TextStyle(
-            color: couleur,
+            color: _coul,
             fontSize: 18,
             fontWeight: FontWeight.w800,
           ),
@@ -940,11 +948,11 @@ class _LignePerf extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(perf.employeNom,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: Neon.texte, fontSize: 13, fontWeight: FontWeight.w700)),
                 Text(
                   '${perf.nbVentes} vente${perf.nbVentes > 1 ? 's' : ''} · ${Fcfa.formater(perf.ventesCfa)}',
-                  style: const TextStyle(color: Neon.gris, fontSize: 12),
+                  style: TextStyle(color: Neon.gris, fontSize: 12),
                 ),
               ],
             ),
@@ -983,10 +991,10 @@ class _SectionLabel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label,
-            style: const TextStyle(
+            style: TextStyle(
                 color: Neon.gris, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.1)),
         if (sous != null)
-          Text(sous!, style: const TextStyle(color: Neon.gris, fontSize: 11)),
+          Text(sous!, style: TextStyle(color: Neon.gris, fontSize: 11)),
       ],
     );
   }
@@ -1008,7 +1016,7 @@ class _Erreur extends StatelessWidget {
             const Icon(Icons.error_outline, color: Neon.crimson, size: 48),
             const SizedBox(height: 12),
             Text(message,
-                style: const TextStyle(color: Neon.gris),
+                style: TextStyle(color: Neon.gris),
                 textAlign: TextAlign.center),
             const SizedBox(height: 16),
             OutlinedButton.icon(
@@ -1044,12 +1052,12 @@ class _Vide extends StatelessWidget {
             Icon(icone, size: 56, color: Neon.gris),
             const SizedBox(height: 16),
             Text(texte,
-                style: const TextStyle(
+                style: TextStyle(
                     color: Neon.gris, fontSize: 15, fontWeight: FontWeight.w500),
                 textAlign: TextAlign.center),
             const SizedBox(height: 8),
             Text(sousTexte,
-                style: const TextStyle(color: Neon.gris, fontSize: 13),
+                style: TextStyle(color: Neon.gris, fontSize: 13),
                 textAlign: TextAlign.center),
           ],
         ),

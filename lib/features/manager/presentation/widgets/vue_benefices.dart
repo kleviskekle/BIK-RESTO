@@ -237,7 +237,7 @@ class _CarteResume extends StatelessWidget {
           children: [
             Text(
               periode.libelle,
-              style: const TextStyle(color: Neon.gris, fontSize: 11, letterSpacing: 0.6),
+              style: TextStyle(color: Neon.gris, fontSize: 11, letterSpacing: 0.6),
             ),
             const SizedBox(height: 4),
             Text(
@@ -248,7 +248,7 @@ class _CarteResume extends StatelessWidget {
                 fontSize: 32,
               ),
             ),
-            const Text(
+            Text(
               'Bénéfice net',
               style: TextStyle(color: Neon.gris, fontSize: 12),
             ),
@@ -286,7 +286,7 @@ class _MiniKpi extends StatelessWidget {
           Text(valeur,
               style: TextStyle(
                   color: couleur, fontWeight: FontWeight.w700, fontSize: 13)),
-          Text(label, style: const TextStyle(color: Neon.gris, fontSize: 11)),
+          Text(label, style: TextStyle(color: Neon.gris, fontSize: 11)),
         ]),
       );
 }
@@ -385,7 +385,7 @@ class _LigneProduit extends StatelessWidget {
                           ?.copyWith(fontWeight: FontWeight.w600)),
                   Text(
                     '${produit.categorie}  ·  ${produit.quantite} vendu${produit.quantite > 1 ? 's' : ''}',
-                    style: const TextStyle(color: Neon.gris, fontSize: 11),
+                    style: TextStyle(color: Neon.gris, fontSize: 11),
                   ),
                 ],
               ),
@@ -421,7 +421,7 @@ class _LigneProduit extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               Fcfa.formater(produit.ca),
-              style: const TextStyle(color: Neon.gris, fontSize: 11),
+              style: TextStyle(color: Neon.gris, fontSize: 11),
             ),
           ]),
           if (produit.prixAchatUnitaire > 0) ...[
@@ -431,7 +431,7 @@ class _LigneProduit extends StatelessWidget {
               child: Text(
                 'Achat ${Fcfa.formater(produit.prixAchatUnitaire)}'
                 '  →  Vente ${Fcfa.formater(produit.prixVenteUnitaire)} / unité',
-                style: const TextStyle(color: Neon.gris, fontSize: 11),
+                style: TextStyle(color: Neon.gris, fontSize: 11),
               ),
             ),
           ],
@@ -507,7 +507,7 @@ class _CarteCategorie extends StatelessWidget {
                   Text(
                     '${cat.nbProduits} produit${cat.nbProduits > 1 ? 's' : ''}'
                     '  ·  ${cat.quantite} vendu${cat.quantite > 1 ? 's' : ''}',
-                    style: const TextStyle(color: Neon.gris, fontSize: 11),
+                    style: TextStyle(color: Neon.gris, fontSize: 11),
                   ),
                 ]),
               ),
@@ -572,9 +572,9 @@ class _CarteCategorie extends StatelessWidget {
 
           // ── Ligne de données CA / Achats liés / Part CA ───────────────
           Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: Neon.carteHaute,
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(14)),
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(14)),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
@@ -618,7 +618,7 @@ class _Legende extends StatelessWidget {
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 4),
-        Text(label, style: const TextStyle(color: Neon.gris, fontSize: 10)),
+        Text(label, style: TextStyle(color: Neon.gris, fontSize: 10)),
       ]);
 }
 
@@ -643,7 +643,7 @@ class _PillInfo extends StatelessWidget {
           Text(valeur,
               style: TextStyle(
                   color: couleur, fontWeight: FontWeight.w600, fontSize: 12)),
-          Text(label, style: const TextStyle(color: Neon.gris, fontSize: 10)),
+          Text(label, style: TextStyle(color: Neon.gris, fontSize: 10)),
         ],
       );
 }

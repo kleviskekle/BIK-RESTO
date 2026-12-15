@@ -18,6 +18,7 @@ import '../../../../shared/domain/remise_caisse_statut.dart';
 import '../../../../shared/domain/type_commande.dart';
 import '../../domain/entities/manager_entities.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/mode_affichage.dart';
 import '../../../../features/auth/presentation/controllers/session_controller.dart';
 import '../../../../shared/widgets/confirmation_sortie.dart';
 import '../../../../shared/widgets/ecran_module.dart';
@@ -70,6 +71,7 @@ class TableauBordManagerPage extends ConsumerStatefulWidget {
 
   static const sectionUtilisateurs = 4;
   static const sectionAnalyses = 5;
+  static const sectionSuggestions = 16;
 
   @override
   ConsumerState<TableauBordManagerPage> createState() => _TableauBordManagerPageState();
@@ -185,7 +187,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
               children: [
                 Text(
                   '${pretes.length} plat${pretes.length > 1 ? 's' : ''} à retirer',
-                  style: const TextStyle(color: Neon.texte, fontWeight: FontWeight.w700, fontSize: 14),
+                  style: TextStyle(color: Neon.texte, fontWeight: FontWeight.w700, fontSize: 14),
                 ),
                 Text(
                   noms,
@@ -277,7 +279,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
               children: [
                 Text(
                   '${c.serveuse ?? 'Serveuse'} · $lieu',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: Neon.texte,
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
@@ -431,8 +433,8 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(20, 4, 16, 4),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 16, 4),
                   child: Text('ANALYSE & FINANCE',
                       style: TextStyle(
                           fontSize: 10,
@@ -451,8 +453,8 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
                     },
                   ),
                 const Divider(height: 1, indent: 16, endIndent: 16),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(20, 12, 16, 4),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 16, 4),
                   child: Text('GESTION',
                       style: TextStyle(
                           fontSize: 10,
@@ -474,6 +476,20 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
                       setState(() => _section = i);
                     },
                   ),
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 16, 8),
+                  child: Text('APPARENCE',
+                      style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.2,
+                          color: Neon.gris)),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: SelecteurModeAffichage(),
+                ),
               ],
             ),
           ),
@@ -532,6 +548,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
               onPressed: () => context.go(Routes.cuisine),
             ),
             const BoutonImprimante(),
+            if (large) const BoutonModeAffichage(),
             if (large)
               Tooltip(
                 message: connecte
@@ -669,7 +686,7 @@ class _DialogPalierCA extends StatelessWidget {
             Text(
               'Félicitations !\nVous venez d\'atteindre le cap de\n${Fcfa.formater(montant)}\nde chiffre d\'affaires aujourd\'hui.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Neon.texte, fontSize: 15, height: 1.65),
+              style: TextStyle(color: Neon.texte, fontSize: 15, height: 1.65),
             ),
             const SizedBox(height: 28),
             SizedBox(

@@ -158,11 +158,11 @@ class _InfoCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: Neon.bordure),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(Icons.info_outline, size: 18, color: Neon.gris),
-          SizedBox(width: 10),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               'Les alertes sont envoyées à capitalesupermarche@gmail.com via la Edge Function Supabase '

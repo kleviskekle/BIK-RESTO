@@ -192,11 +192,11 @@ class _EcranBlocage extends StatelessWidget {
                           Text(
                             tache.description!,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(color: Neon.gris, fontSize: 14),
+                            style: TextStyle(color: Neon.gris, fontSize: 14),
                           ),
                         ],
                         const SizedBox(height: 12),
-                        const Text(
+                        Text(
                           "C’est l’heure de réaliser votre tâche attribuée.",
                           textAlign: TextAlign.center,
                           style: TextStyle(color: Neon.gris, fontSize: 13, height: 1.5),

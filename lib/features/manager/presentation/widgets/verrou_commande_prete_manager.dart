@@ -120,14 +120,14 @@ class VerrouCommandePreteManager extends StatelessWidget {
                                 Expanded(
                                   child: Text(
                                     l.produit,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                         color: Neon.texte, fontSize: 14),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
                                   Fcfa.formater(l.sousTotal),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       color: Neon.gris, fontSize: 13),
                                 ),
                               ],
@@ -138,12 +138,12 @@ class VerrouCommandePreteManager extends StatelessWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text('Total',
+                              Text('Total',
                                   style:
                                       TextStyle(color: Neon.gris, fontSize: 13)),
                               Text(
                                 Fcfa.formater(c.total),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: Neon.texte,
                                   fontWeight: FontWeight.w700,
                                   fontSize: 15,
@@ -213,7 +213,7 @@ class _Info extends StatelessWidget {
         children: [
           Icon(icone, size: 14, color: Neon.gris),
           const SizedBox(width: 4),
-          Text(texte, style: const TextStyle(color: Neon.gris, fontSize: 13)),
+          Text(texte, style: TextStyle(color: Neon.gris, fontSize: 13)),
         ],
       );
 }

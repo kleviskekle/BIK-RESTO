@@ -204,7 +204,7 @@ class _FormulaireCreationState extends ConsumerState<_FormulaireCreation> {
       color: Neon.carteHaute,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Neon.bordure),
+        side: BorderSide(color: Neon.bordure),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -212,7 +212,7 @@ class _FormulaireCreationState extends ConsumerState<_FormulaireCreation> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Raccourcis titre
-            const Text('Raccourcis',
+            Text('Raccourcis',
                 style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
@@ -228,7 +228,7 @@ class _FormulaireCreationState extends ConsumerState<_FormulaireCreation> {
                     label: Text('$emoji $label', style: const TextStyle(fontSize: 12)),
                     onPressed: () => setState(() => _ctrl.text = '$emoji $label'),
                     backgroundColor: Neon.carte,
-                    side: const BorderSide(color: Neon.bordure),
+                    side: BorderSide(color: Neon.bordure),
                   ),
               ],
             ),
@@ -341,14 +341,14 @@ class _ListeTaches extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (taches.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(32),
+          padding: const EdgeInsets.all(32),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.task_alt, size: 48, color: Neon.gris),
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               Text(
                 'Aucune tâche programmée',
                 style: TextStyle(color: Neon.gris, fontSize: 15),
@@ -447,16 +447,16 @@ class _CarteTache extends StatelessWidget {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      const Icon(Icons.schedule, size: 13, color: Neon.gris),
+                      Icon(Icons.schedule, size: 13, color: Neon.gris),
                       const SizedBox(width: 4),
                       Text(_formatDateHeure(context),
-                          style: const TextStyle(color: Neon.gris, fontSize: 12)),
+                          style: TextStyle(color: Neon.gris, fontSize: 12)),
                       const SizedBox(width: 10),
-                      const Icon(Icons.person_outline, size: 13, color: Neon.gris),
+                      Icon(Icons.person_outline, size: 13, color: Neon.gris),
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(nomServeuse,
-                            style: const TextStyle(color: Neon.gris, fontSize: 12),
+                            style: TextStyle(color: Neon.gris, fontSize: 12),
                             overflow: TextOverflow.ellipsis),
                       ),
                     ],

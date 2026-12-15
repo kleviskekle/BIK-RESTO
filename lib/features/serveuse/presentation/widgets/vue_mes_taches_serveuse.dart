@@ -21,9 +21,9 @@ class MesTachesSheet extends ConsumerWidget {
       maxChildSize: 0.92,
       expand: false,
       builder: (_, scroll) => Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: Neon.carteHaute,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: Column(
           children: [
@@ -84,12 +84,12 @@ class _EtatVide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.task_alt, size: 48, color: Neon.gris),
-          SizedBox(height: 12),
+          const SizedBox(height: 12),
           Text(
             'Aucune tâche assignée',
             style: TextStyle(color: Neon.gris, fontSize: 15),
@@ -164,7 +164,7 @@ class _EnTete extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Text('($nombre)',
-              style: const TextStyle(color: Neon.gris, fontSize: 12)),
+              style: TextStyle(color: Neon.gris, fontSize: 12)),
         ],
       ),
     );
@@ -227,10 +227,10 @@ class _CarteTache extends ConsumerWidget {
                   const SizedBox(height: 2),
                   Row(
                     children: [
-                      const Icon(Icons.schedule, size: 12, color: Neon.gris),
+                      Icon(Icons.schedule, size: 12, color: Neon.gris),
                       const SizedBox(width: 3),
                       Text(_formatDateHeure(),
-                          style: const TextStyle(color: Neon.gris, fontSize: 11)),
+                          style: TextStyle(color: Neon.gris, fontSize: 11)),
                       if (tache.recurrence.recurrente) ...[
                         const SizedBox(width: 8),
                         const Icon(Icons.repeat, size: 12, color: Neon.cyan),

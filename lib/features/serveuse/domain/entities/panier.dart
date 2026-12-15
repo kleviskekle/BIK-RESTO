@@ -15,6 +15,19 @@ class LignePanier extends Equatable {
   List<Object?> get props => [produit, quantite];
 }
 
+/// Combiné accepté depuis une suggestion (aucune remise client : prix
+/// normal). La commission combo n'est due que si tous ses articles sont
+/// encore au panier à l'envoi.
+class ComboPanier extends Equatable {
+  const ComboPanier({required this.groupe, required this.produitIds});
+
+  final String groupe;
+  final List<String> produitIds;
+
+  @override
+  List<Object?> get props => [groupe, produitIds];
+}
+
 /// Commande en cours de saisie (immuable).
 ///
 /// [idCommande] est généré à la création du panier et conservé jusqu'à
@@ -24,6 +37,7 @@ class Panier extends Equatable {
     required this.idCommande,
     this.type = TypeCommande.surPlace,
     this.lignes = const [],
+    this.combos = const [],
   });
 
   final String idCommande;
@@ -32,9 +46,18 @@ class Panier extends Equatable {
   /// Dans l'ordre d'ajout.
   final List<LignePanier> lignes;
 
+  /// Combinés acceptés depuis les suggestions.
+  final List<ComboPanier> combos;
+
   bool get estVide => lignes.isEmpty;
 
   int get nbArticles => lignes.fold(0, (n, l) => n + l.quantite);
+
+  /// Combinés encore complets (tous leurs articles au panier).
+  List<ComboPanier> get combosComplets => [
+        for (final c in combos)
+          if (c.produitIds.every((id) => quantiteDe(id) > 0)) c,
+      ];
 
   int get total => lignes.fold(0, (t, l) => t + l.sousTotal);
 
@@ -69,6 +92,8 @@ class Panier extends Equatable {
 
   Panier avecType(TypeCommande type) => _copier(type: type);
 
+  Panier avecCombo(ComboPanier combo) => _copier(combos: [...combos, combo]);
+
   /// Nouveau panier vide pour la commande suivante (on garde le type).
   Panier suivant(String nouvelIdCommande) => Panier(idCommande: nouvelIdCommande, type: type);
 
@@ -87,12 +112,13 @@ class Panier extends Equatable {
     return _copier(lignes: nouvelles);
   }
 
-  Panier _copier({TypeCommande? type, List<LignePanier>? lignes}) => Panier(
+  Panier _copier({TypeCommande? type, List<LignePanier>? lignes, List<ComboPanier>? combos}) => Panier(
         idCommande: idCommande,
         type: type ?? this.type,
         lignes: lignes ?? this.lignes,
+        combos: combos ?? this.combos,
       );
 
   @override
-  List<Object?> get props => [idCommande, type, lignes];
+  List<Object?> get props => [idCommande, type, lignes, combos];
 }

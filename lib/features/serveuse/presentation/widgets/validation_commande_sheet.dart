@@ -58,7 +58,7 @@ class _ValidationCommandeSheetState extends ConsumerState<ValidationCommandeShee
       // Enregistre les attributions de suggestion ; pour les ventes directes
       // (brochettier, bar, caisse), crédite immédiatement le wallet.
       final actions = ref.read(actionsSuggestionProvider);
-      await actions.enregistrerApresCommande(creee.id);
+      await actions.enregistrerApresCommande(creee.id, panier: panierAvant);
       if (estVenteDirecte) await actions.crediterEtRafraichir(creee.id);
       if (mounted) Navigator.pop(context, creee);
       if (estVenteDirecte && ref.read(autoImpressionProvider)) {

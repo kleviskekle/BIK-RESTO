@@ -146,7 +146,7 @@ class _PuceLegende extends StatelessWidget {
             decoration: BoxDecoration(color: couleur, shape: BoxShape.circle),
           ),
           const SizedBox(width: 4),
-          Text(libelle, style: const TextStyle(fontSize: 11, color: Neon.gris)),
+          Text(libelle, style: TextStyle(fontSize: 11, color: Neon.gris)),
         ],
       );
 }
@@ -271,7 +271,7 @@ class _Kpi extends StatelessWidget {
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 10, color: Neon.gris)),
+                style: TextStyle(fontSize: 10, color: Neon.gris)),
           ],
         ),
       );
@@ -283,8 +283,8 @@ class _Kpi extends StatelessWidget {
 
 class _EnTeteTableau extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         child: Row(
           children: [
             Expanded(flex: 3, child: Text('Période', style: _styleEntete)),
@@ -297,7 +297,7 @@ class _EnTeteTableau extends StatelessWidget {
       );
 }
 
-const _styleEntete = TextStyle(
+TextStyle get _styleEntete => TextStyle(
   fontSize: 11,
   fontWeight: FontWeight.w600,
   color: Neon.gris,
@@ -444,7 +444,7 @@ class _LignePeriode extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Icon(Icons.arrow_forward_ios, size: 11, color: Neon.gris),
+                Icon(Icons.arrow_forward_ios, size: 11, color: Neon.gris),
               ],
             ],
           ),
@@ -460,8 +460,8 @@ class _LignePeriode extends StatelessWidget {
               ],
             ),
           ] else
-            const Padding(
-              padding: EdgeInsets.only(top: 2),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
               child: Text('Aucune activité',
                   style: TextStyle(fontSize: 11, color: Neon.gris)),
             ),
@@ -483,7 +483,7 @@ class _PuceMontant extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(libelle,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 10, color: Neon.gris, fontWeight: FontWeight.w500)),
             const SizedBox(height: 1),
             FittedBox(
@@ -569,7 +569,7 @@ class _DetailPeriodeState extends ConsumerState<_DetailPeriode> {
             const SizedBox(height: 16),
             const Divider(),
             const SizedBox(height: 8),
-            const Text('Détail des commandes',
+            Text('Détail des commandes',
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Neon.gris)),
             const SizedBox(height: 10),
             // Analyses chargées
@@ -636,7 +636,7 @@ class _TuileRecap extends StatelessWidget {
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 10, color: Neon.gris)),
+                  style: TextStyle(fontSize: 10, color: Neon.gris)),
             ],
           ),
         ),
@@ -653,8 +653,8 @@ class _ListeCommandes extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (analyses.nbCommandes == 0) {
-      return const Padding(
-        padding: EdgeInsets.all(24),
+      return Padding(
+        padding: const EdgeInsets.all(24),
         child: Text('Aucune commande sur cette période.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Neon.gris)),
@@ -723,7 +723,7 @@ class _TitreSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(texte,
-      style: const TextStyle(
+      style: TextStyle(
           fontSize: 12, fontWeight: FontWeight.w700, color: Neon.gris, letterSpacing: 0.5));
 }
 
@@ -781,7 +781,7 @@ class _CarteCategorieState extends State<_CarteCategorie> {
                         children: [
                           Text(
                             '${(_part * 100).round()}%',
-                            style: const TextStyle(fontSize: 10, color: Neon.gris),
+                            style: TextStyle(fontSize: 10, color: Neon.gris),
                           ),
                           const SizedBox(height: 2),
                           ClipRRect(
@@ -857,7 +857,7 @@ class _RangeeInfo extends StatelessWidget {
           children: [
             Icon(icone, size: 16, color: Neon.gris),
             const SizedBox(width: 8),
-            Expanded(child: Text(libelle, style: const TextStyle(fontSize: 13, color: Neon.gris))),
+            Expanded(child: Text(libelle, style: TextStyle(fontSize: 13, color: Neon.gris))),
             Text(valeur,
                 style: TextStyle(
                     fontSize: 13,
@@ -876,14 +876,14 @@ class _Vide extends StatelessWidget {
   const _Vide();
 
   @override
-  Widget build(BuildContext context) => const Center(
+  Widget build(BuildContext context) => Center(
         child: Padding(
-          padding: EdgeInsets.all(32),
+          padding: const EdgeInsets.all(32),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.bar_chart_outlined, size: 48, color: Neon.gris),
-              SizedBox(height: 16),
+              const SizedBox(height: 16),
               Text('Aucune donnée pour cette période.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Neon.gris)),

@@ -1,13 +1,20 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/di/providers.dart';
+import '../../domain/entities/commande.dart';
+import '../../domain/entities/menu_du_moment.dart';
+import '../../domain/entities/panier.dart';
 import '../../domain/entities/suggestion.dart';
 import '../../domain/entities/wallet.dart';
+import 'prise_commande_providers.dart';
 
 // ---------------------------------------------------------------------------
-// Trigger suggéré : IDs des produits pour lesquels calculer une suggestion.
-// Mis à jour par PanierController.ajouter() (Prompt 2).
-// Vide = aucun calcul en cours.
+// Trigger : IDs des produits du panier (le DERNIER = article qui vient d'être
+// ajouté, utilisé comme déclencheur pour l'apprentissage par paire).
+// Mis à jour par PanierController.ajouter(). Vide = aucun calcul en cours.
 // ---------------------------------------------------------------------------
 
 final suggestionTriggerProvider = StateProvider.autoDispose<List<String>>(
@@ -15,17 +22,18 @@ final suggestionTriggerProvider = StateProvider.autoDispose<List<String>>(
 );
 
 // ---------------------------------------------------------------------------
-// Produits récemment refusés par la serveuse (anti-spam suggestionProvider).
-// Effacé à la réinitialisation du panier ou à la déconnexion (autoDispose).
+// Produits refusés pendant la session (anti-spam immédiat, côté client).
+// La pénalité durable par contexte est gérée par le serveur.
 // ---------------------------------------------------------------------------
 
 final suggestionsRefuseesProvider =
     StateProvider.autoDispose<Set<String>>((ref) => const {});
 
 // ---------------------------------------------------------------------------
-// Anti-spam "une fois par commande" : true = la popup peut encore s'afficher
-// pour cette commande. Passé à false dès l'ouverture du popup ; remis à true
-// par PanierController.vider() quand la serveuse démarre une nouvelle commande.
+// Anti-spam « une fois par commande » : true = la popup peut encore s'afficher
+// pour cette commande. Passé à false dès l'ouverture du popup (ou si la
+// commande tombe dans le groupe témoin A/B) ; remis à true par
+// PanierController.vider().
 // ---------------------------------------------------------------------------
 
 final suggestionAutoriseeProvider =
@@ -34,7 +42,6 @@ final suggestionAutoriseeProvider =
 // ---------------------------------------------------------------------------
 // Compteur de vues par produit sur la session (rotation anti-lassitude).
 // Un produit vu ≥ 3 fois sans être acheté est exclu des suggestions suivantes.
-// Non remis à zéro entre les commandes ; effacé uniquement à la déconnexion.
 // ---------------------------------------------------------------------------
 
 final suggestionsVuesCountProvider =
@@ -42,8 +49,6 @@ final suggestionsVuesCountProvider =
 
 // ---------------------------------------------------------------------------
 // Meilleure suggestion pour le panier actuel.
-// Recalculée dès que suggestionTriggerProvider change.
-// Filtre : déjà au panier | refusés | vus ≥ 3 fois sans achat.
 // ---------------------------------------------------------------------------
 
 final suggestionProvider =
@@ -51,10 +56,18 @@ final suggestionProvider =
   final ids = ref.watch(suggestionTriggerProvider);
   if (ids.isEmpty) return null;
   final refusees = ref.watch(suggestionsRefuseesProvider);
-  // ref.read (pas watch) : évite de relancer le fetch quand le compteur change
+  // ref.read (pas watch) : évite de relancer le fetch quand ces états changent
   final vuesCount = ref.read(suggestionsVuesCountProvider);
-  final suggestion =
-      await ref.read(suggestionRepositoryProvider).suggererProduit(ids);
+  final commandeId = ref.read(panierProvider).idCommande;
+  final resultat = await ref
+      .read(suggestionRepositoryProvider)
+      .suggererProduit(ids, commandeId: commandeId);
+  if (resultat.groupeControle) {
+    // A/B test : cette commande sert de témoin, plus aucun appel pour elle.
+    ref.read(suggestionAutoriseeProvider.notifier).state = false;
+    return null;
+  }
+  final suggestion = resultat.suggestion;
   if (suggestion == null) return null;
   if (ids.contains(suggestion.produitId)) return null;
   if (refusees.contains(suggestion.produitId)) return null;
@@ -73,13 +86,35 @@ final suggestionsAccepteesProvider =
 );
 
 // ---------------------------------------------------------------------------
-// Wallet de l'employé connecté.
-// Invalidé après crediterCommissions().
+// Wallet de l'employé connecté — compteur « temps réel » : recalculé quand
+// l'état de ses commandes change (flux temps réel des commandes : un
+// encaissement crédite la commission côté serveur) + filet toutes les 60 s.
 // ---------------------------------------------------------------------------
 
-final walletProvider = FutureProvider.autoDispose<WalletSolde>(
-  (ref) => ref.read(suggestionRepositoryProvider).monWallet(),
+/// Menus du moment de l'écran Top.
+final menusDuMomentProvider = FutureProvider.autoDispose<List<MenuDuMoment>>(
+  (ref) => ref.watch(suggestionRepositoryProvider).menusDuMoment(),
 );
+
+final walletProvider = FutureProvider.autoDispose<WalletSolde>((ref) {
+  ref.watch(mesCommandesProvider.select((e) => _signatureCommandes(e.valueOrNull)));
+  final minuterie = Timer(const Duration(seconds: 60), ref.invalidateSelf);
+  ref.onDispose(minuterie.cancel);
+  return ref.read(suggestionRepositoryProvider).monWallet();
+});
+
+String _signatureCommandes(List<CommandeResume>? commandes) {
+  if (commandes == null) return '';
+  final buf = StringBuffer();
+  for (final c in commandes) {
+    buf
+      ..write(c.id)
+      ..write(':')
+      ..write(c.statut.name)
+      ..write(';');
+  }
+  return buf.toString();
+}
 
 // ---------------------------------------------------------------------------
 // Actions : encapsule les mutations liées aux suggestions et au wallet.
@@ -106,27 +141,41 @@ class ActionsSuggestion {
     _ref.read(suggestionTriggerProvider.notifier).state = const [];
   }
 
-  /// Appelé après creer_commande réussi : enregistre chaque suggestion acceptée.
-  Future<void> enregistrerApresCommande(String commandeId) async {
-    final repo = _ref.read(suggestionRepositoryProvider);
+  /// Appelé après creer_commande réussi : enregistre les suggestions acceptées
+  /// encore présentes dans [panier] (un article retiré avant l'envoi n'ouvre
+  /// pas de commission). Un combiné incomplet perd sa remise et sa commission
+  /// combo (ses articles restants comptent comme articles seuls).
+  ///
+  /// Ne lève jamais : la commande est déjà créée, un échec ici ne doit pas
+  /// bloquer la serveuse (une nouvelle tentative est faite une fois).
+  Future<void> enregistrerApresCommande(String commandeId, {required Panier panier}) async {
     final acceptees = _ref.read(suggestionsAccepteesProvider);
-    for (final s in acceptees) {
-      await repo.enregistrerSuggestion(
-        commandeId: commandeId,
-        produitId: s.produitId,
-        regleId: s.regleId,
-        commissionPercent: s.commissionPercent,
-        commissionMontantFcfa: s.commissionMontantFcfa,
-      );
+    final combosComplets = {for (final c in panier.combosComplets) c.groupe};
+    final items = [
+      for (final s in acceptees)
+        if (panier.quantiteDe(s.produitId) > 0)
+          s.comboGroupe == null || combosComplets.contains(s.comboGroupe) ? s : s.sansCombo(),
+    ];
+    final repo = _ref.read(suggestionRepositoryProvider);
+    for (var essai = 0; essai < 2 && items.isNotEmpty; essai++) {
+      try {
+        await repo.enregistrerSuggestions(commandeId: commandeId, acceptees: items);
+        break;
+      } catch (e) {
+        debugPrint('enregistrerSuggestions (essai ${essai + 1}) : $e');
+      }
     }
     reinitialiser();
+    _ref.invalidate(walletProvider);
   }
 
-  /// Appelé après encaissement confirmé : crédite les commissions et rafraîchit le wallet.
+  /// Rafraîchit le wallet (le crédit est fait par le serveur à l'encaissement).
   Future<void> crediterEtRafraichir(String commandeId) async {
-    await _ref
-        .read(suggestionRepositoryProvider)
-        .crediterCommissions(commandeId);
+    try {
+      await _ref.read(suggestionRepositoryProvider).crediterCommissions(commandeId);
+    } catch (e) {
+      debugPrint('crediterCommissions : $e');
+    }
     _ref.invalidate(walletProvider);
   }
 
@@ -135,12 +184,20 @@ class ActionsSuggestion {
     required String type,
     required String produitId,
     String? regleId,
+    String? declencheurId,
+    String? commandeId,
+    bool estCombo = false,
   }) {
-    _ref.read(suggestionRepositoryProvider).enregistrerEvenement(
+    _ref
+        .read(suggestionRepositoryProvider)
+        .enregistrerEvenement(
           type: type,
           produitId: produitId,
           regleId: regleId,
-        );
-    // Pas de await : ne doit pas bloquer le flux principal.
+          declencheurId: declencheurId,
+          commandeId: commandeId,
+          estCombo: estCombo,
+        )
+        .catchError((Object e) => debugPrint('enregistrerEvenement : $e'));
   }
 }

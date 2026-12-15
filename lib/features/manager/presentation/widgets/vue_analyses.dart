@@ -136,7 +136,7 @@ class _BarrePeriode extends ConsumerWidget {
                 ? 'Le ${_jour.format(p.debut)}'
                 : 'Du ${_jour.format(p.debut)} au ${_jour.format(dernierJour)}',
             key: const ValueKey('periode-analyse'),
-            style: const TextStyle(fontSize: 12, color: Neon.gris),
+            style: TextStyle(fontSize: 12, color: Neon.gris),
           ),
         ),
       ],
@@ -212,13 +212,13 @@ class _Carte extends StatelessWidget {
             children: [
               if (icone != null) ...[Icon(icone, size: 18, color: Neon.cyan), const SizedBox(width: 8)],
               Expanded(
-                child: Text(titre, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Neon.texte)),
+                child: Text(titre, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Neon.texte)),
               ),
             ],
           ),
           if (sousTitre != null) ...[
             const SizedBox(height: 2),
-            Text(sousTitre!, style: const TextStyle(fontSize: 12, color: Neon.gris)),
+            Text(sousTitre!, style: TextStyle(fontSize: 12, color: Neon.gris)),
           ],
           const SizedBox(height: 14),
           child,
@@ -228,8 +228,8 @@ class _Carte extends StatelessWidget {
   }
 }
 
-const _vide = Padding(
-  padding: EdgeInsets.symmetric(vertical: 8),
+Widget get _vide => Padding(
+  padding: const EdgeInsets.symmetric(vertical: 8),
   child: Text('Aucune donnée sur cette période.', style: TextStyle(color: Neon.gris)),
 );
 
@@ -269,7 +269,7 @@ class _Kpis extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(titre, style: const TextStyle(fontSize: 11, letterSpacing: 0.5, color: Neon.gris)),
+                  Text(titre, style: TextStyle(fontSize: 11, letterSpacing: 0.5, color: Neon.gris)),
                   const SizedBox(height: 8),
                   FittedBox(
                     fit: BoxFit.scaleDown,
@@ -280,7 +280,7 @@ class _Kpis extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(detail, style: const TextStyle(fontSize: 11, color: Neon.gris)),
+                  Text(detail, style: TextStyle(fontSize: 11, color: Neon.gris)),
                 ],
               ),
             ),
@@ -369,7 +369,7 @@ class _LigneClassement extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text(detail, style: const TextStyle(fontSize: 11.5, color: Neon.gris)),
+                Text(detail, style: TextStyle(fontSize: 11.5, color: Neon.gris)),
                 const SizedBox(height: 5),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(3),
@@ -577,7 +577,7 @@ class _HeuresDePointe extends StatelessWidget {
                       ? 'Pic à ${pics.first.libelle}'
                       : 'Pics à ${pics.map((p) => p.libelle).join(' et ')}',
                   key: const ValueKey('pics-affluence'),
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Neon.texte),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Neon.texte),
                 ),
                 const SizedBox(height: 14),
                 LayoutBuilder(builder: (context, c) {
@@ -625,7 +625,7 @@ class _HeuresDePointe extends StatelessWidget {
                                       maxLines: 1,
                                       overflow: TextOverflow.visible,
                                       softWrap: false,
-                                      style: const TextStyle(fontSize: 10, color: Neon.gris),
+                                      style: TextStyle(fontSize: 10, color: Neon.gris),
                                     )
                                   : const SizedBox.shrink(),
                             ),
@@ -661,7 +661,7 @@ class _Pastille extends StatelessWidget {
       children: [
         Container(width: 10, height: 10, decoration: BoxDecoration(color: couleur, borderRadius: BorderRadius.circular(2))),
         const SizedBox(width: 6),
-        Text(texte, style: const TextStyle(fontSize: 12, color: Neon.gris)),
+        Text(texte, style: TextStyle(fontSize: 12, color: Neon.gris)),
       ],
     );
   }
@@ -703,7 +703,7 @@ class _Modes extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Text('Encaissé', style: TextStyle(fontSize: 10, color: Neon.gris)),
+                          Text('Encaissé', style: TextStyle(fontSize: 10, color: Neon.gris)),
                           FittedBox(
                             child: Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 26),
@@ -742,10 +742,10 @@ class _Modes extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(_libellesModes[m.mode] ?? 'Non précisé',
-                                        style: const TextStyle(fontSize: 13, color: Neon.texte)),
+                                        style: TextStyle(fontSize: 13, color: Neon.texte)),
                                     Text(
                                       '${Fcfa.formater(m.montant)} · ${m.nb} cmd',
-                                      style: const TextStyle(fontSize: 11, color: Neon.gris),
+                                      style: TextStyle(fontSize: 11, color: Neon.gris),
                                     ),
                                   ],
                                 ),
@@ -851,8 +851,8 @@ class _Annulations extends StatelessWidget {
           '${Fcfa.formater(a.montantAnnule)}',
       icone: Icons.block,
       child: a.annulations.isEmpty
-          ? const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text('Aucune annulation sur cette période.', style: TextStyle(color: Neon.gris)),
             )
           : Column(
@@ -880,14 +880,14 @@ class _Annulations extends StatelessWidget {
                             children: [
                               Text(
                                 x.motif?.isNotEmpty == true ? '« ${x.motif} »' : 'Motif non précisé',
-                                style: const TextStyle(fontSize: 13, color: Neon.texte),
+                                style: TextStyle(fontSize: 13, color: Neon.texte),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 '${x.annuleePar == null ? 'Responsable non enregistré' : 'Annulée par ${x.annuleePar}'}'
                                 '${x.emetteur == null ? '' : ' · prise par ${x.emetteur}'}'
                                 ' · ${_jourHeure.format(x.annuleeLe ?? x.creeLe)}',
-                                style: const TextStyle(fontSize: 11.5, color: Neon.gris),
+                                style: TextStyle(fontSize: 11.5, color: Neon.gris),
                               ),
                             ],
                           ),
@@ -1063,7 +1063,7 @@ class _LigneKpiStatique extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Neon.gris, fontSize: 10),
+                style: TextStyle(color: Neon.gris, fontSize: 10),
               ),
             ),
             const SizedBox(width: 4),
@@ -1206,7 +1206,7 @@ class _LigneRentabiliteCat extends StatelessWidget {
             const Spacer(),
             Text(
               '${(partCA * 100).round()} % du CA total',
-              style: const TextStyle(color: Neon.gris, fontSize: 10),
+              style: TextStyle(color: Neon.gris, fontSize: 10),
             ),
           ]),
         ],

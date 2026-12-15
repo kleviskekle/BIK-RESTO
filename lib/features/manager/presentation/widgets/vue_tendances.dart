@@ -58,7 +58,7 @@ class _CorpsTendances extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           '${_dMmc(points.first.jour)} → ${_dMmcAnnee(points.last.jour)}',
-          style: const TextStyle(color: Neon.gris, fontSize: 12),
+          style: TextStyle(color: Neon.gris, fontSize: 12),
         ),
         const SizedBox(height: 16),
         const _Legende(),
@@ -287,7 +287,7 @@ class _LigneCumul extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: Neon.gris)),
+          Text(label, style: TextStyle(color: Neon.gris)),
           Text(valeur,
               style: TextStyle(
                   fontWeight: FontWeight.bold, color: couleur)),

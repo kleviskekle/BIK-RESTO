@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/mode_affichage.dart';
 import '../../../../shared/widgets/ecran_module.dart';
 import '../controllers/admin_providers.dart';
 import '../widgets/dialogue_gestion_etablissements.dart';
@@ -93,16 +94,63 @@ class _TableauBordAdminPageState extends ConsumerState<TableauBordAdminPage> {
             icon: const Icon(Icons.store_outlined),
             onPressed: () => ouvrirGestionEtablissements(context),
           ),
-          IconButton(
-            tooltip: 'Analyses (Business Intelligence)',
-            icon: const Icon(Icons.insights_outlined),
-            onPressed: () => context.go('${Routes.manager}?section=analyses'),
-          ),
-          IconButton(
-            tooltip: 'Gestion des utilisateurs',
-            icon: const Icon(Icons.manage_accounts_outlined),
-            onPressed: () => context.go('${Routes.manager}?section=utilisateurs'),
-          ),
+          if (large) ...[
+            const BoutonModeAffichage(),
+            IconButton(
+              tooltip: 'Recommandations (ventes suggérées, vitrine Top)',
+              icon: const Icon(Icons.psychology_outlined),
+              onPressed: () => context.go('${Routes.manager}?section=suggestions'),
+            ),
+            IconButton(
+              tooltip: 'Analyses (Business Intelligence)',
+              icon: const Icon(Icons.insights_outlined),
+              onPressed: () => context.go('${Routes.manager}?section=analyses'),
+            ),
+            IconButton(
+              tooltip: 'Gestion des utilisateurs',
+              icon: const Icon(Icons.manage_accounts_outlined),
+              onPressed: () => context.go('${Routes.manager}?section=utilisateurs'),
+            ),
+          ] else
+            PopupMenuButton<String>(
+              tooltip: 'Plus',
+              icon: const Icon(Icons.more_vert),
+              onSelected: (section) {
+                final mode = ModeAffichage.values.where((m) => m.name == section).firstOrNull;
+                if (mode != null) {
+                  ref.read(modeAffichageProvider.notifier).choisir(mode);
+                } else {
+                  context.go('${Routes.manager}?section=$section');
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'suggestions',
+                  child: ListTile(leading: Icon(Icons.psychology_outlined), title: Text('Recommandations')),
+                ),
+                PopupMenuItem(
+                  value: 'analyses',
+                  child: ListTile(leading: Icon(Icons.insights_outlined), title: Text('Analyses')),
+                ),
+                PopupMenuItem(
+                  value: 'utilisateurs',
+                  child: ListTile(leading: Icon(Icons.manage_accounts_outlined), title: Text('Utilisateurs')),
+                ),
+                PopupMenuDivider(),
+                PopupMenuItem(
+                  value: 'auto',
+                  child: ListTile(leading: Icon(Icons.brightness_auto_outlined), title: Text('Apparence automatique')),
+                ),
+                PopupMenuItem(
+                  value: 'clair',
+                  child: ListTile(leading: Icon(Icons.light_mode_outlined), title: Text('Mode clair')),
+                ),
+                PopupMenuItem(
+                  value: 'sombre',
+                  child: ListTile(leading: Icon(Icons.dark_mode_outlined), title: Text('Mode sombre')),
+                ),
+              ],
+            ),
           IconButton(
             tooltip: 'Interface manager',
             icon: const Icon(Icons.dashboard_outlined),

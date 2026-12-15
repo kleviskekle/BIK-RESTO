@@ -154,11 +154,11 @@ class _VueArchivageState extends ConsumerState<VueArchivage> {
                     child: const Icon(Icons.download_outlined, color: Neon.cyan, size: 20),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Archivage (export JSON)',
+                        const Text('Archivage (export JSON)',
                             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                         Text('Exporte les commandes des 2 derniers jours.',
                             style: TextStyle(fontSize: 12, color: Neon.gris)),
@@ -249,7 +249,7 @@ class _VueArchivageState extends ConsumerState<VueArchivage> {
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
                               color: peutNettoyer ? null : Neon.gris)),
-                      const Text('Supprime DÉFINITIVEMENT tout l\'historique des commandes.',
+                      Text('Supprime DÉFINITIVEMENT tout l\'historique des commandes.',
                           style: TextStyle(fontSize: 12, color: Neon.gris)),
                     ],
                   ),
@@ -352,7 +352,7 @@ class _ResultatExport extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(chemin,
-                style: const TextStyle(fontSize: 11, color: Neon.gris, fontFamily: 'monospace')),
+                style: TextStyle(fontSize: 11, color: Neon.gris, fontFamily: 'monospace')),
             const SizedBox(height: 8),
             TextButton.icon(
               onPressed: () {

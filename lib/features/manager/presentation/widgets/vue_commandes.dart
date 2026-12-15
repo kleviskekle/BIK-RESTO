@@ -137,7 +137,7 @@ class _BandeauSynthese extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(libelle, style: const TextStyle(fontSize: 12, letterSpacing: 0.4, color: Neon.gris)),
+                Text(libelle, style: TextStyle(fontSize: 12, letterSpacing: 0.4, color: Neon.gris)),
                 const SizedBox(height: 2),
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -255,7 +255,7 @@ class _CarteAEncaisser extends StatelessWidget {
                     _Articles(c),
                     const SizedBox(height: 4),
                     Text('${_heure.format(c.creeLe)} · ${c.statut.libelle}',
-                        style: const TextStyle(fontSize: 12, color: Neon.gris)),
+                        style: TextStyle(fontSize: 12, color: Neon.gris)),
                   ],
                 ),
               ),
@@ -384,7 +384,7 @@ class _CarteEnCuisineState extends ConsumerState<_CarteEnCuisine> {
                   ),
                   const SizedBox(width: 6),
                   Text("d'attente · envoyée à ${_heure.format(c.creeLe)}",
-                      style: const TextStyle(fontSize: 12, color: Neon.gris)),
+                      style: TextStyle(fontSize: 12, color: Neon.gris)),
                 ],
               ),
               // Bandeau "Prête depuis X min" affiché dès que le plat est prêt.
@@ -439,7 +439,7 @@ class _CarteEnCuisineState extends ConsumerState<_CarteEnCuisine> {
                   label: const Text('Marquer retiré'),
                 )
               else
-                const Text(
+                Text(
                   "Suivi uniquement : la cuisson se pilote depuis les écrans de préparation.",
                   style: TextStyle(fontSize: 11, color: Neon.gris),
                 ),
@@ -502,7 +502,7 @@ class _CarteEncaissee extends ConsumerWidget {
                             child: Text(
                               '${mode?.libelle ?? 'Encaissée'}'
                               '${c.encaisseLe == null ? '' : ' · encaissée à ${_heure.format(c.encaisseLe!)}'}',
-                              style: const TextStyle(fontSize: 12, color: Neon.gris),
+                              style: TextStyle(fontSize: 12, color: Neon.gris),
                             ),
                           ),
                         ],
@@ -690,7 +690,7 @@ class DetailCommande extends ConsumerWidget {
             children: [
               Icon(icone, size: 16, color: Neon.gris),
               const SizedBox(width: 8),
-              SizedBox(width: 96, child: Text(libelle, style: const TextStyle(fontSize: 13, color: Neon.gris))),
+              SizedBox(width: 96, child: Text(libelle, style: TextStyle(fontSize: 13, color: Neon.gris))),
               Expanded(
                 child: Text(valeur,
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: couleur ?? Neon.texte)),
@@ -752,7 +752,7 @@ class DetailCommande extends ConsumerWidget {
                             Text(l.produit, style: const TextStyle(fontWeight: FontWeight.w600)),
                             Text(
                               "${Fcfa.formater(l.prixUnitaire)} l'unité · ➔ ${l.routage}",
-                              style: const TextStyle(fontSize: 12, color: Neon.gris),
+                              style: TextStyle(fontSize: 12, color: Neon.gris),
                             ),
                           ],
                         ),
@@ -785,7 +785,7 @@ class DetailCommande extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Routage', style: TextStyle(fontSize: 12, letterSpacing: 0.5, color: Neon.gris)),
+                      Text('Routage', style: TextStyle(fontSize: 12, letterSpacing: 0.5, color: Neon.gris)),
                       const SizedBox(height: 6),
                       for (final e in routage.entries)
                         Padding(
