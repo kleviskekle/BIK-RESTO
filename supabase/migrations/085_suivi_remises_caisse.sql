@@ -1,4 +1,4 @@
--- 083 - Suivi des remises de caisse par serveuse (écran manager « Ce soir »)
+-- 085 - Suivi des remises de caisse par serveuse (écran manager « Ce soir »)
 -- Pour chaque serveuse / brochettier : l'argent encaissé sur la journée de
 -- service (6 h -> 6 h, heure de Lomé), ce que le manager a déjà validé, ce qui
 -- est en attente, refusé ou jamais envoyé à la caisse, et le reste à remettre.

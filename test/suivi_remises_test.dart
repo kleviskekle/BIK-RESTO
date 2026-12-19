@@ -7,7 +7,7 @@ import 'package:resto_manager/features/manager/presentation/controllers/manager_
 import 'package:resto_manager/features/manager/presentation/controllers/suivi_remises_providers.dart';
 import 'package:resto_manager/features/manager/presentation/widgets/vue_suivi_remises.dart';
 
-// Réponse de suivi_remises_caisse (migration 083) sur un Postgres de test.
+// Réponse de suivi_remises_caisse (migration 085) sur un Postgres de test.
 final _json = <String, dynamic>{
   'jour': '2026-12-19',
   'debut': '2026-12-19T06:00:00+00:00',

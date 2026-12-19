@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/errors/executer_requete.dart';
 import '../../domain/entities/suivi_remises.dart';
 
-/// Suivi des remises de caisse par serveuse (migration 083).
+/// Suivi des remises de caisse par serveuse (migration 085).
 class SuiviRemisesRepository {
   const SuiviRemisesRepository(this._client);
 
