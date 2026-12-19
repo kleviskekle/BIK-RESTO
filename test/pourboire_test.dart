@@ -51,4 +51,23 @@ void main() {
     expect(e.serveuses.first.actif, isTrue);
     expect(e.serveuses.last.dernierPaiementLe, isNull);
   });
+
+  test('palier du jour : progression et seuil', () {
+    PourboireSolde avec(int produits) => PourboireSolde.depuisJson({
+          'solde': 0,
+          'jour_cfa': 0,
+          'produits_jour': produits,
+          'montant_par_produit_cfa': 15,
+          'palier_produits': 30,
+          'montant_au_dela_cfa': 25,
+        });
+    expect(avec(12).aPalier, isTrue);
+    expect(avec(12).restantAvantPalier, 18);
+    expect(avec(12).palierAtteint, isFalse);
+    expect(avec(30).palierAtteint, isTrue);
+    expect(avec(37).restantAvantPalier, 0);
+    expect(avec(37).progressionPalier, 1.0);
+    final sansPalier = PourboireSolde.depuisJson({'montant_par_produit_cfa': 15});
+    expect(sansPalier.aPalier, isFalse);
+  });
 }

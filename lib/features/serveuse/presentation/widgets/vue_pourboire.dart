@@ -111,16 +111,74 @@ class _EnTetePourboire extends StatelessWidget {
               ),
             ],
           ),
+          if (p.montantParProduit > 0 && p.aPalier) ...[
+            const SizedBox(height: 12),
+            _Palier(pourboire: p),
+          ],
           const SizedBox(height: 8),
           Text(
-            p.montantParProduit > 0
-                ? '${Fcfa.formater(p.montantParProduit)} par produit vendu, '
-                    "crédité à l'encaissement de la commande."
-                : 'Le pourboire par produit est désactivé pour le moment.',
+            p.montantParProduit <= 0
+                ? 'Le pourboire par produit est désactivé pour le moment.'
+                : p.aPalier
+                    ? '${Fcfa.formater(p.montantParProduit)} par produit, puis '
+                        '${Fcfa.formater(p.montantAuDela)} au-delà de '
+                        "${p.palierProduits} produits dans la journée. Crédité à l'encaissement."
+                    : '${Fcfa.formater(p.montantParProduit)} par produit vendu, '
+                        "crédité à l'encaissement de la commande.",
             style: TextStyle(color: Neon.gris, fontSize: 11),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Barre de progression vers le palier du jour.
+class _Palier extends StatelessWidget {
+  const _Palier({required this.pourboire});
+  final PourboireSolde pourboire;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = pourboire;
+    final atteint = p.palierAtteint;
+    final n = p.restantAvantPalier;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: p.progressionPalier,
+                  minHeight: 6,
+                  backgroundColor: Neon.bordure,
+                  color: atteint ? Neon.emeraude : Neon.ambre,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              '${p.produitsJour.clamp(0, 99999)} / ${p.palierProduits}',
+              style: TextStyle(color: Neon.gris, fontSize: 11),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          atteint
+              ? 'Palier atteint : ${Fcfa.formater(p.montantAuDela)} par produit pour le reste de la journée'
+              : 'Plus que $n produit${n > 1 ? 's' : ''} pour passer à '
+                  '${Fcfa.formater(p.montantAuDela)} par produit',
+          style: TextStyle(
+            color: atteint ? Neon.emeraude : Neon.texte,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 }

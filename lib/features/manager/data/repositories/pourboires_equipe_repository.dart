@@ -17,6 +17,19 @@ class PourboiresEquipeRepository {
   Future<void> enregistrerMontant(int montant) => executerRequete(
       () => _client.rpc('enregistrer_montant_pourboire', params: {'p_montant': montant}));
 
+  /// Montant de base, seuil du palier journalier (0 = sans palier) et montant
+  /// par produit au-delà du seuil.
+  Future<void> enregistrerParametres({
+    required int montant,
+    required int palier,
+    required int montantAuDela,
+  }) =>
+      executerRequete(() => _client.rpc('enregistrer_parametres_pourboire', params: {
+            'p_montant': montant,
+            'p_palier': palier,
+            'p_montant_au_dela': montantAuDela,
+          }));
+
   /// Marque [montant] comme remis à la serveuse ; renvoie son nouveau solde.
   Future<int> payer({required String utilisateurId, required int montant}) =>
       executerRequete(() async {

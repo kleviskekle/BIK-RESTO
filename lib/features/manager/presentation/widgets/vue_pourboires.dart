@@ -71,6 +71,14 @@ class VuePourboires extends ConsumerWidget {
                     p.montantParProduit > 0 ? Fcfa.formater(p.montantParProduit) : 'Désactivé',
                     style: TextStyle(color: Neon.texte, fontSize: 22, fontWeight: FontWeight.w800),
                   ),
+                  if (p.montantParProduit > 0 && p.aPalier) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'Puis ${Fcfa.formater(p.montantAuDela)} par produit au-delà de '
+                      '${p.palierProduits} produits dans la journée',
+                      style: const TextStyle(color: Neon.ambre, fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ],
                   const SizedBox(height: 4),
                   Text(
                     "Crédité à la serveuse à l'encaissement de chaque commande, "
@@ -82,7 +90,7 @@ class VuePourboires extends ConsumerWidget {
             ),
             const SizedBox(width: 8),
             OutlinedButton(
-              onPressed: () => _modifierMontant(context, ref, p.montantParProduit),
+              onPressed: () => _modifierReglages(context, ref, p),
               child: const Text('Modifier'),
             ),
           ],
@@ -112,41 +120,79 @@ class VuePourboires extends ConsumerWidget {
     ];
   }
 
-  Future<void> _modifierMontant(BuildContext context, WidgetRef ref, int actuel) async {
-    final ctrl = TextEditingController(text: '$actuel');
-    final montant = await showDialog<int>(
+  Future<void> _modifierReglages(BuildContext context, WidgetRef ref, PourboiresEquipe p) async {
+    final base = TextEditingController(text: '${p.montantParProduit}');
+    final palier = TextEditingController(text: '${p.palierProduits}');
+    final auDela = TextEditingController(text: '${p.montantAuDela}');
+    final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Pourboire par produit'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: const InputDecoration(
-            suffixText: 'FCFA',
-            helperText: "0 = désactivé. S'applique aux prochaines commandes encaissées.",
+        title: const Text('Réglages du pourboire'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: base,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  labelText: 'Par produit vendu',
+                  suffixText: 'FCFA',
+                  helperText: '0 = pourboire désactivé',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: palier,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  labelText: 'Palier : nombre de produits par jour',
+                  suffixText: 'produits',
+                  helperText: '0 = pas de palier',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: auDela,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  labelText: 'Par produit au-delà du palier',
+                  suffixText: 'FCFA',
+                  helperText: "S'applique aux prochaines commandes encaissées.",
+                ),
+              ),
+            ],
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, int.tryParse(ctrl.text)),
-            child: const Text('Enregistrer'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Enregistrer')),
         ],
       ),
     );
-    ctrl.dispose();
-    if (montant == null || !context.mounted) return;
+    final montant = int.tryParse(base.text);
+    final seuil = int.tryParse(palier.text);
+    final haut = int.tryParse(auDela.text);
+    base.dispose();
+    palier.dispose();
+    auDela.dispose();
+    if (ok != true || !context.mounted) return;
+    if (montant == null || seuil == null || haut == null) {
+      _erreur(context, 'Remplissez les trois montants.');
+      return;
+    }
     try {
-      await ref.read(pourboiresEquipeRepositoryProvider).enregistrerMontant(montant);
+      await ref
+          .read(pourboiresEquipeRepositoryProvider)
+          .enregistrerParametres(montant: montant, palier: seuil, montantAuDela: haut);
       ref.invalidate(pourboiresEquipeProvider);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(montant > 0
-              ? 'Pourboire réglé à ${Fcfa.formater(montant)} par produit'
-              : 'Pourboire par produit désactivé'),
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Réglages du pourboire enregistrés'),
           backgroundColor: Neon.emeraude,
         ));
       }

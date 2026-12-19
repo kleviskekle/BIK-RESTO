@@ -58,6 +58,8 @@ class PourboireSolde extends Equatable {
     required this.produitsJour,
     required this.montantParProduit,
     required this.transactions,
+    this.palierProduits = 0,
+    this.montantAuDela = 0,
   });
 
   factory PourboireSolde.depuisJson(Map<String, dynamic> j) => PourboireSolde(
@@ -65,6 +67,8 @@ class PourboireSolde extends Equatable {
         jourFcfa: _int(j['jour_cfa']),
         produitsJour: _int(j['produits_jour']),
         montantParProduit: _int(j['montant_par_produit_cfa']),
+        palierProduits: _int(j['palier_produits']),
+        montantAuDela: _int(j['montant_au_dela_cfa']),
         transactions: ((j['transactions'] as List?) ?? const [])
             .map((e) => PourboireTransaction.depuisJson(Map<String, dynamic>.from(e as Map)))
             .toList(),
@@ -81,6 +85,23 @@ class PourboireSolde extends Equatable {
   final int montantParProduit;
   final List<PourboireTransaction> transactions;
 
+  /// Nombre de produits du jour à partir duquel chaque produit rapporte
+  /// [montantAuDela] au lieu de [montantParProduit] (0 = pas de palier).
+  final int palierProduits;
+  final int montantAuDela;
+
+  bool get aPalier => palierProduits > 0 && montantAuDela > 0;
+  bool get palierAtteint => aPalier && produitsJour >= palierProduits;
+  int get restantAvantPalier =>
+      aPalier ? (palierProduits - produitsJour).clamp(0, palierProduits) : 0;
+
+  /// Progression 0 → 1 vers le palier du jour.
+  double get progressionPalier =>
+      aPalier ? (produitsJour / palierProduits).clamp(0.0, 1.0) : 0;
+
   @override
-  List<Object?> get props => [solde, jourFcfa, produitsJour, montantParProduit, transactions];
+  List<Object?> get props => [
+        solde, jourFcfa, produitsJour, montantParProduit, transactions,
+        palierProduits, montantAuDela,
+      ];
 }
