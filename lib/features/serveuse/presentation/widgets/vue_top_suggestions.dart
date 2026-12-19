@@ -10,6 +10,7 @@ import '../../domain/entities/menu_du_moment.dart';
 import '../../domain/entities/suggestion.dart';
 import '../../domain/services/accroche_orale.dart';
 import '../controllers/suggestion_providers.dart';
+import 'gain_pourboire.dart';
 import 'visuel_article.dart';
 
 const _orange = Neutres.ambre;
@@ -598,9 +599,17 @@ class _CarteArticle extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      Fcfa.formater(produit.prix),
-                      style: TextStyle(color: pal.texte, fontSize: 13, fontWeight: FontWeight.w800),
+                    child: Wrap(
+                      spacing: 4,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          Fcfa.formater(produit.prix),
+                          style: TextStyle(color: pal.texte, fontSize: 13, fontWeight: FontWeight.w800),
+                        ),
+                        GainPourboire(prix: produit.prix),
+                      ],
                     ),
                   ),
                   if (onAjouter != null)

@@ -60,6 +60,9 @@ class PourboireSolde extends Equatable {
     required this.transactions,
     this.palierProduits = 0,
     this.montantAuDela = 0,
+    this.seuilPrix = 0,
+    this.montantProduitCher = 0,
+    this.eligible = true,
   });
 
   factory PourboireSolde.depuisJson(Map<String, dynamic> j) => PourboireSolde(
@@ -69,6 +72,9 @@ class PourboireSolde extends Equatable {
         montantParProduit: _int(j['montant_par_produit_cfa']),
         palierProduits: _int(j['palier_produits']),
         montantAuDela: _int(j['montant_au_dela_cfa']),
+        seuilPrix: _int(j['seuil_prix_cfa']),
+        montantProduitCher: _int(j['montant_produit_cher_cfa']),
+        eligible: (j['eligible'] as bool?) ?? true,
         transactions: ((j['transactions'] as List?) ?? const [])
             .map((e) => PourboireTransaction.depuisJson(Map<String, dynamic>.from(e as Map)))
             .toList(),
@@ -90,7 +96,26 @@ class PourboireSolde extends Equatable {
   final int palierProduits;
   final int montantAuDela;
 
+  /// Produits vendus au moins [seuilPrix] : rapportent [montantProduitCher]
+  /// si c'est plus que le palier du jour (0 = désactivé).
+  final int seuilPrix;
+  final int montantProduitCher;
+
+  /// Seuls les comptes serveuse reçoivent un pourboire.
+  final bool eligible;
+
   bool get aPalier => palierProduits > 0 && montantAuDela > 0;
+  bool get aPalierPrix => seuilPrix > 0 && montantProduitCher > 0;
+
+  /// Ce que rapporterait maintenant un produit vendu à [prix] (0 si le compte
+  /// n'y a pas droit ou si le pourboire est désactivé). Le plus élevé du
+  /// montant du palier du jour et de celui du produit cher.
+  int gainPour(num prix) {
+    if (!eligible || montantParProduit <= 0 || prix <= 0) return 0;
+    final jour = palierAtteint ? montantAuDela : montantParProduit;
+    final cher = aPalierPrix && prix >= seuilPrix ? montantProduitCher : 0;
+    return jour > cher ? jour : cher;
+  }
   bool get palierAtteint => aPalier && produitsJour >= palierProduits;
   int get restantAvantPalier =>
       aPalier ? (palierProduits - produitsJour).clamp(0, palierProduits) : 0;
@@ -102,6 +127,6 @@ class PourboireSolde extends Equatable {
   @override
   List<Object?> get props => [
         solde, jourFcfa, produitsJour, montantParProduit, transactions,
-        palierProduits, montantAuDela,
+        palierProduits, montantAuDela, seuilPrix, montantProduitCher, eligible,
       ];
 }

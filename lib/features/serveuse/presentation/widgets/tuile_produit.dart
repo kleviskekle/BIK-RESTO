@@ -5,6 +5,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/fcfa.dart';
 import '../../../../shared/widgets/image_produit.dart';
 import '../../domain/entities/produit.dart';
+import 'gain_pourboire.dart';
 
 /// Carte produit épurée : nom en haut, stock discret (point coloré), prix en
 /// bas à gauche et bouton rond « + » en bas à droite. Un tap sur la carte
@@ -124,7 +125,14 @@ class TuileProduit extends StatelessWidget {
                       Row(
                         children: [
                           Expanded(
-                            child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: prix),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [prix, const SizedBox(width: 6), GainPourboire(prix: produit.prix)],
+                              ),
+                            ),
                           ),
                           _BoutonRond(
                             icone: Icons.add,
@@ -135,7 +143,14 @@ class TuileProduit extends StatelessWidget {
                         ],
                       )
                     else ...[
-                      FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: prix),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [prix, const SizedBox(width: 6), GainPourboire(prix: produit.prix)],
+                        ),
+                      ),
                       const SizedBox(height: 6),
                       Row(
                         children: [

@@ -115,6 +115,14 @@ class _EnTetePourboire extends StatelessWidget {
             const SizedBox(height: 12),
             _Palier(pourboire: p),
           ],
+          if (p.montantParProduit > 0 && p.aPalierPrix) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Produits à partir de ${Fcfa.formater(p.seuilPrix)} : '
+              '${Fcfa.formater(p.montantProduitCher)} par produit.',
+              style: const TextStyle(color: Neon.ambre, fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ],
           const SizedBox(height: 8),
           Text(
             p.montantParProduit <= 0

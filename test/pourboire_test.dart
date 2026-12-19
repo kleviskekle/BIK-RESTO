@@ -70,4 +70,21 @@ void main() {
     final sansPalier = PourboireSolde.depuisJson({'montant_par_produit_cfa': 15});
     expect(sansPalier.aPalier, isFalse);
   });
+
+  test('gain affiché par produit : palier du jour et palier par prix', () {
+    PourboireSolde avec(int produits, {bool eligible = true}) => PourboireSolde.depuisJson({
+          'eligible': eligible,
+          'produits_jour': produits,
+          'montant_par_produit_cfa': 15,
+          'palier_produits': 30,
+          'montant_au_dela_cfa': 25,
+          'seuil_prix_cfa': 5000,
+          'montant_produit_cher_cfa': 40,
+        });
+    expect(avec(3).gainPour(500), 15);
+    expect(avec(3).gainPour(5000), 40);
+    expect(avec(31).gainPour(500), 25);
+    expect(avec(31).gainPour(6000), 40);
+    expect(avec(3, eligible: false).gainPour(500), 0);
+  });
 }

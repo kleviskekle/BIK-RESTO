@@ -79,6 +79,14 @@ class VuePourboires extends ConsumerWidget {
                       style: const TextStyle(color: Neon.ambre, fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                   ],
+                  if (p.montantParProduit > 0 && p.aPalierPrix) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      '${Fcfa.formater(p.montantProduitCher)} par produit à partir de '
+                      '${Fcfa.formater(p.seuilPrix)} (le plus élevé des deux compte)',
+                      style: const TextStyle(color: Neon.ambre, fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ],
                   const SizedBox(height: 4),
                   Text(
                     "Crédité à la serveuse à l'encaissement de chaque commande, "
@@ -124,6 +132,8 @@ class VuePourboires extends ConsumerWidget {
     final base = TextEditingController(text: '${p.montantParProduit}');
     final palier = TextEditingController(text: '${p.palierProduits}');
     final auDela = TextEditingController(text: '${p.montantAuDela}');
+    final seuilPrix = TextEditingController(text: '${p.seuilPrix}');
+    final cher = TextEditingController(text: '${p.montantProduitCher}');
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -162,6 +172,27 @@ class VuePourboires extends ConsumerWidget {
                 decoration: const InputDecoration(
                   labelText: 'Par produit au-delà du palier',
                   suffixText: 'FCFA',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: seuilPrix,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  labelText: 'Produit cher : à partir de',
+                  suffixText: 'FCFA',
+                  helperText: '0 = pas de palier par prix',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: cher,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  labelText: 'Par produit cher',
+                  suffixText: 'FCFA',
                   helperText: "S'applique aux prochaines commandes encaissées.",
                 ),
               ),
@@ -177,18 +208,28 @@ class VuePourboires extends ConsumerWidget {
     final montant = int.tryParse(base.text);
     final seuil = int.tryParse(palier.text);
     final haut = int.tryParse(auDela.text);
+    final seuilPx = int.tryParse(seuilPrix.text);
+    final montantCher = int.tryParse(cher.text);
     base.dispose();
     palier.dispose();
     auDela.dispose();
+    seuilPrix.dispose();
+    cher.dispose();
     if (ok != true || !context.mounted) return;
-    if (montant == null || seuil == null || haut == null) {
-      _erreur(context, 'Remplissez les trois montants.');
+    if (montant == null || seuil == null || haut == null || seuilPx == null || montantCher == null) {
+      _erreur(context, 'Remplissez tous les champs.');
       return;
     }
     try {
       await ref
           .read(pourboiresEquipeRepositoryProvider)
-          .enregistrerParametres(montant: montant, palier: seuil, montantAuDela: haut);
+          .enregistrerParametres(
+            montant: montant,
+            palier: seuil,
+            montantAuDela: haut,
+            seuilPrix: seuilPx,
+            montantProduitCher: montantCher,
+          );
       ref.invalidate(pourboiresEquipeProvider);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
