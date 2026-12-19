@@ -1,4 +1,4 @@
--- 083 - Récapitulatif de paie des serveuses (manager, admin)
+-- 084 - Récapitulatif de paie des serveuses (manager, admin)
 --
 -- Pour chaque serveuse et chaque semaine (lundi -> dimanche, heure de Lomé) :
 --   * ce qu'elle a gagné : pourboires (pourboire_transactions, migration 081)
