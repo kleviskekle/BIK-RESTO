@@ -92,6 +92,10 @@ class MetierFailure extends Failure {
     'COMPTAGE_MANQUANT': 'Saisissez les espèces remises par chaque agent avant de clôturer.',
     'PERIODE_INVALIDE': 'Période invalide (fin après le début, 400 jours maximum).',
     'AUTO_MODIFICATION': 'Vous ne pouvez pas modifier ou désactiver votre propre compte ici.',
+    'COMMANDE_NON_ENCAISSEE': "Cette commande n'est pas encaissée.",
+    'REMISE_DEJA_VALIDEE': "L'argent de cette commande est déjà marqué comme reçu.",
+    'ENCAISSEUR_INCONNU': "On ne sait pas qui a encaissé cette commande.",
+    'ENCAISSEE_PAR_UN_MANAGER': 'Commande encaissée par un manager : pas de remise à faire.',
   };
 
   /// Convertit le message d'une exception SQL en `Failure`, ou `null`

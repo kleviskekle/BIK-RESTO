@@ -34,7 +34,7 @@ import '../widgets/vue_catalogue.dart';
 import '../widgets/vue_commandes.dart';
 import '../widgets/vue_personnel.dart';
 import '../widgets/vue_rapport.dart';
-import '../widgets/vue_remises_caisse.dart';
+import '../widgets/vue_suivi_remises.dart';
 import '../widgets/vue_tableau_bord.dart';
 import '../widgets/verrou_commande_prete_manager.dart';
 import '../widgets/vue_impressions.dart';
@@ -514,7 +514,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
       11 => const VueAlertes(),
       12 => const VueTaches(),
       13 => const VueImpressions(),
-      14 => const VueRemisesCaisse(),
+      14 => const VueRemisesCaisseOnglets(),
       15 => const VueVentes(),
       16 => const VueSuggestions(),
       17 => const VuePourboires(),
