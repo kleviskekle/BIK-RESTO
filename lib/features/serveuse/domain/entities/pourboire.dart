@@ -63,6 +63,8 @@ class PourboireSolde extends Equatable {
     this.seuilPrix = 0,
     this.montantProduitCher = 0,
     this.eligible = true,
+    this.ventesJour = 0,
+    this.palierVentes = 0,
   });
 
   factory PourboireSolde.depuisJson(Map<String, dynamic> j) => PourboireSolde(
@@ -75,6 +77,8 @@ class PourboireSolde extends Equatable {
         seuilPrix: _int(j['seuil_prix_cfa']),
         montantProduitCher: _int(j['montant_produit_cher_cfa']),
         eligible: (j['eligible'] as bool?) ?? true,
+        ventesJour: _int(j['ventes_jour_cfa']),
+        palierVentes: _int(j['palier_ventes_cfa']),
         transactions: ((j['transactions'] as List?) ?? const [])
             .map((e) => PourboireTransaction.depuisJson(Map<String, dynamic>.from(e as Map)))
             .toList(),
@@ -104,6 +108,14 @@ class PourboireSolde extends Equatable {
   /// Seuls les comptes serveuse reçoivent un pourboire.
   final bool eligible;
 
+  /// Ventes encaissées aujourd'hui (FCFA) et pas des félicitations
+  /// (25 000 = message à 25 000, 50 000, 75 000… ; 0 = pas de message).
+  final int ventesJour;
+  final int palierVentes;
+
+  /// Nombre de paliers de ventes passés aujourd'hui (2 pour 50 000 sur 25 000).
+  int get niveauVentes => palierVentes > 0 ? ventesJour ~/ palierVentes : 0;
+
   bool get aPalier => palierProduits > 0 && montantAuDela > 0;
   bool get aPalierPrix => seuilPrix > 0 && montantProduitCher > 0;
 
@@ -128,5 +140,6 @@ class PourboireSolde extends Equatable {
   List<Object?> get props => [
         solde, jourFcfa, produitsJour, montantParProduit, transactions,
         palierProduits, montantAuDela, seuilPrix, montantProduitCher, eligible,
+        ventesJour, palierVentes,
       ];
 }

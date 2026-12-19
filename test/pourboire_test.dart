@@ -1,5 +1,7 @@
 import 'package:resto_manager/features/manager/domain/entities/pourboires_equipe.dart';
 import 'package:resto_manager/features/serveuse/domain/entities/pourboire.dart';
+import 'package:resto_manager/features/serveuse/presentation/controllers/annonces_pourboire.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -86,5 +88,45 @@ void main() {
     expect(avec(31).gainPour(500), 25);
     expect(avec(31).gainPour(6000), 40);
     expect(avec(3, eligible: false).gainPour(500), 0);
+  });
+
+  PourboireSolde etat({int produits = 0, int ventes = 0, bool eligible = true}) =>
+      PourboireSolde.depuisJson({
+        'eligible': eligible,
+        'produits_jour': produits,
+        'ventes_jour_cfa': ventes,
+        'montant_par_produit_cfa': 15,
+        'palier_produits': 30,
+        'montant_au_dela_cfa': 25,
+        'palier_ventes_cfa': 25000,
+      });
+
+  test('messages : palier des 30 produits et caps de 25 000 F', () {
+    expect(AnnoncesPourboire.calculer(etat(produits: 29, ventes: 24000),
+        palierDejaAnnonce: false, niveauDejaAnnonce: 0), isEmpty);
+    final a = AnnoncesPourboire.calculer(etat(produits: 31, ventes: 52000),
+        palierDejaAnnonce: false, niveauDejaAnnonce: 0);
+    expect(a, hasLength(2));
+    expect(a.first.texte, contains('25 FCFA'));
+    expect(a.last.texte, contains('50 000 FCFA'));
+    expect(AnnoncesPourboire.calculer(etat(produits: 40, ventes: 60000),
+        palierDejaAnnonce: true, niveauDejaAnnonce: 2), isEmpty);
+    expect(AnnoncesPourboire.calculer(etat(produits: 40, ventes: 60000, eligible: false),
+        palierDejaAnnonce: false, niveauDejaAnnonce: 0), isEmpty);
+  });
+
+  test('messages : une seule fois par palier et par jour, par employé', () async {
+    SharedPreferences.setMockInitialValues({'pourboire_annonces_x_2026-12-18': ['1', '3']});
+    final prefs = await SharedPreferences.getInstance();
+    final annonces = AnnoncesPourboire(prefs);
+    final jour = DateTime(2026, 12, 19, 20);
+    expect(await annonces.aAfficher(etat(produits: 31, ventes: 26000), employeId: 'x', maintenant: jour),
+        hasLength(2));
+    expect(await annonces.aAfficher(etat(produits: 35, ventes: 30000), employeId: 'x', maintenant: jour),
+        isEmpty);
+    final suivant = await annonces.aAfficher(etat(produits: 36, ventes: 51000), employeId: 'x', maintenant: jour);
+    expect(suivant.single.titre, 'Félicitations !');
+    expect(await annonces.aAfficher(etat(produits: 31), employeId: 'y', maintenant: jour), hasLength(1));
+    expect(prefs.getKeys().where((k) => k.endsWith('2026-12-18')), isEmpty);
   });
 }

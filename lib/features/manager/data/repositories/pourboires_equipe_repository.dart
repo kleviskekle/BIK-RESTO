@@ -25,6 +25,7 @@ class PourboiresEquipeRepository {
     required int montantAuDela,
     required int seuilPrix,
     required int montantProduitCher,
+    required int palierVentes,
   }) =>
       executerRequete(() => _client.rpc('enregistrer_parametres_pourboire', params: {
             'p_montant': montant,
@@ -32,6 +33,7 @@ class PourboiresEquipeRepository {
             'p_montant_au_dela': montantAuDela,
             'p_seuil_prix': seuilPrix,
             'p_montant_produit_cher': montantProduitCher,
+            'p_palier_ventes': palierVentes,
           }));
 
   /// Marque [montant] comme remis à la serveuse ; renvoie son nouveau solde.

@@ -55,6 +55,7 @@ class PourboiresEquipe extends Equatable {
     this.montantAuDela = 0,
     this.seuilPrix = 0,
     this.montantProduitCher = 0,
+    this.palierVentes = 0,
   });
 
   factory PourboiresEquipe.depuisJson(Map<String, dynamic> j) => PourboiresEquipe(
@@ -63,6 +64,7 @@ class PourboiresEquipe extends Equatable {
         montantAuDela: _int(j['montant_au_dela_cfa']),
         seuilPrix: _int(j['seuil_prix_cfa']),
         montantProduitCher: _int(j['montant_produit_cher_cfa']),
+        palierVentes: _int(j['palier_ventes_cfa']),
         serveuses: ((j['serveuses'] as List?) ?? const [])
             .map((e) => PourboireServeuse.depuisJson(Map<String, dynamic>.from(e as Map)))
             .toList(),
@@ -82,6 +84,10 @@ class PourboiresEquipe extends Equatable {
   final int seuilPrix;
   final int montantProduitCher;
 
+  /// Félicitations à la serveuse tous les [palierVentes] FCFA de ventes
+  /// encaissées du jour (0 = aucun message).
+  final int palierVentes;
+
   bool get aPalier => palierProduits > 0 && montantAuDela > 0;
   bool get aPalierPrix => seuilPrix > 0 && montantProduitCher > 0;
 
@@ -89,5 +95,5 @@ class PourboiresEquipe extends Equatable {
   int get totalJour => serveuses.fold(0, (s, e) => s + e.jourFcfa);
 
   @override
-  List<Object?> get props => [montantParProduit, serveuses, palierProduits, montantAuDela, seuilPrix, montantProduitCher];
+  List<Object?> get props => [montantParProduit, serveuses, palierProduits, montantAuDela, seuilPrix, montantProduitCher, palierVentes];
 }

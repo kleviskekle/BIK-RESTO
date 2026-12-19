@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/di/providers.dart';
 import '../../data/repositories/pourboire_repository.dart';
 import '../../domain/entities/pourboire.dart';
+import 'annonces_pourboire.dart';
 import 'prise_commande_providers.dart';
 import 'suggestion_providers.dart';
 
@@ -21,3 +22,8 @@ final pourboireProvider = FutureProvider.autoDispose<PourboireSolde>((ref) {
   ref.onDispose(minuterie.cancel);
   return ref.read(pourboireRepositoryProvider).monPourboire();
 });
+
+/// Messages d'encouragement (palier du jour, caps de ventes).
+final annoncesPourboireProvider = Provider<AnnoncesPourboire>(
+  (ref) => AnnoncesPourboire(ref.watch(sharedPreferencesProvider)),
+);

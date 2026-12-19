@@ -24,6 +24,8 @@ import '../../domain/entities/commande.dart';
 import '../../domain/entities/menu_du_moment.dart';
 import '../../domain/entities/panier.dart';
 import '../../domain/entities/produit.dart';
+import '../controllers/annonces_pourboire.dart';
+import '../controllers/pourboire_providers.dart';
 import '../controllers/prise_commande_providers.dart';
 import '../controllers/suggestion_providers.dart';
 import '../../domain/entities/suggestion.dart';
@@ -294,6 +296,37 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
     }
   }
 
+  /// Petit message de félicitations en bas de l'écran (un après l'autre).
+  void _afficherAnnonces(List<AnnoncePourboire> annonces) {
+    if (!mounted) return;
+    final messager = ScaffoldMessenger.of(context);
+    for (final a in annonces) {
+      messager.showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 6),
+        backgroundColor: const Color(0xFF6D28D9),
+        content: Row(
+          children: [
+            const Icon(Icons.celebration_rounded, color: Colors.white),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(a.titre,
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 2),
+                  Text(a.texte, style: const TextStyle(color: Colors.white)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // Surveillé ici pour que le panier survive au changement d'onglet.
@@ -319,6 +352,19 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
       _alerter(_detecteur.analyser([
         for (final c in liste) EtatCommande(c.id, c.numero, c.type, c.statut),
       ]));
+    });
+
+    // Messages d'encouragement : palier des produits du jour et caps de
+    // ventes, une fois par palier et par jour (mémorisé sur l'appareil).
+    ref.listen(pourboireProvider, (_, suivant) {
+      final p = suivant.valueOrNull;
+      final s = ref.read(sessionControllerProvider).valueOrNull;
+      if (p == null || s is! EmployeConnecte) return;
+      ref
+          .read(annoncesPourboireProvider)
+          .aAfficher(p, employeId: s.employe.id)
+          .then(_afficherAnnonces)
+          .catchError((Object e) => debugPrint('annonces pourboire : $e'));
     });
 
     ref.listen(suggestionProvider, (_, suivant) {

@@ -87,6 +87,13 @@ class VuePourboires extends ConsumerWidget {
                       style: const TextStyle(color: Neon.ambre, fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                   ],
+                  if (p.palierVentes > 0) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'Félicitations tous les ${Fcfa.formater(p.palierVentes)} de ventes du jour',
+                      style: TextStyle(color: Neon.gris, fontSize: 12),
+                    ),
+                  ],
                   const SizedBox(height: 4),
                   Text(
                     "Crédité à la serveuse à l'encaissement de chaque commande, "
@@ -134,6 +141,7 @@ class VuePourboires extends ConsumerWidget {
     final auDela = TextEditingController(text: '${p.montantAuDela}');
     final seuilPrix = TextEditingController(text: '${p.seuilPrix}');
     final cher = TextEditingController(text: '${p.montantProduitCher}');
+    final ventes = TextEditingController(text: '${p.palierVentes}');
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -196,6 +204,17 @@ class VuePourboires extends ConsumerWidget {
                   helperText: "S'applique aux prochaines commandes encaissées.",
                 ),
               ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: ventes,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  labelText: 'Félicitations tous les',
+                  suffixText: 'FCFA de ventes',
+                  helperText: '0 = pas de message de félicitations',
+                ),
+              ),
             ],
           ),
         ),
@@ -210,13 +229,20 @@ class VuePourboires extends ConsumerWidget {
     final haut = int.tryParse(auDela.text);
     final seuilPx = int.tryParse(seuilPrix.text);
     final montantCher = int.tryParse(cher.text);
+    final palierVentes = int.tryParse(ventes.text);
     base.dispose();
     palier.dispose();
     auDela.dispose();
     seuilPrix.dispose();
     cher.dispose();
+    ventes.dispose();
     if (ok != true || !context.mounted) return;
-    if (montant == null || seuil == null || haut == null || seuilPx == null || montantCher == null) {
+    if (montant == null ||
+        seuil == null ||
+        haut == null ||
+        seuilPx == null ||
+        montantCher == null ||
+        palierVentes == null) {
       _erreur(context, 'Remplissez tous les champs.');
       return;
     }
@@ -229,6 +255,7 @@ class VuePourboires extends ConsumerWidget {
             montantAuDela: haut,
             seuilPrix: seuilPx,
             montantProduitCher: montantCher,
+            palierVentes: palierVentes,
           );
       ref.invalidate(pourboiresEquipeProvider);
       if (context.mounted) {
