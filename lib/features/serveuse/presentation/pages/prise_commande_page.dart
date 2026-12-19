@@ -158,11 +158,58 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
     }
   }
 
+  /// Carte des produits en vente. Le provider est gardé en vie par [build]
+  /// (`ref.watch(produitsProvider)`), même sur l'onglet Top où la grille n'est
+  /// pas affichée ; si la carte est encore en chargement, on l'attend.
+  Future<List<Produit>> _carte() async {
+    final deja = ref.read(produitsProvider).valueOrNull;
+    if (deja != null) return deja;
+    try {
+      return await ref.read(produitsProvider.future);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  void _messageRapide(String texte) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(texte), duration: const Duration(seconds: 3)));
+  }
+
+  /// Produit du Top touché : ajouté au panier, ou message clair s'il ne peut pas l'être.
+  Future<void> _ajouterProduitTop(String produitId) async {
+    final produits = await _carte();
+    if (!mounted) return;
+    if (produits.isEmpty) {
+      _messageRapide('La carte ne se charge pas. Vérifie la connexion puis réessaie.');
+      return;
+    }
+    final p = produits.where((p) => p.id == produitId).firstOrNull;
+    if (p == null) {
+      _messageRapide("Ce produit n'est plus à la carte.");
+      return;
+    }
+    if (!p.disponible) {
+      _messageRapide("${p.nom} est en rupture de stock.");
+      return;
+    }
+    ref.read(panierProvider.notifier).ajouter(p);
+    _messageRapide('${p.nom} ajouté au panier');
+    setState(() => _onglet = 0);
+  }
+
   /// Menu du moment accepté depuis l'écran Top : plat + accompagnements au
   /// panier ; les accompagnements comptent comme ventes suggérées (commission
   /// recalculée et sécurisée côté serveur, au prix normal).
-  void _ajouterMenuDuMoment(MenuDuMoment menu) {
-    final produits = ref.read(produitsProvider).valueOrNull ?? [];
+  Future<void> _ajouterMenuDuMoment(MenuDuMoment menu) async {
+    final produits = await _carte();
+    if (!mounted) return;
+    if (produits.isEmpty) {
+      _messageRapide('La carte ne se charge pas. Vérifie la connexion puis réessaie.');
+      return;
+    }
     final panier = ref.read(panierProvider.notifier);
     Produit? dispo(String id) {
       final p = produits.where((p) => p.id == id).firstOrNull;
@@ -257,6 +304,10 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
     ref.watch(suggestionsVuesCountProvider);
     // Temps réel + compteur : actifs sur les deux onglets.
     ref.watch(synchroServeuseProvider);
+    // Carte gardée en vie sur tous les onglets : sans cela, sur l'onglet Top
+    // (grille non affichée) le provider autoDispose était libéré et la carte
+    // lue vide, d'où « ... n'est plus disponible » et des clics sans effet.
+    ref.watch(produitsProvider);
     final mesCommandes = ref.watch(mesCommandesProvider).valueOrNull ?? const <CommandeResume>[];
     final session = ref.watch(sessionControllerProvider).valueOrNull;
     final role = session is EmployeConnecte ? session.employe.role : null;
@@ -346,20 +397,7 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
                 0 => const _PanneauCommande(),
                 1 => const MesCommandesVue(),
                 _ => VueTopSuggestions(
-                    onAjouter: (produitId) {
-                      final produits = ref.read(produitsProvider).valueOrNull ?? [];
-                      final p = produits.where((p) => p.id == produitId).firstOrNull;
-                      if (p != null && p.disponible) {
-                        ref.read(panierProvider.notifier).ajouter(p);
-                        ScaffoldMessenger.of(context)
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(SnackBar(
-                            content: Text('${p.nom} ajouté au panier'),
-                            duration: const Duration(seconds: 2),
-                          ));
-                        setState(() => _onglet = 0);
-                      }
-                    },
+                    onAjouter: _ajouterProduitTop,
                     onProposerMenu: _ajouterMenuDuMoment,
                   ),
               },
