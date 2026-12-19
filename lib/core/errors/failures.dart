@@ -64,7 +64,7 @@ class MetierFailure extends Failure {
     'DEJA_ENCAISSEE': 'Cette commande est déjà encaissée.',
     'MODE_PAIEMENT_INVALIDE': 'Mode de paiement invalide.',
     'MONTANT_INVALIDE': 'Montant invalide.',
-    'SOLDE_INSUFFISANT': 'Le montant dépasse le pourboire à remettre.',
+    'SOLDE_INSUFFISANT': 'Le montant dépasse ce qui reste à remettre.',
     'SESSION_INTROUVABLE': 'Caisse introuvable.',
     'SESSION_DEJA_CLOTUREE': 'Cette caisse est déjà clôturée.',
     'NOM_INVALIDE': 'Le nom doit contenir entre 2 et 100 caractères.',

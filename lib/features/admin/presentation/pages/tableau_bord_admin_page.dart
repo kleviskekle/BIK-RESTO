@@ -111,6 +111,11 @@ class _TableauBordAdminPageState extends ConsumerState<TableauBordAdminPage> {
               icon: const Icon(Icons.manage_accounts_outlined),
               onPressed: () => context.go('${Routes.manager}?section=utilisateurs'),
             ),
+            IconButton(
+              tooltip: 'Paie des serveuses (pourboires et commissions)',
+              icon: const Icon(Icons.payments_outlined),
+              onPressed: () => context.go('${Routes.manager}?section=paie'),
+            ),
           ] else
             PopupMenuButton<String>(
               tooltip: 'Plus',
@@ -135,6 +140,10 @@ class _TableauBordAdminPageState extends ConsumerState<TableauBordAdminPage> {
                 PopupMenuItem(
                   value: 'utilisateurs',
                   child: ListTile(leading: Icon(Icons.manage_accounts_outlined), title: Text('Utilisateurs')),
+                ),
+                PopupMenuItem(
+                  value: 'paie',
+                  child: ListTile(leading: Icon(Icons.payments_outlined), title: Text('Paie serveuses')),
                 ),
                 PopupMenuDivider(),
                 PopupMenuItem(

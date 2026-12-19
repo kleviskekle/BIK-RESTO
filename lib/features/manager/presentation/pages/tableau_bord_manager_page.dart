@@ -41,6 +41,7 @@ import '../widgets/vue_impressions.dart';
 import '../widgets/vue_taches.dart';
 import '../widgets/vue_tendances.dart';
 import '../widgets/vue_suggestions.dart';
+import '../widgets/vue_paie_serveuses.dart';
 import '../widgets/vue_pourboires.dart';
 import '../widgets/vue_ventes.dart';
 
@@ -63,6 +64,7 @@ const _sections = [
   (Icons.storefront_outlined, Icons.storefront, 'Ventes'),               // 15
   (Icons.psychology_outlined, Icons.psychology, 'Suggestions'),          // 16
   (Icons.volunteer_activism_outlined, Icons.volunteer_activism, 'Pourboires'), // 17
+  (Icons.payments_outlined, Icons.payments, 'Paie serveuses'),           // 18
 ];
 
 /// Interface 3 — Web manager : tableau de bord, commandes, caisses.
@@ -74,6 +76,7 @@ class TableauBordManagerPage extends ConsumerStatefulWidget {
   static const sectionUtilisateurs = 4;
   static const sectionAnalyses = 5;
   static const sectionSuggestions = 16;
+  static const sectionPaie = 18;
 
   @override
   ConsumerState<TableauBordManagerPage> createState() => _TableauBordManagerPageState();
@@ -518,6 +521,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
       15 => const VueVentes(),
       16 => const VueSuggestions(),
       17 => const VuePourboires(),
+      18 => const VuePaieServeuses(),
       _ => const VueTableauBord(),
     };
 
