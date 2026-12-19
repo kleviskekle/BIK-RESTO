@@ -3,12 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/fcfa.dart';
+import '../controllers/pourboire_providers.dart';
 import '../controllers/prise_commande_providers.dart';
 
 const _vert = Color(0xFF047857);
 const _vertFond = Color(0xFFECFDF5);
 const _ambreTexte = Color(0xFFC2410C);
 const _ambreFond = Color(0xFFFFF7ED);
+const _violetTexte = Color(0xFF6D28D9);
+const _violetFond = Color(0xFFF5F3FF);
 
 /// Carte KPI « Mes ventes du jour » : total en grand, badges « Encaissé »
 /// (vert) et « À encaisser » (ambre), mini-barre de répartition. Mise à jour
@@ -25,6 +28,9 @@ class BandeauMesVentes extends ConsumerWidget {
     final total = ventes?.total ?? 0;
     final encaisse = ventes?.encaisse ?? 0;
     final aEncaisser = ventes?.aEncaisser ?? 0;
+    // Pourboire du jour (montant fixe par produit vendu, crédité à l'encaissement)
+    final pourboireJour =
+        ref.watch(pourboireProvider.select((e) => e.valueOrNull?.jourFcfa ?? 0));
     // Répartition de l'argent dû : déjà encaissé / encore à récupérer à table.
     final part = encaisse + aEncaisser == 0 ? 0.0 : encaisse / (encaisse + aEncaisser);
 
@@ -79,6 +85,10 @@ class BandeauMesVentes extends ConsumerWidget {
                             if (aEncaisser > 0) ...[
                               const SizedBox(height: 4),
                               _Badge('À encaisser', aEncaisser, fond: _ambreFond, texte: _ambreTexte),
+                            ],
+                            if (pourboireJour > 0) ...[
+                              const SizedBox(height: 4),
+                              _Badge('Pourboire', pourboireJour, fond: _violetFond, texte: _violetTexte),
                             ],
                           ],
                         ),

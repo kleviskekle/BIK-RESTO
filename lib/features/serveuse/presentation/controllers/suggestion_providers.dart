@@ -97,13 +97,15 @@ final menusDuMomentProvider = FutureProvider.autoDispose<List<MenuDuMoment>>(
 );
 
 final walletProvider = FutureProvider.autoDispose<WalletSolde>((ref) {
-  ref.watch(mesCommandesProvider.select((e) => _signatureCommandes(e.valueOrNull)));
+  ref.watch(mesCommandesProvider.select((e) => signatureCommandes(e.valueOrNull)));
   final minuterie = Timer(const Duration(seconds: 60), ref.invalidateSelf);
   ref.onDispose(minuterie.cancel);
   return ref.read(suggestionRepositoryProvider).monWallet();
 });
 
-String _signatureCommandes(List<CommandeResume>? commandes) {
+/// Empreinte « id:statut » des commandes de l'employé : change à chaque envoi,
+/// encaissement ou annulation (sert à rafraîchir wallet et pourboire).
+String signatureCommandes(List<CommandeResume>? commandes) {
   if (commandes == null) return '';
   final buf = StringBuffer();
   for (final c in commandes) {

@@ -5,7 +5,9 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/fcfa.dart';
 import '../../domain/entities/wallet.dart';
+import '../controllers/pourboire_providers.dart';
 import '../controllers/suggestion_providers.dart';
+import 'vue_pourboire.dart';
 
 /// Ouvre la feuille de wallet de l'employé connecté.
 void ouvrirWallet(BuildContext context) {
@@ -21,19 +23,70 @@ void ouvrirWallet(BuildContext context) {
   );
 }
 
-/// Feuille « Mon wallet » : solde de commissions + historique.
-class VueWallet extends ConsumerWidget {
+/// Feuille « Mon wallet » : deux soldes séparés, choisis par un sélecteur.
+/// - Commissions : ventes suggérées du Menu Top ;
+/// - Pourboire : montant fixe par produit vendu (réglé par le manager).
+class VueWallet extends ConsumerStatefulWidget {
   const VueWallet({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final etat = ref.watch(walletProvider);
+  ConsumerState<VueWallet> createState() => _VueWalletState();
+}
+
+class _VueWalletState extends ConsumerState<VueWallet> {
+  int _onglet = 0;
+
+  @override
+  Widget build(BuildContext context) {
     return DraggableScrollableSheet(
       initialChildSize: 0.7,
       maxChildSize: 0.95,
       minChildSize: 0.4,
       expand: false,
       builder: (_, ctrl) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 14),
+            child: SegmentedButton<int>(
+              segments: const [
+                ButtonSegment(
+                  value: 0,
+                  icon: Icon(Icons.star_rounded, size: 18),
+                  label: Text('Commissions'),
+                ),
+                ButtonSegment(
+                  value: 1,
+                  icon: Icon(Icons.volunteer_activism_rounded, size: 18),
+                  label: Text('Pourboire'),
+                ),
+              ],
+              selected: {_onglet},
+              showSelectedIcon: false,
+              onSelectionChanged: (s) => setState(() => _onglet = s.first),
+            ),
+          ),
+          Expanded(
+            child: _onglet == 0
+                ? _VueCommissions(controleur: ctrl)
+                : VuePourboire(controleur: ctrl),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Onglet « Commissions » : solde de commissions + historique.
+class _VueCommissions extends ConsumerWidget {
+  const _VueCommissions({required this.controleur});
+  final ScrollController controleur;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final etat = ref.watch(walletProvider);
+    final ctrl = controleur;
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // ── En-tête solde ───────────────────────────────────────────────
@@ -77,7 +130,6 @@ class VueWallet extends ConsumerWidget {
             ),
           ),
         ],
-      ),
     );
   }
 }
@@ -425,6 +477,8 @@ class BoutonWallet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final wallet = ref.watch(walletProvider.select((e) => e.valueOrNull));
+    final pourboireJour =
+        ref.watch(pourboireProvider.select((e) => e.valueOrNull?.jourFcfa ?? 0));
     final today = wallet?.commissionsAujourdhui ?? 0;
     final aCommissionDuJour = today > 0;
     final aObjectif = wallet?.aObjectif ?? false;
@@ -433,6 +487,9 @@ class BoutonWallet extends ConsumerWidget {
     if (aCommissionDuJour) infobulle.write(" — +${Fcfa.formater(today)} aujourd'hui");
     if ((wallet?.enAttenteFcfa ?? 0) > 0) {
       infobulle.write(' (+${Fcfa.formater(wallet!.enAttenteFcfa)} en attente)');
+    }
+    if (pourboireJour > 0) {
+      infobulle.write("\nPourboire : +${Fcfa.formater(pourboireJour)} aujourd'hui");
     }
     if (aObjectif) infobulle.write('\n${wallet!.messageObjectif}');
 

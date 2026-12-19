@@ -41,6 +41,7 @@ import '../widgets/vue_impressions.dart';
 import '../widgets/vue_taches.dart';
 import '../widgets/vue_tendances.dart';
 import '../widgets/vue_suggestions.dart';
+import '../widgets/vue_pourboires.dart';
 import '../widgets/vue_ventes.dart';
 
 const _sections = [
@@ -61,6 +62,7 @@ const _sections = [
   (Icons.savings_outlined, Icons.savings, 'Remises caisse'),              // 14
   (Icons.storefront_outlined, Icons.storefront, 'Ventes'),               // 15
   (Icons.psychology_outlined, Icons.psychology, 'Suggestions'),          // 16
+  (Icons.volunteer_activism_outlined, Icons.volunteer_activism, 'Pourboires'), // 17
 ];
 
 /// Interface 3 — Web manager : tableau de bord, commandes, caisses.
@@ -515,6 +517,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
       14 => const VueRemisesCaisse(),
       15 => const VueVentes(),
       16 => const VueSuggestions(),
+      17 => const VuePourboires(),
       _ => const VueTableauBord(),
     };
 
