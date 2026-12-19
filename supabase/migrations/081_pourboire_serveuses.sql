@@ -1,7 +1,7 @@
 -- 081 - Portefeuille « Pourboire » des serveuses
 -- ---------------------------------------------------------------------------
 -- Chaque produit vendu par une serveuse lui rapporte un pourboire fixe
--- (5 FCFA par défaut, réglable par le manager), sur un solde SÉPARÉ des
+-- (15 FCFA par défaut, réglable par le manager), sur un solde SÉPARÉ des
 -- commissions du Menu Top (wallet_transactions n'est pas touché).
 --
 -- Règles :
@@ -30,7 +30,7 @@
 
 create table if not exists public.pourboire_parametres (
   restaurant_id            uuid primary key references public.restaurants(id) on delete cascade,
-  montant_par_produit_cfa  int  not null default 5
+  montant_par_produit_cfa  int  not null default 15
                              check (montant_par_produit_cfa between 0 and 1000),
   modifie_par_id           uuid references public.utilisateurs(id),
   modifie_le               timestamptz not null default now()
@@ -66,7 +66,7 @@ create unique index if not exists uq_pourboire_tx_commande_type
 -- 2. HELPERS (non exposés)
 -- ============================================================================
 
--- Montant par produit en vigueur (5 F si aucun réglage)
+-- Montant par produit en vigueur (15 F si aucun réglage)
 create or replace function public.pourboire_montant(p_restaurant uuid)
 returns int
 language sql stable security definer set search_path = public
@@ -74,7 +74,7 @@ as $fn$
   select coalesce(
     (select pp.montant_par_produit_cfa from public.pourboire_parametres pp
       where pp.restaurant_id = p_restaurant),
-    5);
+    15);
 $fn$;
 revoke execute on function public.pourboire_montant(uuid) from public, anon, authenticated;
 
