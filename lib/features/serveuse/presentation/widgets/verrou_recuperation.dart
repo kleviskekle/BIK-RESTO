@@ -13,6 +13,7 @@ import '../../../../core/notifications/alertes_sonores.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../shared/widgets/compteur_file.dart';
 import '../../../../shared/widgets/glisser_pour_confirmer.dart';
+import '../../../auth/domain/entities/role_employe.dart';
 import '../../../auth/presentation/controllers/session_controller.dart';
 import '../../domain/entities/commande.dart';
 import '../controllers/prise_commande_providers.dart';
@@ -39,6 +40,11 @@ class _VerrouRecuperationState extends ConsumerState<VerrouRecuperation> {
   late final AlertesSonores _sons;
   late final AlerteSysteme _systeme;
 
+  /// Gérant / admin qui prennent eux-mêmes une commande : l'écran de
+  /// récupération reste (pour encaisser au retrait) mais sans sonnerie ni
+  /// vibration. Seule la serveuse à qui appartient le plat entend le bip.
+  late final bool _silencieux;
+
   /// Commandes validées par glissement depuis l'apparition du verrou (en cours
   /// d'envoi ou déjà enregistrées) : retirées de la file sans attendre le serveur.
   final _validees = <String>{};
@@ -58,6 +64,9 @@ class _VerrouRecuperationState extends ConsumerState<VerrouRecuperation> {
     });
     _sons = ref.read(alertesSonoresProvider);
     _systeme = ref.read(alerteSystemeProvider);
+    final session = ref.read(sessionControllerProvider).valueOrNull;
+    final role = session is EmployeConnecte ? session.employe.role : null;
+    _silencieux = role == RoleEmploye.manager || role == RoleEmploye.admin;
     _synchroniserAlerte();
   }
 
@@ -83,7 +92,7 @@ class _VerrouRecuperationState extends ConsumerState<VerrouRecuperation> {
     if (_file.isEmpty) {
       _sons.arreterAlerte(this);
       _systeme.finAlerte(); // notification système retirée, fin de l'affichage sur écran verrouillé
-    } else {
+    } else if (!_silencieux) {
       _sons.demarrerAlerteContinue(this, SonAlerte.carillonPret);
     }
   }
