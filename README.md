@@ -1,5 +1,5 @@
 # deploy/web
 
-Site Flutter web déjà construit (depuis `feature/menu-top-popup-fin`, 20f1ddb = main 83c0e1c + Menu Top à la validation), servi
-tel quel par Vercel (projet « web », aucune compilation). Ne pas modifier à la
-main : reconstruire avec `flutter build web --release`.
+Site Flutter web déjà construit depuis `stock-cuisine` 62c7f00 (= main 210ddf5 + contrôle des stocks cuisine),
+servi tel quel par Vercel (projet « web », aucune compilation). Contient aussi les pourboires gérant/admin et
+les graphiques de la semaine. Ne pas modifier à la main : reconstruire avec `flutter build web --release`.
