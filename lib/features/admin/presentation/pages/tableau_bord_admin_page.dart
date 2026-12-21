@@ -14,6 +14,7 @@ import '../widgets/vue_performance.dart';
 import '../widgets/vue_previsions.dart';
 import '../../../manager/presentation/widgets/vue_benefices.dart';
 import '../../../manager/presentation/widgets/vue_charges_fixes.dart';
+import '../../../manager/presentation/widgets/vue_pourboires.dart';
 import '../widgets/vue_archivage.dart';
 
 /// Interface 4 — Administration : performance des activités, prévisions,
@@ -35,6 +36,7 @@ class _TableauBordAdminPageState extends ConsumerState<TableauBordAdminPage> {
     (Icons.savings_outlined, Icons.savings, 'Épargne'),
     (Icons.account_balance_wallet_outlined, Icons.account_balance_wallet, 'Charges fixes'),
     (Icons.trending_up_outlined, Icons.trending_up, 'Bénéfices & Marges'),
+    (Icons.volunteer_activism_outlined, Icons.volunteer_activism, 'Pourboires'),
     (Icons.archive_outlined, Icons.archive, 'Archivage'),
   ];
 
@@ -51,6 +53,7 @@ class _TableauBordAdminPageState extends ConsumerState<TableauBordAdminPage> {
       3 => const VueEpargne(),
       4 => const VueChargesFixes(),
       5 => const VueBenefices(),
+      6 => const VuePourboires(),
       _ => const VueArchivage(),
     };
 

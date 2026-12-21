@@ -11,3 +11,10 @@ final pourboiresEquipeRepositoryProvider = Provider<PourboiresEquipeRepository>(
 final pourboiresEquipeProvider = FutureProvider.autoDispose<PourboiresEquipe>(
   (ref) => ref.watch(pourboiresEquipeRepositoryProvider).lire(),
 );
+
+/// Pourboires déjà remis : toutes les serveuses (null) ou une seule (son id).
+final remisesPourboireProvider =
+    FutureProvider.autoDispose.family<List<RemisePourboire>, String?>(
+  (ref, utilisateurId) =>
+      ref.watch(pourboiresEquipeRepositoryProvider).remises(utilisateurId: utilisateurId),
+);

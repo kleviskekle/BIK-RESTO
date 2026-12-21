@@ -54,6 +54,30 @@ void main() {
     expect(e.serveuses.last.dernierPaiementLe, isNull);
   });
 
+  test('pourboires déjà versés : total équipe et historique des remises', () {
+    final e = PourboiresEquipe.depuisJson({
+      'montant_par_produit_cfa': 15,
+      'serveuses': [
+        {'id': '1', 'nom': 'A', 'solde': 300, 'total_paye_cfa': 2500},
+        {'id': '2', 'nom': 'B', 'solde': 0, 'total_paye_cfa': 1200},
+      ],
+    });
+    expect(e.totalPaye, 3700);
+    expect(e.totalSolde, 300);
+
+    final r = RemisePourboire.depuisJson({
+      'id': 'x',
+      'utilisateur_id': '1',
+      'serveuse': 'A',
+      'montant_cfa': 2500,
+      'remis_par': 'Klevis',
+      'cree_le': '2026-12-20T18:30:00Z',
+    });
+    expect(r.montantFcfa, 2500);
+    expect(r.remisPar, 'Klevis');
+    expect(r.le!.toUtc(), DateTime.utc(2026, 12, 20, 18, 30));
+  });
+
   test('palier du jour : progression et seuil', () {
     PourboireSolde avec(int produits) => PourboireSolde.depuisJson({
           'solde': 0,

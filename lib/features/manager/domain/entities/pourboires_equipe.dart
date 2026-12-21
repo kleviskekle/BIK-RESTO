@@ -47,6 +47,41 @@ class PourboireServeuse extends Equatable {
       [id, nom, actif, solde, jourFcfa, produitsJour, semaineFcfa, totalPayeFcfa, dernierPaiementLe];
 }
 
+/// Pourboire déjà remis à une serveuse (ligne 'paiement', migration 088).
+class RemisePourboire extends Equatable {
+  const RemisePourboire({
+    required this.id,
+    required this.utilisateurId,
+    required this.serveuse,
+    required this.montantFcfa,
+    required this.remisPar,
+    required this.le,
+  });
+
+  factory RemisePourboire.depuisJson(Map<String, dynamic> j) => RemisePourboire(
+        id: (j['id'] as String?) ?? '',
+        utilisateurId: (j['utilisateur_id'] as String?) ?? '',
+        serveuse: (j['serveuse'] as String?) ?? '',
+        montantFcfa: _int(j['montant_cfa']),
+        remisPar: (j['remis_par'] as String?) ?? '',
+        le: DateTime.tryParse(j['cree_le'] as String? ?? '')?.toLocal(),
+      );
+
+  final String id;
+  final String utilisateurId;
+  final String serveuse;
+
+  /// Montant remis (positif).
+  final int montantFcfa;
+
+  /// Prénom de la personne qui a remis l'argent (manager ou admin).
+  final String remisPar;
+  final DateTime? le;
+
+  @override
+  List<Object?> get props => [id, utilisateurId, serveuse, montantFcfa, remisPar, le];
+}
+
 class PourboiresEquipe extends Equatable {
   const PourboiresEquipe({
     required this.montantParProduit,
@@ -93,6 +128,7 @@ class PourboiresEquipe extends Equatable {
 
   int get totalSolde => serveuses.fold(0, (s, e) => s + e.solde);
   int get totalJour => serveuses.fold(0, (s, e) => s + e.jourFcfa);
+  int get totalPaye => serveuses.fold(0, (s, e) => s + e.totalPayeFcfa);
 
   @override
   List<Object?> get props => [montantParProduit, serveuses, palierProduits, montantAuDela, seuilPrix, montantProduitCher, palierVentes];

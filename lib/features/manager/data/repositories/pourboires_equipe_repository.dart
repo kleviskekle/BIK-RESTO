@@ -14,6 +14,19 @@ class PourboiresEquipeRepository {
         return PourboiresEquipe.depuisJson(Map<String, dynamic>.from(r as Map));
       });
 
+  /// Pourboires déjà remis, du plus récent au plus ancien (migration 088).
+  /// [utilisateurId] null = toutes les serveuses.
+  Future<List<RemisePourboire>> remises({String? utilisateurId, int limite = 100}) =>
+      executerRequete(() async {
+        final r = await _client.rpc('remises_pourboire', params: {
+          'p_utilisateur_id': utilisateurId,
+          'p_limite': limite,
+        });
+        return ((r as List?) ?? const [])
+            .map((e) => RemisePourboire.depuisJson(Map<String, dynamic>.from(e as Map)))
+            .toList();
+      });
+
   Future<void> enregistrerMontant(int montant) => executerRequete(
       () => _client.rpc('enregistrer_montant_pourboire', params: {'p_montant': montant}));
 
