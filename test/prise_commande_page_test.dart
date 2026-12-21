@@ -22,6 +22,8 @@ import 'package:resto_manager/features/serveuse/domain/entities/wallet.dart';
 import 'package:resto_manager/features/serveuse/domain/repositories/commande_repository.dart';
 import 'package:resto_manager/features/serveuse/domain/repositories/suggestion_repository.dart';
 import 'package:resto_manager/features/serveuse/presentation/pages/prise_commande_page.dart';
+import 'package:resto_manager/features/serveuse/domain/entities/pourboire.dart';
+import 'package:resto_manager/features/serveuse/presentation/controllers/pourboire_providers.dart';
 import 'package:resto_manager/features/serveuse/presentation/widgets/detail_panier_sheet.dart';
 import 'package:resto_manager/features/serveuse/presentation/widgets/tuile_produit.dart';
 import 'package:resto_manager/features/serveuse/presentation/widgets/validation_commande_sheet.dart';
@@ -152,6 +154,30 @@ class _FauxSuggestionRepo implements SuggestionRepository {
     String? commandeId,
     bool estCombo = false,
   }) async {}
+}
+
+/// Moteur Menu Top simulé : propose des Frites dès qu'un Burger est au panier.
+class _SuggestionFrites extends _FauxSuggestionRepo {
+  final appels = <List<String>>[];
+
+  @override
+  Future<ResultatMoteurSuggestion> suggererProduit(List<String> produitIds, {String? commandeId}) async {
+    appels.add(List.of(produitIds));
+    if (!produitIds.contains('b')) return ResultatMoteurSuggestion.aucune;
+    return const ResultatMoteurSuggestion(
+      suggestion: SuggestionProduit(
+        produitId: 'f',
+        nom: 'Frites',
+        prix: 1000,
+        activiteId: 'ff',
+        activiteNom: 'Fast-Food',
+        raisonLabel: 'Souvent commandé ensemble',
+        source: SuggestionSource.intelligent,
+        famille: FamilleArticle.accompagnement,
+        declencheurId: 'b',
+      ),
+    );
+  }
 }
 
 void main() {
@@ -603,6 +629,75 @@ void main() {
 
     expect(find.byType(DetailPanierSheet), findsNothing); // tiroir fermé
     expect(find.text('Touchez un produit pour l’ajouter'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Menu Top : une seule proposition, à la validation, avec le pourboire de la serveuse',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = _FauxRepo();
+    final moteur = _SuggestionFrites();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        sessionControllerProvider.overrideWith(_FausseSession.new),
+        commandeRepositoryProvider.overrideWithValue(repo),
+        suggestionRepositoryProvider.overrideWithValue(moteur),
+        sharedPreferencesProvider.overrideWithValue(_preferences),
+        pourboireProvider.overrideWith((ref) async => const PourboireSolde(
+              solde: 0,
+              jourFcfa: 0,
+              produitsJour: 0,
+              montantParProduit: 10,
+              transactions: [],
+            )),
+      ],
+      child: MaterialApp(theme: AppTheme.clair(), home: const PriseCommandePage()),
+    ));
+    await tester.pumpAndSettle();
+
+    // Ajouter des articles ne coupe plus la serveuse : aucun appel au moteur.
+    await tester.tap(find.text('Coca-Cola 33 cl'));
+    await tester.tap(find.text('Burger classique'));
+    await tester.pumpAndSettle();
+    expect(moteur.appels, isEmpty);
+    expect(find.text('Le client accepte'), findsNothing);
+
+    // « Valider » : une proposition, déclencheur = dernier article ajouté.
+    await tester.tap(find.text('Valider'));
+    await tester.pumpAndSettle();
+    expect(moteur.appels, [
+      ['c', 'b'],
+    ]);
+    expect(find.text('Frites'), findsWidgets);
+    expect(find.text('Pour vous'), findsOneWidget);
+    expect(find.text('+10 FCFA'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Le client accepte'));
+    await tester.tap(find.text('Le client accepte'));
+    await tester.pumpAndSettle();
+
+    // Puis le tunnel normal : choix du type et envoi, frites comprises.
+    await tester.tap(find.byKey(const ValueKey('choix-surPlace')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Envoyer en cuisine'));
+    await tester.tap(find.text('Envoyer en cuisine'));
+    await tester.pumpAndSettle();
+    expect(repo.envoyes, hasLength(1));
+    expect([for (final l in repo.envoyes.single.lignes) l.produit.id]..sort(), ['b', 'c', 'f']);
+
+    // Nouvelle commande : une nouvelle proposition possible, toujours à la validation.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Coca-Cola 33 cl'));
+    await tester.pumpAndSettle();
+    expect(moteur.appels, hasLength(1));
+    await tester.tap(find.text('Valider'));
+    await tester.pumpAndSettle();
+    expect(moteur.appels, hasLength(2));
+    expect(find.text('Le client accepte'), findsNothing); // rien à proposer sans burger
+    expect(find.byKey(const ValueKey('choix-surPlace')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

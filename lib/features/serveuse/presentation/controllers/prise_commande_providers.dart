@@ -102,19 +102,24 @@ class PanierController extends AutoDisposeNotifier<Panier> {
   @override
   Panier build() => Panier(idCommande: _uuid.v4());
 
-  /// Ajoute un produit et déclenche le calcul de suggestion connexe.
-  /// La suggestion ne se déclenche qu'une seule fois par commande.
+  /// Ajoute un produit au panier. Le Menu Top ne se déclenche plus ici :
+  /// la proposition arrive une seule fois, quand la serveuse valide la
+  /// commande (voir PriseCommandePage), pour ne pas la couper pendant
+  /// qu'elle tape ce que le client a déjà demandé.
   void ajouter(Produit produit) {
     state = state.ajouter(produit);
-    if (ref.read(suggestionAutoriseeProvider)) {
-      // Le dernier id = article qui vient d'être ajouté (déclencheur).
-      final ids = [
-        for (final l in state.lignes)
-          if (l.produit.id != produit.id) l.produit.id,
-        produit.id,
-      ];
-      ref.read(suggestionTriggerProvider.notifier).state = ids;
-    }
+    _dernierAjoute = produit.id;
+  }
+
+  /// Dernier produit ajouté à la main : déclencheur du Menu Top à la validation.
+  String? _dernierAjoute;
+
+  /// Produits du panier, le dernier ajouté à la main en dernier (déclencheur).
+  List<String> idsPourSuggestion() {
+    final ids = [for (final l in state.lignes) l.produit.id];
+    final d = _dernierAjoute;
+    if (d != null && ids.remove(d)) ids.add(d);
+    return ids;
   }
 
   /// Mémorise un combiné accepté (remise appliquée tant qu'il est complet).
@@ -135,6 +140,7 @@ class PanierController extends AutoDisposeNotifier<Panier> {
   void vider() {
     state = state.suivant(_uuid.v4());
     ref.read(suggestionTriggerProvider.notifier).state = const [];
+    _dernierAjoute = null;
     // Réautorise la suggestion pour la prochaine commande
     ref.read(suggestionAutoriseeProvider.notifier).state = true;
   }
@@ -147,6 +153,10 @@ class PanierController extends AutoDisposeNotifier<Panier> {
     final creee = await ref.read(commandeRepositoryProvider).envoyerCommande(panier, modePaiement: modePaiement);
     if (state.idCommande == panier.idCommande) {
       state = panier.suivant(_uuid.v4());
+      // Nouvelle commande : le Menu Top peut de nouveau proposer un article
+      // (sans cela, une seule proposition possible tant que l'écran restait ouvert).
+      _dernierAjoute = null;
+      ref.read(suggestionAutoriseeProvider.notifier).state = true;
     }
     ref.invalidate(produitsProvider);
     ref.invalidate(mesCommandesProvider);

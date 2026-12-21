@@ -5,7 +5,9 @@ import '../../../../core/utils/fcfa.dart';
 import '../../domain/entities/suggestion.dart';
 import '../../domain/services/accroche_orale.dart';
 
-/// Affiche le popup plein écran de suggestion dès qu'un produit est ajouté.
+/// Affiche le popup plein écran de suggestion quand la serveuse valide la
+/// commande. [gainPourboire] / [gainPourboireMenu] : pourboire que rapporte
+/// l'article seul / le menu complet à la serveuse, affiché « +15 F pour vous ».
 /// Retourne [SuggestionResultat.rien] si l'utilisateur passe,
 /// [SuggestionResultat.article] s'il ajoute l'article seul,
 /// [SuggestionResultat.duo] s'il prend le combo complet.
@@ -14,6 +16,8 @@ Future<SuggestionResultat> afficherPopupSuggestion(
   required SuggestionProduit suggestion,
   required VoidCallback onAjouter,
   VoidCallback? onAjouterCombo,
+  int gainPourboire = 0,
+  int gainPourboireMenu = 0,
 }) async {
   final resultat = await showGeneralDialog<SuggestionResultat>(
     context: context,
@@ -25,6 +29,8 @@ Future<SuggestionResultat> afficherPopupSuggestion(
       suggestion: suggestion,
       onAjouter: onAjouter,
       onAjouterCombo: onAjouterCombo,
+      gainPourboire: gainPourboire,
+      gainPourboireMenu: gainPourboireMenu,
     ),
     transitionBuilder: (_, anim, __, child) => FadeTransition(
       opacity: CurvedAnimation(parent: anim, curve: Curves.easeOut),
@@ -50,11 +56,15 @@ class _DialogContenu extends StatelessWidget {
     required this.suggestion,
     required this.onAjouter,
     this.onAjouterCombo,
+    this.gainPourboire = 0,
+    this.gainPourboireMenu = 0,
   });
 
   final SuggestionProduit suggestion;
   final VoidCallback onAjouter;
   final VoidCallback? onAjouterCombo;
+  final int gainPourboire;
+  final int gainPourboireMenu;
 
   bool get _menu => suggestion.combo != null && onAjouterCombo != null;
 
@@ -158,10 +168,14 @@ class _DialogContenu extends StatelessWidget {
                               const SizedBox(height: 14),
                               _PhraseAccroche(phrase: suggestion.phraseAccroche),
 
-                              // ── Commission serveuse + valeur client ───
-                              if (suggestion.aCommission || _menu) ...[
+                              // ── Gain serveuse (pourboire + commission) + valeur client ───
+                              if (suggestion.aCommission || _menu || gainPourboire > 0) ...[
                                 const SizedBox(height: 12),
-                                _GainsDuo(suggestion: suggestion, menu: _menu),
+                                _GainsDuo(
+                                  suggestion: suggestion,
+                                  menu: _menu,
+                                  pourboire: _menu ? gainPourboireMenu : gainPourboire,
+                                ),
                               ],
 
                               const SizedBox(height: 16),
@@ -533,14 +547,18 @@ class _PhraseAccroche extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _GainsDuo extends StatelessWidget {
-  const _GainsDuo({required this.suggestion, required this.menu});
+  const _GainsDuo({required this.suggestion, required this.menu, this.pourboire = 0});
   final SuggestionProduit suggestion;
   final bool menu;
+
+  /// Pourboire de la serveuse sur ces produits (0 si elle n'y a pas droit).
+  final int pourboire;
 
   @override
   Widget build(BuildContext context) {
     final combo = suggestion.combo;
     final commission = menu && combo != null ? combo.commissionFcfa : suggestion.commissionEffective;
+    final pourVous = commission + pourboire;
     final String clientTitre;
     final String clientValeur;
     if (menu && combo != null) {
@@ -559,17 +577,21 @@ class _GainsDuo extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (commission > 0)
+          if (pourVous > 0)
             Expanded(
               child: _TuileGain(
                 icone: Icons.savings_rounded,
                 couleur: Neon.emeraude,
-                titre: 'Votre commission',
-                valeur: '+${Fcfa.formater(commission)}',
-                note: 'créditée à l\'encaissement',
+                titre: 'Pour vous',
+                valeur: '+${Fcfa.formater(pourVous)}',
+                note: switch ((pourboire > 0, commission > 0)) {
+                  (true, true) => 'pourboire + commission, à l\'encaissement',
+                  (true, false) => 'pourboire, à l\'encaissement',
+                  _ => 'commission, à l\'encaissement',
+                },
               ),
             ),
-          if (commission > 0) const SizedBox(width: 8),
+          if (pourVous > 0) const SizedBox(width: 8),
           Expanded(
             child: _TuileGain(
               icone: Icons.favorite_rounded,

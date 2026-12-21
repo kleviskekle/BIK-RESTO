@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/di/providers.dart';
 import '../../../../core/notifications/alertes_sonores.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../shared/domain/alertes_commandes.dart';
@@ -56,8 +57,43 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
   final _detecteur = DetecteurTransitions();
   bool _suggestionEnCours = false;
 
+  /// Menu Top : une seule proposition par commande, au moment où la serveuse
+  /// valide (le client a fini de commander). Si le moteur ne répond pas vite,
+  /// la validation continue sans popup.
+  Future<void> _proposerAvantValidation() async {
+    if (!ref.read(suggestionAutoriseeProvider)) return;
+    final panier = ref.read(panierProvider);
+    if (panier.estVide) return;
+    final ids = ref.read(panierProvider.notifier).idsPourSuggestion();
+    // Une seule tentative par commande, même si la validation est annulée.
+    ref.read(suggestionAutoriseeProvider.notifier).state = false;
+    final ResultatMoteurSuggestion resultat;
+    try {
+      resultat = await ref
+          .read(suggestionRepositoryProvider)
+          .suggererProduit(ids, commandeId: panier.idCommande)
+          .timeout(const Duration(seconds: 3));
+    } catch (e) {
+      debugPrint('Menu Top à la validation : $e');
+      return;
+    }
+    if (!mounted || resultat.groupeControle) return;
+    final s = resultat.suggestion;
+    if (s == null || ids.contains(s.produitId)) return;
+    if (ref.read(suggestionsRefuseesProvider).contains(s.produitId)) return;
+    if ((ref.read(suggestionsVuesCountProvider)[s.produitId] ?? 0) >= 3) return;
+    await _afficherSuggestion(s);
+  }
+
+  /// Pourboire que rapporteraient ces produits à la serveuse connectée.
+  int _gainPourboire(Iterable<int> prix) {
+    final solde = ref.read(pourboireProvider).valueOrNull;
+    if (solde == null) return 0;
+    return prix.fold(0, (t, p) => t + solde.gainPour(p));
+  }
+
   /// Affiche le popup de suggestion plein écran (1 fois par commande, anti-spam).
-  void _afficherSuggestion(SuggestionProduit suggestion) async {
+  Future<void> _afficherSuggestion(SuggestionProduit suggestion) async {
     if (_suggestionEnCours || !mounted) return;
     _suggestionEnCours = true;
     // Bloquer toute nouvelle suggestion pour cette commande.
@@ -95,6 +131,11 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
     final resultat = await afficherPopupSuggestion(
       context,
       suggestion: suggestion,
+      gainPourboire: _gainPourboire([suggestion.prix]),
+      gainPourboireMenu: _gainPourboire([
+        suggestion.prix,
+        if (combo != null) for (final item in combo.items.skip(1)) item.prix,
+      ]),
       onAjouter: () {
         final p = produitDuCatalogue(suggestion.produitId);
         if (p != null) {
@@ -367,13 +408,6 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
           .catchError((Object e) => debugPrint('annonces pourboire : $e'));
     });
 
-    ref.listen(suggestionProvider, (_, suivant) {
-      if (!suivant.hasValue || !mounted) return;
-      final s = suivant.value;
-      if (s == null) return;
-      _afficherSuggestion(s);
-    });
-
     // Verrou de récupération pour tout vendeur (serveuse, brochettier,
     // manager au comptoir) : l'écran de préparation n'a plus de bouton
     // « Remise au client », la remise se confirme ici par glissement.
@@ -440,7 +474,7 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
               BandeauMesVentes(onTap: _onglet == 0 ? () => setState(() => _onglet = 1) : null),
             Expanded(
               child: switch (_onglet) {
-                0 => const _PanneauCommande(),
+                0 => _PanneauCommande(avantValidation: _proposerAvantValidation),
                 1 => const MesCommandesVue(),
                 _ => VueTopSuggestions(
                     onAjouter: _ajouterProduitTop,
@@ -512,7 +546,10 @@ class _IconeActive extends StatelessWidget {
 }
 
 class _PanneauCommande extends ConsumerStatefulWidget {
-  const _PanneauCommande();
+  const _PanneauCommande({required this.avantValidation});
+
+  /// Menu Top proposé juste avant le choix Sur place / À emporter.
+  final Future<void> Function() avantValidation;
 
   @override
   ConsumerState<_PanneauCommande> createState() => _PanneauCommandeState();
@@ -526,6 +563,9 @@ class _PanneauCommandeState extends ConsumerState<_PanneauCommande> {
   Future<void> _valider() async {
     final messager = ScaffoldMessenger.of(context);
     final session = ref.read(sessionControllerProvider).valueOrNull;
+
+    await widget.avantValidation();
+    if (!mounted || ref.read(panierProvider).estVide) return;
 
     final type = await choisirTypeCommande(context);
     if (type == null || !mounted) return;
