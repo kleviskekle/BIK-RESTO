@@ -1,5 +1,5 @@
-# deploy/web
+# preview/stock-cuisine
 
-Site Flutter web déjà construit (depuis `feature/menu-top-popup-fin`, 20f1ddb = main 83c0e1c + Menu Top à la validation), servi
-tel quel par Vercel (projet « web », aucune compilation). Ne pas modifier à la
-main : reconstruire avec `flutter build web --release`.
+Aperçu (non production) du site Flutter web construit depuis la branche
+`stock-cuisine` 2fb2446 (main 210ddf5 + contrôle des stocks cuisine).
+Même forme que `deploy/web` ; servi tel quel par Vercel. Ne pas fusionner dans `deploy/web`.
