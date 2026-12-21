@@ -6,6 +6,7 @@ import '../../../../core/utils/fcfa.dart';
 import '../../domain/entities/admin_entities.dart';
 import '../controllers/admin_providers.dart';
 import 'barres_jours.dart';
+import 'carte_ventes_semaine.dart';
 
 // ---------------------------------------------------------------------------
 // Raccourcis de période
@@ -150,10 +151,15 @@ class _VuePerformanceState extends ConsumerState<VuePerformance> {
     final performance = ref.watch(performanceProvider);
 
     return RefreshIndicator(
-      onRefresh: () => ref.refresh(performanceProvider.future),
+      onRefresh: () {
+        ref.invalidate(ventesSemaineAdminProvider);
+        return ref.refresh(performanceProvider.future);
+      },
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const CarteVentesSemaine(),
+          const SizedBox(height: 16),
           _ChipsPeriode(
             raccourcis: _kRaccourcis,
             selectionne: _raccourciSelectionne,

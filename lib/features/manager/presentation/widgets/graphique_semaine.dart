@@ -29,7 +29,11 @@ String montantCourt(int v) {
 /// jour de la semaine précédente pour voir si les ventes progressent.
 /// Toucher un jour affiche son détail.
 class GraphiqueSemaine extends ConsumerStatefulWidget {
-  const GraphiqueSemaine({super.key});
+  const GraphiqueSemaine({super.key, this.source});
+
+  /// Données à afficher ; par défaut l'établissement du tableau de bord
+  /// manager ([ventesSemaineProvider]). L'admin passe le sien.
+  final ProviderListenable<AsyncValue<VentesSemaine>>? source;
 
   @override
   ConsumerState<GraphiqueSemaine> createState() => _GraphiqueSemaineState();
@@ -40,7 +44,7 @@ class _GraphiqueSemaineState extends ConsumerState<GraphiqueSemaine> {
 
   @override
   Widget build(BuildContext context) {
-    final etat = ref.watch(ventesSemaineProvider);
+    final etat = ref.watch(widget.source ?? ventesSemaineProvider);
     return etat.when(
       skipLoadingOnReload: true,
       skipLoadingOnRefresh: true,
