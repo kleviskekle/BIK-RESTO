@@ -1,19 +1,15 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/providers.dart';
-import '../../../../shared/domain/statut_commande.dart';
 import '../../../../core/notifications/alertes_sonores.dart';
 import '../../../../core/printing/imprimante_config.dart';
 import '../../../../core/printing/selecteur_imprimante.dart';
 import '../../../../core/printing/ticket_printer.dart';
 import '../../../../core/utils/fcfa.dart';
 import '../../../../core/router/app_router.dart';
-import '../../../../shared/domain/alertes_commandes.dart';
 import '../../../../shared/domain/remise_caisse_statut.dart';
 import '../../../../shared/domain/type_commande.dart';
 import '../../domain/entities/manager_entities.dart';
@@ -36,7 +32,6 @@ import '../widgets/vue_personnel.dart';
 import '../widgets/vue_rapport.dart';
 import '../widgets/vue_suivi_remises.dart';
 import '../widgets/vue_tableau_bord.dart';
-import '../widgets/verrou_commande_prete_manager.dart';
 import '../widgets/vue_impressions.dart';
 import '../widgets/vue_taches.dart';
 import '../widgets/vue_tendances.dart';
@@ -87,19 +82,13 @@ class TableauBordManagerPage extends ConsumerStatefulWidget {
 
 class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage> {
   late int _section;
-  final _detecteur = DetecteurTransitions();
   final _commandesVues = <String>{};
   bool _premiereCharge = true;
-  final _pretesNotifiees = <String>{};
-  final _pretesEnAttente = <CommandeManager>[];
   final _ventesNotifiees = <String>{};
   bool _premiereNotifVente = true;
   bool _premiereRemise = true;
   final _remisesNotifiees = <String>{};
   final _remisesEnAttente = <CommandeManager>[];
-
-  /// Rappel périodique toutes les 2 min pour les plats prêts non retirés.
-  Timer? _timerRappelRetrait;
 
   @override
   void didUpdateWidget(TableauBordManagerPage ancien) {
@@ -116,17 +105,6 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(alertesSonoresProvider).demanderPermissionNotifications();
     });
-    // Rappel toutes les 2 min pour les plats prêts non retirés.
-    _timerRappelRetrait = Timer.periodic(
-      const Duration(minutes: 2),
-      (_) => _rappelRetrait(),
-    );
-  }
-
-  @override
-  void dispose() {
-    _timerRappelRetrait?.cancel();
-    super.dispose();
   }
 
   String get _nomEtablissement {
@@ -141,84 +119,6 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
       context: context,
       builder: (_) => _DialogPalierCA(montant: montant),
     );
-  }
-
-  void _alerter(List<AlerteCommande> alertes) {
-    final pretes = alertes.where((a) => a.alerte == TypeAlerte.prete).toList();
-    if (pretes.isEmpty || !mounted) return;
-    final sons = ref.read(alertesSonoresProvider);
-    sons.sonnerie();
-    sons.vibrer();
-    final toutesCommandes =
-        ref.read(commandesManagerProvider).valueOrNull ?? [];
-    final nouvelles = <CommandeManager>[];
-    for (final a in pretes) {
-      if (!_pretesNotifiees.add(a.id)) continue;
-      final cmd = toutesCommandes.where((c) => c.id == a.id).firstOrNull;
-      if (cmd != null) nouvelles.add(cmd);
-    }
-    if (nouvelles.isNotEmpty) setState(() => _pretesEnAttente.addAll(nouvelles));
-  }
-
-  /// Rappel périodique : alerte sonore + SnackBar pour chaque commande prête
-  /// non encore retirée. Se déclenche toutes les 2 min via [_timerRappelRetrait].
-  void _rappelRetrait() {
-    if (!mounted) return;
-    final commandes = ref.read(commandesManagerProvider).valueOrNull ?? [];
-    final pretes = commandes.where((c) => c.statut == StatutCommande.prete && !c.annulee).toList();
-    if (pretes.isEmpty) return;
-
-    final sons = ref.read(alertesSonoresProvider);
-    sons.bip();
-
-    final noms = pretes
-        .map((c) => c.numero != null ? '#${c.numero}' : 'Commande')
-        .join(' · ');
-
-    final minutesMax = pretes
-        .where((c) => c.preteLe != null)
-        .map((c) => DateTime.now().difference(c.preteLe!).inMinutes)
-        .fold<int>(0, (a, b) => a > b ? a : b);
-
-    final couleur = minutesMax >= 4 ? Neon.crimson : Neon.ambre;
-
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      behavior: SnackBarBehavior.floating,
-      duration: const Duration(seconds: 12),
-      backgroundColor: Color.alphaBlend(couleur.withValues(alpha: 0.15), Neon.carte),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: couleur, width: 1),
-      ),
-      content: Row(
-        children: [
-          Icon(Icons.room_service, color: couleur, size: 22),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '${pretes.length} plat${pretes.length > 1 ? 's' : ''} à retirer',
-                  style: TextStyle(color: Neon.texte, fontWeight: FontWeight.w700, fontSize: 14),
-                ),
-                Text(
-                  noms,
-                  style: TextStyle(color: couleur, fontWeight: FontWeight.w600, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-      action: SnackBarAction(
-        label: 'Voir',
-        textColor: couleur,
-        onPressed: () => setState(() => _section = 1),
-      ),
-    ));
   }
 
   void _notifierNouvellesVentes(List<CommandeManager> commandes) {
@@ -405,9 +305,8 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
     ref.listen(commandesManagerProvider, (_, suivant) {
       final liste = suivant.valueOrNull;
       if (liste == null) return;
-      _alerter(_detecteur.analyser([
-        for (final c in liste) EtatCommande(c.id, c.numero, c.type, c.statut),
-      ]));
+      // Plats prêts « à retirer » : signalés aux serveuses seulement (écran de
+      // récupération qui sonne jusqu'au glissement), plus au gérant ni à l'admin.
       _impresisonAuto(liste);
       _notifierNouvellesVentes(liste);
       _detecterRemisesEnAttente(liste);
@@ -640,21 +539,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
       ),
     );
 
-    if (_pretesEnAttente.isEmpty && _remisesEnAttente.isEmpty) return page;
-
-    // Priorité aux commandes prêtes (nourriture) ; ensuite les remises de fonds.
-    if (_pretesEnAttente.isNotEmpty) {
-      return Stack(
-        children: [
-          page,
-          VerrouCommandePreteManager(
-            commande: _pretesEnAttente.first,
-            enAttente: _pretesEnAttente.length,
-            onDismiss: () => setState(() => _pretesEnAttente.removeAt(0)),
-          ),
-        ],
-      );
-    }
+    if (_remisesEnAttente.isEmpty) return page;
 
     return Stack(
       children: [
