@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/fcfa.dart';
 import '../../../equipe/presentation/barre_objectif.dart';
 import '../../../equipe/presentation/challenge_equipe.dart';
 import '../../../equipe/presentation/gamification_providers.dart';
+import '../../../stock_cuisine/presentation/vue_stock_cuisine.dart';
 import '../../domain/entities/manager_entities.dart';
 import '../controllers/manager_providers.dart';
 import '../controllers/ventes_semaine_providers.dart';
@@ -50,6 +53,8 @@ class VueTableauBord extends ConsumerWidget {
             _GrilleKpi(t),
             const SizedBox(height: 12),
             const _CarteSolde(),
+            const SizedBox(height: 12),
+            CarteStockCuisine(onOuvrir: () => context.go('${Routes.manager}?section=stocks')),
             const SizedBox(height: 16),
             LayoutBuilder(builder: (context, c) {
               final blocs = [

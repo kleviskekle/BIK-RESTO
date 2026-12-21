@@ -11,6 +11,8 @@ import '../../../auth/domain/entities/role_employe.dart';
 
 import '../../../../shared/widgets/ecran_module.dart';
 import '../../../auth/presentation/controllers/session_controller.dart';
+import '../../../stock_cuisine/presentation/controle_stock_cuisine.dart';
+import '../../../stock_cuisine/presentation/stock_cuisine_providers.dart';
 import '../../domain/entities/commande_cuisine.dart';
 import '../controllers/kds_providers.dart';
 import '../widgets/accuse_reception.dart';
@@ -94,6 +96,28 @@ class KdsPage extends ConsumerWidget {
       );
     }
 
+    // Contrôle des stocks (poste de préparation) : à l'heure de contrôle ou
+    // selon les commandes, plein écran qui sonne jusqu'au comptage. Passe
+    // après l'accusé de réception des commandes.
+    final preparation = role == RoleEmploye.cuisine || role == RoleEmploye.brochettier;
+    final stock = preparation ? ref.watch(etatStockCuisineProvider(null)).valueOrNull : null;
+    final resultatStock = ref.watch(resultatStockProvider);
+    final reportStock = ref.watch(reportStockJusquaProvider);
+    // Rappel repoussé : on se redessine toutes les 30 s pour qu'il revienne à l'heure.
+    if (reportStock != null) ref.watch(horlogeProvider);
+    if (preparation && resultatStock != null) {
+      return AmbianceRole(
+        ambiance: grill ? Ambiance.grill : Ambiance.cuisine,
+        child: Scaffold(body: ResultatStockCuisine(etat: resultatStock)),
+      );
+    }
+    if (comptageAFaire(stock, reportStock, DateTime.now())) {
+      return AmbianceRole(
+        ambiance: grill ? Ambiance.grill : Ambiance.cuisine,
+        child: Scaffold(body: ControleStockCuisine(key: ValueKey(stock!.cleRappel), etat: stock)),
+      );
+    }
+
     return AmbianceRole(
       ambiance: grill ? Ambiance.grill : Ambiance.cuisine,
       child: EcranModule(
@@ -170,11 +194,19 @@ class KdsPage extends ConsumerWidget {
             ),
           ),
           // Manager / admin : supervision en lecture seule (seuls les postes agissent).
-          data: (tableau) => _Ecran(
-            commandes: tableau.commandes,
-            postes: postes,
-            grill: grill,
-            lectureSeule: posteImpose == null && (role == RoleEmploye.manager || role == RoleEmploye.admin),
+          data: (tableau) => Column(
+            children: [
+              if (stock != null) BandeauStockCuisine(etat: stock),
+              Expanded(
+                child: _Ecran(
+                  commandes: tableau.commandes,
+                  postes: postes,
+                  grill: grill,
+                  lectureSeule:
+                      posteImpose == null && (role == RoleEmploye.manager || role == RoleEmploye.admin),
+                ),
+              ),
+            ],
           ),
         ),
       ),

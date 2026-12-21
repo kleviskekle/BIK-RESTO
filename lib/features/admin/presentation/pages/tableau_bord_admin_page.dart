@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../stock_cuisine/presentation/vue_stock_cuisine.dart';
 
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -37,6 +38,7 @@ class _TableauBordAdminPageState extends ConsumerState<TableauBordAdminPage> {
     (Icons.account_balance_wallet_outlined, Icons.account_balance_wallet, 'Charges fixes'),
     (Icons.trending_up_outlined, Icons.trending_up, 'Bénéfices & Marges'),
     (Icons.volunteer_activism_outlined, Icons.volunteer_activism, 'Pourboires'),
+    (Icons.inventory_2_outlined, Icons.inventory_2, 'Stocks cuisine'),
     (Icons.archive_outlined, Icons.archive, 'Archivage'),
   ];
 
@@ -54,6 +56,7 @@ class _TableauBordAdminPageState extends ConsumerState<TableauBordAdminPage> {
       4 => const VueChargesFixes(),
       5 => const VueBenefices(),
       6 => const VuePourboires(),
+      7 => VueStockCuisine(key: ValueKey(filtre), restaurantId: filtre),
       _ => const VueArchivage(),
     };
 

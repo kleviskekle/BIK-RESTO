@@ -7,6 +7,8 @@ import '../../features/auth/domain/entities/role_employe.dart';
 import '../../features/auth/presentation/controllers/session_controller.dart';
 import '../../features/appels/presentation/appels_providers.dart';
 import '../../features/serveuse/domain/entities/commande.dart';
+import '../../features/stock_cuisine/domain/stock_cuisine.dart';
+import '../../features/stock_cuisine/presentation/stock_cuisine_providers.dart';
 import '../../shared/domain/evenement_temps_reel.dart';
 import '../di/providers.dart';
 import '../realtime/temps_reel_commandes.dart';
@@ -137,6 +139,23 @@ final veilleCommandesProvider = Provider<void>((ref) {
   final cuisine = ref.read(cuisineRepositoryProvider);
   final commandes = ref.read(commandeRepositoryProvider);
   final appels = ref.read(appelsRepositoryProvider);
+  final stock = ref.read(stockCuisineRepositoryProvider);
+
+  // Contrôle des stocks : lu au plus une fois par minute (calcul plus lourd).
+  DateTime? stockLuLe;
+  EtatStockCuisine? stockLu;
+  Future<EtatStockCuisine?> etatStock() async {
+    final maintenant = DateTime.now();
+    if (stockLuLe == null || maintenant.difference(stockLuLe!) >= const Duration(minutes: 1)) {
+      stockLuLe = maintenant;
+      try {
+        stockLu = await stock.etat();
+      } catch (_) {
+        stockLu = null; // base pas encore à jour (090) ou réseau : on réessaie plus tard
+      }
+    }
+    return stockLu;
+  }
 
   // Chaque source est lue séparément : une panne de l'une n'éteint pas les autres.
   Future<List<T>> sur<T>(Future<List<T>> Function() lecture) async {
@@ -163,6 +182,14 @@ final veilleCommandesProvider = Provider<void>((ref) {
               son: SonAlerte.carillonPret,
               titre: 'Commande${c.numero == null ? '' : ' N°${c.numero}'} prête',
               texte: 'À récupérer en cuisine',
+            ),
+        if (preparation)
+          if (await etatStock() case final e? when e.aControler)
+            AttenteBloquante(
+              id: 's-${e.cleRappel}',
+              son: SonAlerte.clocheCuisine,
+              titre: '📦 ${e.titreRappel}',
+              texte: 'Comptez : ${e.aRelever.map((i) => i.nom).join(', ')}',
             ),
         // Appels d'équipe non vus
         for (final a in await sur(() async => (await appels.mesAppels()).recus))

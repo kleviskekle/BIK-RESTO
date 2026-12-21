@@ -44,6 +44,7 @@ import '../widgets/vue_suggestions.dart';
 import '../widgets/vue_paie_serveuses.dart';
 import '../widgets/vue_pourboires.dart';
 import '../widgets/vue_ventes.dart';
+import '../../../stock_cuisine/presentation/vue_stock_cuisine.dart';
 
 const _sections = [
   (Icons.dashboard_outlined, Icons.dashboard, 'Tableau de bord'),        // 0
@@ -65,6 +66,7 @@ const _sections = [
   (Icons.psychology_outlined, Icons.psychology, 'Suggestions'),          // 16
   (Icons.volunteer_activism_outlined, Icons.volunteer_activism, 'Pourboires'), // 17
   (Icons.payments_outlined, Icons.payments, 'Paie serveuses'),           // 18
+  (Icons.inventory_2_outlined, Icons.inventory_2, 'Stocks cuisine'),     // 19
 ];
 
 /// Interface 3 — Web manager : tableau de bord, commandes, caisses.
@@ -77,6 +79,7 @@ class TableauBordManagerPage extends ConsumerStatefulWidget {
   static const sectionAnalyses = 5;
   static const sectionSuggestions = 16;
   static const sectionPaie = 18;
+  static const sectionStockCuisine = 19;
 
   @override
   ConsumerState<TableauBordManagerPage> createState() => _TableauBordManagerPageState();
@@ -97,6 +100,13 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
 
   /// Rappel périodique toutes les 2 min pour les plats prêts non retirés.
   Timer? _timerRappelRetrait;
+
+  @override
+  void didUpdateWidget(TableauBordManagerPage ancien) {
+    super.didUpdateWidget(ancien);
+    // Lien interne (?section=...) alors que la page est déjà ouverte.
+    if (widget.sectionInitiale != ancien.sectionInitiale) _section = widget.sectionInitiale;
+  }
 
   @override
   void initState() {
@@ -522,6 +532,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
       16 => const VueSuggestions(),
       17 => const VuePourboires(),
       18 => const VuePaieServeuses(),
+      19 => const VueStockCuisine(),
       _ => const VueTableauBord(),
     };
 
