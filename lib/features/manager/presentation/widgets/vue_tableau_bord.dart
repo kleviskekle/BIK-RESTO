@@ -8,9 +8,11 @@ import '../../../equipe/presentation/challenge_equipe.dart';
 import '../../../equipe/presentation/gamification_providers.dart';
 import '../../domain/entities/manager_entities.dart';
 import '../controllers/manager_providers.dart';
+import '../controllers/ventes_semaine_providers.dart';
 import 'bilan_brochettes.dart';
 import 'carte_encaissements_serveuses.dart';
 import 'carte_reactivite.dart';
+import 'graphique_semaine.dart';
 
 /// Colonnes de la grille KPI : 2 sur téléphone, 4 sur tablette / ordinateur.
 @visibleForTesting
@@ -30,6 +32,7 @@ class VueTableauBord extends ConsumerWidget {
       onRefresh: () {
         ref.invalidate(bilanBrochettesProvider);
         ref.invalidate(progressionObjectifsProvider);
+        ref.invalidate(ventesSemaineProvider);
         return ref.refresh(tableauBordProvider.future);
       },
       child: tableau.when(
@@ -131,7 +134,7 @@ class _GrilleKpi extends StatelessWidget {
         runSpacing: ecart,
         children: [
           // Carte héro : pleine largeur (span 2 / span 4)
-          SizedBox(width: c.maxWidth, child: _Hero(t)),
+          SizedBox(width: c.maxWidth, child: CarteEncaisseAujourdhui(t)),
           for (final k in cartes) SizedBox(width: largeur, child: k),
         ],
       );
@@ -156,9 +159,12 @@ BoxDecoration _verre(Color accent, {double lueur = 0.10}) => BoxDecoration(
 
 TextStyle get _styleTitre => TextStyle(fontSize: 11, letterSpacing: 0.5, fontWeight: FontWeight.w500, color: Neon.gris);
 
-/// « Encaissé aujourd'hui » : montant en grand, part encaissée / reste.
-class _Hero extends StatelessWidget {
-  const _Hero(this.t);
+/// « Encaissé aujourd'hui » : montant en grand, graphique de la semaine à
+/// droite (chiffre d'affaires et commandes de lundi à dimanche), part
+/// encaissée / reste.
+@visibleForTesting
+class CarteEncaisseAujourdhui extends StatelessWidget {
+  const CarteEncaisseAujourdhui(this.t, {super.key});
 
   final TableauBord t;
 
@@ -184,20 +190,32 @@ class _Hero extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                Fcfa.formater(t.caEncaisse),
-                style: Neon.chiffres.copyWith(
-                  fontSize: 34,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -1,
-                  color: Neon.emeraude,
-                  shadows: [Shadow(color: Neon.emeraude.withValues(alpha: 0.45), blurRadius: 18)],
-                ),
-              ),
-            ),
+            LayoutBuilder(builder: (context, c) {
+              final largeurGraphique = (c.maxWidth * 0.5).clamp(140.0, 260.0);
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        Fcfa.formater(t.caEncaisse),
+                        style: Neon.chiffres.copyWith(
+                          fontSize: 34,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -1,
+                          color: Neon.emeraude,
+                          shadows: [Shadow(color: Neon.emeraude.withValues(alpha: 0.45), blurRadius: 18)],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  SizedBox(width: largeurGraphique, child: const GraphiqueSemaine()),
+                ],
+              );
+            }),
             if (total > 0) ...[
               const SizedBox(height: 14),
               // Répartition encaissé / reste à encaisser
