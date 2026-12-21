@@ -41,6 +41,30 @@ enum RaisonControle {
       };
 }
 
+/// Façon de compter un ingrédient.
+enum ModeComptage {
+  /// La cuisine donne le nombre restant (pains, portions).
+  quantite,
+
+  /// La cuisine choisit Très suffisant / Suffisant / Pas assez (viande, mayonnaise, huile...).
+  niveau;
+
+  static ModeComptage depuis(String? s) => s == 'niveau' ? niveau : quantite;
+}
+
+/// Réponse de la cuisine en mode niveau.
+enum NiveauStock {
+  tresSuffisant('tres_suffisant', 'Très suffisant'),
+  suffisant('suffisant', 'Suffisant'),
+  pasAssez('pas_assez', 'Pas assez');
+
+  const NiveauStock(this.code, this.libelle);
+  final String code;
+  final String libelle;
+
+  static NiveauStock? depuis(String? s) => values.where((n) => n.code == s).firstOrNull;
+}
+
 int? _int(Object? v) => v == null ? null : (v as num).round();
 
 /// Un ingrédient surveillé, avec le relevé du jour et la comparaison aux ventes.
@@ -49,6 +73,8 @@ class EtatIngredient extends Equatable {
     required this.id,
     required this.nom,
     required this.unite,
+    this.mode = ModeComptage.quantite,
+    this.niveau,
     this.produits = const [],
     this.dernierReleve,
     this.releveLe,
@@ -67,6 +93,8 @@ class EtatIngredient extends Equatable {
         id: j['id'] as String,
         nom: j['nom'] as String? ?? '',
         unite: j['unite'] as String? ?? 'portions',
+        mode: ModeComptage.depuis(j['mode'] as String?),
+        niveau: NiveauStock.depuis(j['niveau'] as String?),
         produits: [for (final p in (j['produits'] as List? ?? const [])) '$p'],
         dernierReleve: _int(j['dernier_releve']),
         releveLe: j['releve_le'] == null ? null : DateTime.tryParse(j['releve_le'] as String)?.toLocal(),
@@ -86,6 +114,13 @@ class EtatIngredient extends Equatable {
 
   /// Ce que la cuisine compte : « pains », « portions »...
   final String unite;
+
+  final ModeComptage mode;
+
+  /// Dernière réponse du jour en mode niveau.
+  final NiveauStock? niveau;
+
+  bool get parNiveau => mode == ModeComptage.niveau;
 
   /// Plats qui utilisent cet ingrédient.
   final List<String> produits;
@@ -116,6 +151,7 @@ class EtatIngredient extends Equatable {
 
   /// « Il faut environ 8 pains d'ici la fin (jusqu'à 11 les grosses soirées) ».
   String get texteBesoin {
+    if (parNiveau) return '';
     if (joursCompares == 0) return 'Pas encore assez de ventes pour comparer';
     if (besoinMax == 0) return 'Habituellement rien d’ici la fin du service';
     final base = 'Il faut environ $besoinMoyen $unite d’ici la fin';
@@ -123,15 +159,33 @@ class EtatIngredient extends Equatable {
   }
 
   /// Phrase du verdict, affichée en cuisine et chez le gérant.
-  String get texteVerdict => switch (statut) {
+  String get texteVerdict => parNiveau
+      ? switch (niveau) {
+          null => 'Pas encore vérifié aujourd’hui',
+          NiveauStock.pasAssez => 'Pas assez : le gérant et l’admin sont prévenus',
+          final n => n.libelle,
+        }
+      : switch (statut) {
         StatutStock.inconnu => 'Pas encore compté aujourd’hui',
         StatutStock.ok => 'Ça tient toute la soirée',
         StatutStock.juste => 'Juste : ça peut manquer si la soirée est forte',
         StatutStock.manque => 'Ça ne tiendra pas : il manque environ ${manque ?? 0} $unite',
       };
 
+  /// Titre court : « Pain shawarma : reste environ 6 pains », « Viande : Suffisant ».
+  String get titre {
+    if (parNiveau) return niveau == null ? '$nom : pas vérifié' : '$nom : ${niveau!.libelle}';
+    return resteEstime == null ? '$nom : pas compté' : '$nom : reste environ $resteEstime $unite';
+  }
+
+  /// Puce du bandeau cuisine.
+  String get court => parNiveau
+      ? (niveau == null ? nom : '$nom : ${niveau!.libelle}')
+      : (resteEstime == null ? nom : '$nom : $resteEstime');
+
   @override
-  List<Object?> get props => [id, statut, resteEstime, raison, dernierReleve, releveLe, besoinMoyen, besoinMax];
+  List<Object?> get props =>
+      [id, statut, resteEstime, raison, dernierReleve, releveLe, besoinMoyen, besoinMax, mode, niveau];
 }
 
 /// État des stocks cuisine à l'instant (fonction stock_cuisine_etat).
@@ -212,6 +266,7 @@ class IngredientConfig extends Equatable {
     this.id,
     required this.nom,
     this.unite = 'portions',
+    this.mode = ModeComptage.quantite,
     this.actif = true,
     this.produits = const [],
   });
@@ -220,6 +275,7 @@ class IngredientConfig extends Equatable {
         id: j['id'] as String?,
         nom: j['nom'] as String? ?? '',
         unite: j['unite'] as String? ?? 'portions',
+        mode: ModeComptage.depuis(j['mode'] as String?),
         actif: j['actif'] as bool? ?? true,
         produits: [
           for (final p in (j['produits'] as List? ?? const []))
@@ -231,11 +287,12 @@ class IngredientConfig extends Equatable {
   final String? id;
   final String nom;
   final String unite;
+  final ModeComptage mode;
   final bool actif;
   final List<ProduitIngredient> produits;
 
   @override
-  List<Object?> get props => [id, nom, unite, actif, produits];
+  List<Object?> get props => [id, nom, unite, mode, actif, produits];
 }
 
 class ProduitCuisine extends Equatable {
@@ -340,9 +397,11 @@ bool _contientUn(String nom, List<String> mots) {
 
 const _motsShawarma = ['shawarma', 'chawarma', 'shawa', 'shwarma'];
 const _motsBurger = ['burger'];
+const _motsFriture = ['frite', 'alloco', 'ail', 'pane', 'saute', 'saucisse', 'kfc', 'pilon', 'cuisse', 'omelette', 'poulet', 'poisson'];
 
 /// Ingrédients proposés au départ (le gérant ajuste ensuite), à partir des
-/// noms des plats : pain shawarma, pain burger, viande, mayonnaise, chou.
+/// noms des plats : pains shawarma et burger comptés en nombre ; viande,
+/// mayonnaise, chou et huile en niveau (Très suffisant / Suffisant / Pas assez).
 /// N'ajoute que ceux qui ont au moins un plat et qui n'existent pas déjà.
 List<IngredientConfig> propositionsDeBase(List<ProduitCuisine> produits, {List<IngredientConfig> existants = const []}) {
   List<ProduitIngredient> plats(bool Function(String nom) garde) => [
@@ -357,14 +416,23 @@ List<IngredientConfig> propositionsDeBase(List<ProduitCuisine> produits, {List<I
     IngredientConfig(nom: 'Pain burger', unite: 'pains', produits: plats(burger)),
     IngredientConfig(
       nom: 'Viande',
-      unite: 'portions',
+      mode: ModeComptage.niveau,
       produits: plats((n) => shawarma(n) || burger(n) || _contientUn(n, ['viande'])),
     ),
-    IngredientConfig(nom: 'Mayonnaise', unite: 'portions', produits: plats((n) => shawarma(n) || burger(n))),
+    IngredientConfig(
+      nom: 'Mayonnaise',
+      mode: ModeComptage.niveau,
+      produits: plats((n) => shawarma(n) || burger(n)),
+    ),
     IngredientConfig(
       nom: 'Chou',
-      unite: 'portions',
+      mode: ModeComptage.niveau,
       produits: plats((n) => shawarma(n) || burger(n) || _contientUn(n, ['choux', 'chou'])),
+    ),
+    IngredientConfig(
+      nom: 'Huile',
+      mode: ModeComptage.niveau,
+      produits: plats((n) => _contientUn(n, _motsFriture)),
     ),
   ];
   final dejaLa = existants.map((e) => _sansAccents(e.nom.trim())).toSet();

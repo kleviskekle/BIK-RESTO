@@ -15,12 +15,17 @@ class StockCuisineRepository {
         return EtatStockCuisine.depuisJson(Map<String, dynamic>.from(r as Map));
       });
 
-  /// Relevé : quantité restante par ingrédient. Renvoie le nouvel état.
-  Future<EtatStockCuisine> declarer(Map<String, int> releves, {String? restaurantId}) =>
+  /// Relevé par ingrédient : quantité restante (int) ou niveau ([NiveauStock]).
+  /// Renvoie le nouvel état.
+  Future<EtatStockCuisine> declarer(Map<String, Object> releves, {String? restaurantId}) =>
       executerRequete(() async {
         final r = await _client.rpc('stock_cuisine_declarer', params: {
           'p_releves': [
-            for (final e in releves.entries) {'ingredient_id': e.key, 'portions': e.value},
+            for (final e in releves.entries)
+              switch (e.value) {
+                final NiveauStock n => {'ingredient_id': e.key, 'niveau': n.code},
+                final v => {'ingredient_id': e.key, 'portions': v},
+              },
           ],
           'p_restaurant_id': restaurantId,
         });
@@ -40,6 +45,7 @@ class StockCuisineRepository {
           'p_actif': i.actif,
           'p_produits': [for (final p in i.produits) p.versJson()],
           'p_restaurant_id': restaurantId,
+          'p_mode': i.mode.name,
         }),
       );
 

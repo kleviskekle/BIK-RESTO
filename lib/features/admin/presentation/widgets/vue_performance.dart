@@ -7,6 +7,7 @@ import '../../domain/entities/admin_entities.dart';
 import '../controllers/admin_providers.dart';
 import 'barres_jours.dart';
 import 'carte_ventes_semaine.dart';
+import '../../../stock_cuisine/presentation/vue_stock_cuisine.dart';
 
 // ---------------------------------------------------------------------------
 // Raccourcis de période
@@ -158,6 +159,9 @@ class _VuePerformanceState extends ConsumerState<VuePerformance> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // Stocks cuisine : visible dès qu'un ingrédient est suivi ; bip et
+          // notification quand la cuisine signale un manque.
+          CarteStockCuisine(restaurantId: ref.watch(filtreEtablissementProvider)),
           const CarteVentesSemaine(),
           const SizedBox(height: 16),
           _ChipsPeriode(

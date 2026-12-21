@@ -10,6 +10,12 @@
 -- Rappel aussi selon les commandes qui arrivent : après N portions vendues
 -- depuis le dernier relevé, et quand le reste estimé passe sous le seuil bas.
 --
+-- Deux façons de compter, au choix par ingrédient :
+--   quantite : la cuisine donne le nombre restant (pains, portions) ;
+--   niveau   : la cuisine choisit Très suffisant / Suffisant / Pas assez
+--              (ex. la viande, utilisée dans presque tous les plats).
+--              « Pas assez » alerte le gérant et l'admin.
+--
 -- Nouvelles tables (RLS activé, sans politique : accès uniquement par les
 -- fonctions ci-dessous). Aucune table existante n'est modifiée. Relançable.
 -- ---------------------------------------------------------------------------
@@ -21,6 +27,7 @@ create table if not exists public.stock_ingredients (
   restaurant_id uuid not null references public.restaurants(id) on delete cascade,
   nom           text not null check (length(trim(nom)) between 1 and 60),
   unite         text not null default 'portions' check (length(trim(unite)) between 1 and 30),
+  mode          text not null default 'quantite' check (mode in ('quantite', 'niveau')),
   actif         boolean not null default true,
   cree_le       timestamptz not null default now(),
   unique (restaurant_id, nom)
@@ -39,9 +46,11 @@ create table if not exists public.stock_controles (
   id                 uuid primary key default gen_random_uuid(),
   restaurant_id      uuid not null references public.restaurants(id) on delete cascade,
   ingredient_id      uuid not null references public.stock_ingredients(id) on delete cascade,
-  portions_restantes integer not null check (portions_restantes between 0 and 100000),
+  portions_restantes integer check (portions_restantes between 0 and 100000),
+  niveau             text check (niveau in ('tres_suffisant', 'suffisant', 'pas_assez')),
   declare_par        uuid references public.utilisateurs(id) on delete set null,
-  declare_le         timestamptz not null default now()
+  declare_le         timestamptz not null default now(),
+  check (portions_restantes is not null or niveau is not null)
 );
 create index if not exists stock_controles_ingredient_idx
   on public.stock_controles (ingredient_id, declare_le desc);
@@ -150,7 +159,7 @@ begin
   ),
   dernier as (
     select distinct on (sc.ingredient_id)
-           sc.ingredient_id, sc.portions_restantes, sc.declare_le, u.nom as par
+           sc.ingredient_id, sc.portions_restantes, sc.niveau, sc.declare_le, u.nom as par
     from public.stock_controles sc
     left join public.utilisateurs u on u.id = sc.declare_par
     where sc.ingredient_id in (select id from ingr)
@@ -199,10 +208,10 @@ begin
     from hist group by ingredient_id
   ),
   calc as (
-    select i.id, i.nom, i.unite,
-           d.portions_restantes, d.declare_le, d.par,
+    select i.id, i.nom, i.unite, i.mode,
+           d.portions_restantes, d.niveau, d.declare_le, d.par,
            coalesce(ceil(co.portions), 0)::int as consomme,
-           case when d.ingredient_id is null then null
+           case when d.ingredient_id is null or i.mode = 'niveau' then null
                 else greatest(0, d.portions_restantes - coalesce(ceil(co.portions), 0)::int) end as estime,
            coalesce(b.moyen, 0) as besoin_moyen,
            coalesce(b.max, 0) as besoin_max,
@@ -218,6 +227,9 @@ begin
   verdict as (
     select c.*,
       case
+        when c.mode = 'niveau' then case c.niveau
+          when 'tres_suffisant' then 'ok' when 'suffisant' then 'juste' when 'pas_assez' then 'manque'
+          else 'inconnu' end
         when c.estime is null then 'inconnu'
         when c.estime >= c.besoin_max then 'ok'
         when c.estime >= c.besoin_moyen then 'juste'
@@ -230,6 +242,8 @@ begin
         when v_creneau is not null and (c.declare_le is null
               or c.declare_le < ((v_jour + v_creneau)::timestamp at time zone 'Africa/Lome'))
           then 'heure'
+        -- Mode niveau : seulement aux heures de contrôle.
+        when c.mode = 'niveau' then null
         -- Beaucoup de commandes depuis le dernier relevé.
         when v_par.rappel_apres_portions > 0 and c.consomme >= v_par.rappel_apres_portions
           then 'commandes'
@@ -244,6 +258,8 @@ begin
            'id', x.id,
            'nom', x.nom,
            'unite', x.unite,
+           'mode', x.mode,
+           'niveau', x.niveau,
            'produits', x.produits,
            'dernier_releve', x.portions_restantes,
            'releve_le', x.declare_le,
@@ -273,7 +289,8 @@ end;
 $fn$;
 
 -- ---------------------------------------------------------------------------
--- Relevé de la cuisine : [{"ingredient_id": "...", "portions": 25}, ...]
+-- Relevé de la cuisine : [{"ingredient_id": "...", "portions": 25},
+--                         {"ingredient_id": "...", "niveau": "pas_assez"}, ...]
 -- ---------------------------------------------------------------------------
 create or replace function public.stock_cuisine_declarer(p_releves jsonb, p_restaurant_id uuid default null)
 returns jsonb
@@ -285,6 +302,8 @@ declare
   r         jsonb;
   v_ingr    uuid;
   v_portions integer;
+  v_niveau  text;
+  v_mode    text;
 begin
   v := public.exiger_employe(array['cuisinier', 'brochettier', 'manager', 'admin']);
   v_rest_id := public.stock_cuisine_restaurant(v, p_restaurant_id);
@@ -294,16 +313,26 @@ begin
 
   for r in select * from jsonb_array_elements(p_releves) loop
     v_ingr := (r->>'ingredient_id')::uuid;
-    v_portions := (r->>'portions')::integer;
-    if v_portions is null or v_portions < 0 or v_portions > 100000 then
-      raise exception 'Quantité invalide';
-    end if;
-    if not exists (select 1 from public.stock_ingredients
-                   where id = v_ingr and restaurant_id = v_rest_id) then
+    select mode into v_mode from public.stock_ingredients
+    where id = v_ingr and restaurant_id = v_rest_id;
+    if not found then
       raise exception 'Ingrédient inconnu';
     end if;
-    insert into public.stock_controles (restaurant_id, ingredient_id, portions_restantes, declare_par)
-    values (v_rest_id, v_ingr, v_portions, v.id);
+    if v_mode = 'niveau' then
+      v_niveau := r->>'niveau';
+      v_portions := null;
+      if v_niveau is null or v_niveau not in ('tres_suffisant', 'suffisant', 'pas_assez') then
+        raise exception 'Niveau invalide';
+      end if;
+    else
+      v_niveau := null;
+      v_portions := (r->>'portions')::integer;
+      if v_portions is null or v_portions < 0 or v_portions > 100000 then
+        raise exception 'Quantité invalide';
+      end if;
+    end if;
+    insert into public.stock_controles (restaurant_id, ingredient_id, portions_restantes, niveau, declare_par)
+    values (v_rest_id, v_ingr, v_portions, v_niveau, v.id);
   end loop;
 
   return public.stock_cuisine_etat(v_rest_id);
@@ -336,7 +365,7 @@ begin
     ),
     'ingredients', (
       select coalesce(jsonb_agg(jsonb_build_object(
-               'id', i.id, 'nom', i.nom, 'unite', i.unite, 'actif', i.actif,
+               'id', i.id, 'nom', i.nom, 'unite', i.unite, 'mode', i.mode, 'actif', i.actif,
                'produits', (
                  select coalesce(jsonb_agg(jsonb_build_object(
                           'produit_id', ip.produit_id, 'nom', p.nom, 'portions', ip.portions)
@@ -363,7 +392,7 @@ $fn$;
 -- p_produits : [{"produit_id": "...", "portions": 1}, ...]. p_id null = création.
 create or replace function public.stock_cuisine_enregistrer_ingredient(
   p_id uuid, p_nom text, p_unite text, p_actif boolean, p_produits jsonb,
-  p_restaurant_id uuid default null)
+  p_restaurant_id uuid default null, p_mode text default 'quantite')
 returns uuid
 language plpgsql volatile security definer set search_path = public
 as $fn$
@@ -371,17 +400,22 @@ declare
   v         public.utilisateurs%rowtype;
   v_rest_id uuid;
   v_id      uuid := p_id;
+  v_mode    text := coalesce(p_mode, 'quantite');
 begin
   v := public.exiger_employe(array['manager', 'admin']);
   v_rest_id := public.stock_cuisine_restaurant(v, p_restaurant_id);
+  if v_mode not in ('quantite', 'niveau') then
+    raise exception 'Mode invalide';
+  end if;
 
   if v_id is null then
-    insert into public.stock_ingredients (restaurant_id, nom, unite, actif)
-    values (v_rest_id, trim(p_nom), coalesce(nullif(trim(p_unite), ''), 'portions'), coalesce(p_actif, true))
+    insert into public.stock_ingredients (restaurant_id, nom, unite, mode, actif)
+    values (v_rest_id, trim(p_nom), coalesce(nullif(trim(p_unite), ''), 'portions'), v_mode, coalesce(p_actif, true))
     returning id into v_id;
   else
     update public.stock_ingredients
-    set nom = trim(p_nom), unite = coalesce(nullif(trim(p_unite), ''), 'portions'), actif = coalesce(p_actif, true)
+    set nom = trim(p_nom), unite = coalesce(nullif(trim(p_unite), ''), 'portions'), mode = v_mode,
+        actif = coalesce(p_actif, true)
     where id = v_id and restaurant_id = v_rest_id;
     if not found then
       raise exception 'Ingrédient inconnu';
@@ -452,13 +486,13 @@ revoke execute on function public.stock_cuisine_restaurant(public.utilisateurs, 
 revoke execute on function public.stock_cuisine_etat(uuid) from public, anon;
 revoke execute on function public.stock_cuisine_declarer(jsonb, uuid) from public, anon;
 revoke execute on function public.stock_cuisine_config(uuid) from public, anon;
-revoke execute on function public.stock_cuisine_enregistrer_ingredient(uuid, text, text, boolean, jsonb, uuid) from public, anon;
+revoke execute on function public.stock_cuisine_enregistrer_ingredient(uuid, text, text, boolean, jsonb, uuid, text) from public, anon;
 revoke execute on function public.stock_cuisine_supprimer_ingredient(uuid, uuid) from public, anon;
 revoke execute on function public.stock_cuisine_enregistrer_parametres(text[], integer, integer, text, uuid) from public, anon;
 grant execute on function public.stock_cuisine_etat(uuid) to authenticated;
 grant execute on function public.stock_cuisine_declarer(jsonb, uuid) to authenticated;
 grant execute on function public.stock_cuisine_config(uuid) to authenticated;
-grant execute on function public.stock_cuisine_enregistrer_ingredient(uuid, text, text, boolean, jsonb, uuid) to authenticated;
+grant execute on function public.stock_cuisine_enregistrer_ingredient(uuid, text, text, boolean, jsonb, uuid, text) to authenticated;
 grant execute on function public.stock_cuisine_supprimer_ingredient(uuid, uuid) to authenticated;
 grant execute on function public.stock_cuisine_enregistrer_parametres(text[], integer, integer, text, uuid) to authenticated;
 

@@ -46,7 +46,7 @@ class EtatStockCuisineController extends AutoDisposeFamilyAsyncNotifier<EtatStoc
     }
   }
 
-  Future<EtatStockCuisine> declarer(Map<String, int> releves) async {
+  Future<EtatStockCuisine> declarer(Map<String, Object> releves) async {
     final e = await _repo.declarer(releves, restaurantId: arg);
     state = AsyncData(e);
     return e;

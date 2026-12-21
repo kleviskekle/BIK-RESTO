@@ -124,8 +124,8 @@ class _CarteCeSoir extends StatelessWidget {
                   ? null
                   : OutlinedButton.icon(
                       onPressed: () => ouvrirComptage(context, e.ingredients, restaurantId: restaurantId),
-                      icon: const Icon(Icons.edit_note),
-                      label: const Text('Compter'),
+                      icon: const Icon(Icons.fact_check),
+                      label: const Text('Vérifier'),
                     ),
             ),
             if (e == null)
@@ -133,7 +133,7 @@ class _CarteCeSoir extends StatelessWidget {
             else if (e.ingredients.isEmpty)
               const Text('Aucun ingrédient suivi pour l’instant : ajoutez-en ci-dessous.')
             else
-              for (final i in e.ingredients) LigneEtatIngredient(ingredient: i),
+              GrilleEtat(ingredients: e.ingredients, defile: false),
           ],
         ),
       ),
@@ -207,9 +207,9 @@ class _CarteIngredients extends ConsumerWidget {
               for (final p in propositions)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Text('• ${p.nom} (${p.unite}) : ${p.produits.length} plat(s)'),
+                  child: Text('• ${p.nom} : ${p.mode == ModeComptage.niveau ? '3 niveaux' : 'nombre de ${p.unite}'}'),
                 ),
-              const Text('Vous pourrez ensuite modifier les plats et les quantités de chacun.'),
+              const Text('Vous pourrez ensuite tout modifier : plats, façon de vérifier, quantités.'),
             ],
           ),
         ),
@@ -262,7 +262,7 @@ class _CarteIngredients extends ConsumerWidget {
                       key: const ValueKey('stock-proposer'),
                       onPressed: () => _proposer(context, ref),
                       icon: const Icon(Icons.auto_awesome),
-                      label: const Text('Proposer pain shawarma, pain burger, viande, mayonnaise, chou'),
+                      label: const Text('Proposer : pains, viande, mayonnaise, chou, huile'),
                     ),
                   ],
                 ),
@@ -272,7 +272,13 @@ class _CarteIngredients extends ConsumerWidget {
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(i.actif ? Icons.inventory_2 : Icons.inventory_2_outlined,
                     color: i.actif ? theme.colorScheme.primary : theme.disabledColor),
-                title: Text('${i.nom} (${i.unite})${i.actif ? '' : ' · en pause'}'),
+                title: Row(
+                  children: [
+                    Flexible(child: Text('${i.nom}${i.actif ? '' : ' · en pause'}')),
+                    const SizedBox(width: 8),
+                    _BadgeMode(i),
+                  ],
+                ),
                 subtitle: Text(
                   i.produits.isEmpty
                       ? 'Aucun plat lié'
@@ -306,6 +312,30 @@ class _CarteIngredients extends ConsumerWidget {
   }
 }
 
+class _BadgeMode extends StatelessWidget {
+  const _BadgeMode(this.i);
+
+  final IngredientConfig i;
+
+  @override
+  Widget build(BuildContext context) {
+    final niveau = i.mode == ModeComptage.niveau;
+    final couleur = niveau ? const Color(0xFF7C3AED) : const Color(0xFF0891B2);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: couleur.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: couleur),
+      ),
+      child: Text(
+        niveau ? '3 niveaux' : 'Nombre de ${i.unite}',
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: couleur),
+      ),
+    );
+  }
+}
+
 String _nombre(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toString().replaceAll('.', ',');
 
 /// Création / modification d'un ingrédient et de ses plats.
@@ -324,6 +354,7 @@ class _DialogueIngredientState extends State<DialogueIngredient> {
   late final _unite = TextEditingController(text: widget.ingredient.unite);
   final _recherche = TextEditingController();
   late bool _actif = widget.ingredient.actif;
+  late ModeComptage _mode = widget.ingredient.mode;
   late final Map<String, ProduitIngredient> _choisis = {
     for (final p in widget.ingredient.produits) p.produitId: p,
   };
@@ -352,6 +383,7 @@ class _DialogueIngredientState extends State<DialogueIngredient> {
         id: widget.ingredient.id,
         nom: _nom.text.trim(),
         unite: _unite.text.trim().isEmpty ? 'portions' : _unite.text.trim(),
+        mode: _mode,
         actif: _actif,
         produits: _choisis.values.toList(),
       ),
@@ -381,14 +413,42 @@ class _DialogueIngredientState extends State<DialogueIngredient> {
               controller: _nom,
               decoration: const InputDecoration(labelText: 'Nom (ex. Pain shawarma, Viande, Mayonnaise)'),
             ),
-            TextField(
-              key: const ValueKey('ingredient-unite'),
-              controller: _unite,
-              decoration: const InputDecoration(
-                labelText: 'Ce que la cuisine compte',
-                helperText: 'pains, portions… (1 portion = ce qu’il faut pour 1 plat)',
+            const SizedBox(height: 12),
+            SegmentedButton<ModeComptage>(
+              key: const ValueKey('ingredient-mode'),
+              segments: const [
+                ButtonSegment(
+                  value: ModeComptage.quantite,
+                  icon: Icon(Icons.pin),
+                  label: Text('Compter le nombre'),
+                ),
+                ButtonSegment(
+                  value: ModeComptage.niveau,
+                  icon: Icon(Icons.traffic),
+                  label: Text('3 niveaux'),
+                ),
+              ],
+              selected: {_mode},
+              onSelectionChanged: (m) => setState(() => _mode = m.first),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                _mode == ModeComptage.niveau
+                    ? 'La cuisine choisit Très suffisant, Suffisant ou Pas assez. « Pas assez » prévient le gérant et l’admin.'
+                    : 'La cuisine donne le nombre restant ; l’app le compare aux ventes habituelles.',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
+            if (_mode == ModeComptage.quantite)
+              TextField(
+                key: const ValueKey('ingredient-unite'),
+                controller: _unite,
+                decoration: const InputDecoration(
+                  labelText: 'Ce que la cuisine compte',
+                  helperText: 'pains, portions… (1 portion = ce qu’il faut pour 1 plat)',
+                ),
+              ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Suivi actif'),
@@ -537,7 +597,7 @@ class _CarteParametresState extends ConsumerState<_CarteParametres> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const _Titre('Quand la cuisine doit compter',
-                sousTitre: 'L’application cuisine sonne à ces heures jusqu’au comptage.'),
+                sousTitre: 'L’application cuisine sonne à ces heures pour tous les ingrédients, jusqu’à la vérification.'),
             Wrap(
               spacing: 6,
               runSpacing: 6,
@@ -567,7 +627,7 @@ class _CarteParametresState extends ConsumerState<_CarteParametres> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(
                 labelText: 'Faire recompter après combien de plats vendus',
-                helperText: 'Selon les commandes qui arrivent (0 = jamais)',
+                helperText: 'Ingrédients comptés en nombre, selon les commandes qui arrivent (0 = jamais)',
               ),
             ),
             TextField(
@@ -576,7 +636,7 @@ class _CarteParametresState extends ConsumerState<_CarteParametres> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(
                 labelText: 'Sonner aussi quand il en reste moins de',
-                helperText: 'Reste estimé d’après les ventes depuis le dernier comptage',
+                helperText: 'Ingrédients comptés en nombre : reste estimé d’après les ventes',
               ),
             ),
             TextField(
@@ -599,14 +659,15 @@ class _CarteParametresState extends ConsumerState<_CarteParametres> {
 /// Carte du tableau de bord gérant : ce qui risque de manquer ce soir.
 /// Masquée tant qu'aucun ingrédient n'est suivi (ou base pas à jour).
 class CarteStockCuisine extends ConsumerWidget {
-  const CarteStockCuisine({super.key, this.onOuvrir});
+  const CarteStockCuisine({super.key, this.onOuvrir, this.restaurantId});
 
   final VoidCallback? onOuvrir;
+  final String? restaurantId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // Nouvel ingrédient qui manque : bip + notification au gérant.
-    ref.listen(etatStockCuisineProvider(null), (avant, apres) {
+    ref.listen(etatStockCuisineProvider(restaurantId), (avant, apres) {
       final deja = {
         for (final i in avant?.valueOrNull?.ingredients ?? const <EtatIngredient>[])
           if (i.statut == StatutStock.manque) i.id,
@@ -622,7 +683,7 @@ class CarteStockCuisine extends ConsumerWidget {
         corps: nouveaux.first.texteVerdict,
       );
     });
-    final etat = ref.watch(etatStockCuisineProvider(null)).valueOrNull;
+    final etat = ref.watch(etatStockCuisineProvider(restaurantId)).valueOrNull;
     if (etat == null || etat.ingredients.isEmpty) return const SizedBox.shrink();
     final aVoir = [
       ...etat.enAlerte,
@@ -656,15 +717,13 @@ class CarteStockCuisine extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    etat.ingredients
-                        .map((i) => i.resteEstime == null ? '${i.nom} : pas compté' : '${i.nom} : ${i.resteEstime}')
-                        .join(' · '),
+                    etat.ingredients.map((i) => i.court).join(' · '),
                     style: theme.textTheme.bodySmall,
                   ),
                 )
               else ...[
                 const SizedBox(height: 6),
-                for (final i in aVoir) LigneEtatIngredient(ingredient: i, compacte: true),
+                GrilleEtat(ingredients: aVoir, defile: false),
               ],
             ],
           ),

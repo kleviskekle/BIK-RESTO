@@ -183,6 +183,16 @@ final veilleCommandesProvider = Provider<void>((ref) {
               titre: 'Commande${c.numero == null ? '' : ' N°${c.numero}'} prête',
               texte: 'À récupérer en cuisine',
             ),
+        // Gérant / admin : un ingrédient signalé « pas assez » ou qui manque.
+        if (role == RoleEmploye.manager || role == RoleEmploye.admin)
+          if (await etatStock() case final e?)
+            for (final i in e.ingredients.where((i) => i.statut == StatutStock.manque))
+              AttenteBloquante(
+                id: 'sm-${i.id}-${i.releveLe?.millisecondsSinceEpoch}',
+                son: SonAlerte.carillonPret,
+                titre: '📦 Stock cuisine : ${i.nom}',
+                texte: i.texteVerdict,
+              ),
         if (preparation)
           if (await etatStock() case final e? when e.aControler)
             AttenteBloquante(
