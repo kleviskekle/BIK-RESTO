@@ -25,9 +25,9 @@ class VuePourboires extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final etat = ref.watch(pourboiresEquipeProvider);
     return RefreshIndicator(
-      onRefresh: () async {
+      onRefresh: () {
         ref.invalidate(remisesPourboireProvider);
-        await ref.refresh(pourboiresEquipeProvider.future);
+        return ref.refresh(pourboiresEquipeProvider.future);
       },
       child: ListView(
         padding: const EdgeInsets.all(16),
@@ -588,7 +588,7 @@ class _LigneRemise extends StatelessWidget {
     final par = r.remisPar.isEmpty ? '' : 'remis par ${r.remisPar}';
     return Row(
       children: [
-        Icon(Icons.check_circle_outline, color: Neon.emeraude, size: 20),
+        const Icon(Icons.check_circle_outline, color: Neon.emeraude, size: 20),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
