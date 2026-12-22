@@ -8,6 +8,7 @@ import 'package:resto_manager/features/admin/data/models/admin_models.dart';
 import 'package:resto_manager/features/admin/domain/entities/admin_entities.dart';
 import 'package:resto_manager/features/admin/domain/repositories/admin_repository.dart';
 import 'package:resto_manager/features/admin/presentation/pages/tableau_bord_admin_page.dart';
+import 'package:resto_manager/features/admin/presentation/widgets/vue_previsions.dart';
 import 'package:resto_manager/features/auth/domain/entities/employe.dart';
 import 'package:resto_manager/features/auth/domain/entities/restaurant.dart';
 import 'package:resto_manager/features/auth/domain/entities/role_employe.dart';
@@ -264,10 +265,56 @@ void main() {
   testWidgets('admin sur téléphone : aucune section ne déborde', (tester) async {
     await _afficher(tester, const Size(360, 740));
     expect(tester.takeException(), isNull, reason: 'Performance');
-    for (final s in ['Prévisions', 'Charges', 'Épargne']) {
-      await tester.tap(find.text(s).last);
+    for (final s in ['Charges', 'Pourboires', 'Stocks cuisine']) {
+      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(s)));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: s);
     }
+    for (final s in ['Prévisions', 'Épargne']) {
+      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Plus')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text(s)));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: s);
+    }
+  });
+
+  testWidgets('admin sur téléphone : 4 onglets en bas, le reste derrière « Plus »', (tester) async {
+    await _afficher(tester, const Size(360, 740));
+    final barre = find.byType(NavigationBar);
+    expect(find.descendant(of: barre, matching: find.byType(NavigationDestination)), findsNWidgets(5));
+    for (final s in ['Performance', 'Charges', 'Pourboires', 'Stocks cuisine', 'Plus']) {
+      expect(find.descendant(of: barre, matching: find.text(s)), findsOneWidget, reason: s);
+    }
+    for (final s in ['Prévisions', 'Épargne', 'Charges fixes', 'Bénéfices & Marges', 'Archivage']) {
+      expect(find.descendant(of: barre, matching: find.text(s)), findsNothing, reason: s);
+    }
+
+    await tester.tap(find.descendant(of: barre, matching: find.text('Plus')));
+    await tester.pumpAndSettle();
+    final feuille = find.byType(BottomSheet);
+    for (final s in ['Prévisions', 'Épargne', 'Charges fixes', 'Bénéfices & Marges', 'Archivage']) {
+      expect(find.descendant(of: feuille, matching: find.text(s)), findsOneWidget, reason: s);
+    }
+
+    await tester.tap(find.descendant(of: feuille, matching: find.text('Prévisions')));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    // Le titre en haut donne le nom de la section ouverte depuis « Plus ».
+    expect(find.descendant(of: find.byType(AppBar), matching: find.text('Prévisions')), findsOneWidget);
+    expect(find.byType(VuePrevisions), findsOneWidget);
+    expect(tester.widget<NavigationBar>(barre).selectedIndex, 4);
+
+    await tester.tap(find.descendant(of: barre, matching: find.text('Charges')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<NavigationBar>(barre).selectedIndex, 1);
+    expect(find.descendant(of: find.byType(AppBar), matching: find.text('Charges')), findsOneWidget);
+
+    // En haut : établissements et interface manager passent dans le menu ⋮.
+    expect(find.byTooltip('Gérer les établissements'), findsNothing);
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Établissements'), findsOneWidget);
+    expect(find.text('Interface manager'), findsOneWidget);
   });
 }

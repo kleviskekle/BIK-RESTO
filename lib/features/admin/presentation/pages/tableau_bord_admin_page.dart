@@ -6,6 +6,7 @@ import '../../../stock_cuisine/presentation/vue_stock_cuisine.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/mode_affichage.dart';
+import '../../../../shared/widgets/barre_navigation_adaptee.dart';
 import '../../../../shared/widgets/ecran_module.dart';
 import '../controllers/admin_providers.dart';
 import '../widgets/dialogue_gestion_etablissements.dart';
@@ -41,6 +42,40 @@ class _TableauBordAdminPageState extends ConsumerState<TableauBordAdminPage> {
     (Icons.inventory_2_outlined, Icons.inventory_2, 'Stocks cuisine'),
     (Icons.archive_outlined, Icons.archive, 'Archivage'),
   ];
+
+  /// Sur téléphone, 4 onglets restent dans la barre du bas ; les autres
+  /// sections s'ouvrent depuis le 5e bouton « Plus ».
+  static const _ongletsPrincipaux = [0, 2, 6, 7]; // Performance, Charges, Pourboires, Stocks cuisine
+  static const _sectionsPlus = [1, 3, 4, 5, 8]; // Prévisions, Épargne, Charges fixes, Bénéfices, Archivage
+
+  /// [ctx] doit être sous l'[AmbianceRole] pour que la feuille en prenne les couleurs.
+  void _ouvrirPlus(BuildContext ctx) {
+    showModalBottomSheet<void>(
+      context: ctx,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (feuille) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final i in _sectionsPlus)
+                ListTile(
+                  leading: Icon(_section == i ? _sections[i].$2 : _sections[i].$1),
+                  title: Text(_sections[i].$3),
+                  selected: _section == i,
+                  onTap: () {
+                    Navigator.pop(feuille);
+                    setState(() => _section = i);
+                  },
+                ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -95,12 +130,12 @@ class _TableauBordAdminPageState extends ConsumerState<TableauBordAdminPage> {
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Center(child: Text(etablissements.first.nom)),
             ),
-          IconButton(
-            tooltip: 'Gérer les établissements',
-            icon: const Icon(Icons.store_outlined),
-            onPressed: () => ouvrirGestionEtablissements(context),
-          ),
           if (large) ...[
+            IconButton(
+              tooltip: 'Gérer les établissements',
+              icon: const Icon(Icons.store_outlined),
+              onPressed: () => ouvrirGestionEtablissements(context),
+            ),
             const BoutonModeAffichage(),
             IconButton(
               tooltip: 'Recommandations (ventes suggérées, vitrine Top)',
@@ -124,9 +159,19 @@ class _TableauBordAdminPageState extends ConsumerState<TableauBordAdminPage> {
             ),
           ] else
             PopupMenuButton<String>(
-              tooltip: 'Plus',
+              tooltip: 'Menu', // « Plus » est le bouton de la barre du bas
               icon: const Icon(Icons.more_vert),
               onSelected: (section) {
+                // Sur téléphone, ces deux boutons passent dans ce menu pour
+                // laisser de la place au titre de la section ouverte.
+                if (section == 'etablissements') {
+                  ouvrirGestionEtablissements(context);
+                  return;
+                }
+                if (section == 'interface_manager') {
+                  context.go(Routes.manager);
+                  return;
+                }
                 final mode = ModeAffichage.values.where((m) => m.name == section).firstOrNull;
                 if (mode != null) {
                   ref.read(modeAffichageProvider.notifier).choisir(mode);
@@ -135,6 +180,15 @@ class _TableauBordAdminPageState extends ConsumerState<TableauBordAdminPage> {
                 }
               },
               itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'etablissements',
+                  child: ListTile(leading: Icon(Icons.store_outlined), title: Text('Établissements')),
+                ),
+                PopupMenuItem(
+                  value: 'interface_manager',
+                  child: ListTile(leading: Icon(Icons.dashboard_outlined), title: Text('Interface manager')),
+                ),
+                PopupMenuDivider(),
                 PopupMenuItem(
                   value: 'suggestions',
                   child: ListTile(leading: Icon(Icons.psychology_outlined), title: Text('Recommandations')),
@@ -166,21 +220,45 @@ class _TableauBordAdminPageState extends ConsumerState<TableauBordAdminPage> {
                 ),
               ],
             ),
-          IconButton(
-            tooltip: 'Interface manager',
-            icon: const Icon(Icons.dashboard_outlined),
-            onPressed: () => context.go(Routes.manager),
-          ),
+          if (large)
+            IconButton(
+              tooltip: 'Interface manager',
+              icon: const Icon(Icons.dashboard_outlined),
+              onPressed: () => context.go(Routes.manager),
+            ),
         ],
         barreNavigation: large
             ? null
-            : NavigationBar(
-                selectedIndex: _section,
-                onDestinationSelected: (i) => setState(() => _section = i),
-                destinations: [
-                  for (final s in _sections)
-                    NavigationDestination(icon: Icon(s.$1), selectedIcon: Icon(s.$2), label: s.$3),
-                ],
+            : Builder(
+                builder: (ctxBarre) => BarreNavigationAdaptee(
+                  selectedIndex: _ongletsPrincipaux.contains(_section)
+                      ? _ongletsPrincipaux.indexOf(_section)
+                      : _ongletsPrincipaux.length,
+                  onDestinationSelected: (i) {
+                    if (i == _ongletsPrincipaux.length) {
+                      _ouvrirPlus(ctxBarre);
+                    } else {
+                      setState(() => _section = _ongletsPrincipaux[i]);
+                    }
+                  },
+                  destinations: [
+                    for (final i in _ongletsPrincipaux)
+                      NavigationDestination(
+                        icon: Icon(_sections[i].$1),
+                        selectedIcon: Icon(_sections[i].$2),
+                        label: _sections[i].$3,
+                      ),
+                    // Quand une section du menu « Plus » est ouverte, son icône
+                    // s'affiche ici ; son nom est dans la barre du haut.
+                    NavigationDestination(
+                      icon: const Icon(Icons.more_horiz),
+                      selectedIcon: Icon(
+                        _ongletsPrincipaux.contains(_section) ? Icons.more_horiz : _sections[_section].$2,
+                      ),
+                      label: 'Plus',
+                    ),
+                  ],
+                ),
               ),
         corps: large
             ? Row(
