@@ -144,6 +144,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             'suggestions' => TableauBordManagerPage.sectionSuggestions,
             'paie' => TableauBordManagerPage.sectionPaie,
             'stocks' => TableauBordManagerPage.sectionStockCuisine,
+            'defis' => TableauBordManagerPage.sectionDefis,
             _ => 0,
           },
         ),

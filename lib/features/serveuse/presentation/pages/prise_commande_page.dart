@@ -43,6 +43,10 @@ import '../widgets/verrou_recuperation.dart';
 import '../widgets/vue_mes_taches_serveuse.dart';
 import '../widgets/vue_top_suggestions.dart';
 import '../../../taches/presentation/taches_providers.dart';
+import '../../../defis/domain/defi.dart';
+import '../../../defis/presentation/annonces_defis.dart';
+import '../../../defis/presentation/chemin_defis.dart';
+import '../../../defis/presentation/defis_providers.dart';
 
 /// Interface 1 — Mobile serveuses : prise de commande ultra-rapide.
 class PriseCommandePage extends ConsumerStatefulWidget {
@@ -56,6 +60,9 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
   int _onglet = 0;
   final _detecteur = DetecteurTransitions();
   bool _suggestionEnCours = false;
+
+  /// Défis réussis dont la fenêtre de victoire est déjà ouverte ou montrée.
+  final _victoiresMontrees = <String>{};
 
   /// Menu Top : une seule proposition par commande, au moment où la serveuse
   /// valide (le client a fini de commander). Si le moteur ne répond pas vite,
@@ -338,6 +345,65 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
   }
 
   /// Petit message de félicitations en bas de l'écran (un après l'autre).
+  /// Défis : fenêtre de victoire pour chaque gain pas encore collecté, puis
+  /// rappels (nouveau défi, « plus que 3 », dernières minutes).
+  void _suivreDefis(MesDefis? defis) {
+    final s = ref.read(sessionControllerProvider).valueOrNull;
+    if (defis == null || !defis.eligible || s is! EmployeConnecte) return;
+    _montrerVictoires(defis.aCollecter);
+    ref
+        .read(annoncesDefisProvider)
+        .aAfficher(defis, employeId: s.employe.id, maintenant: ref.read(maintenantDefisProvider))
+        .then(_afficherAnnoncesDefis)
+        .catchError((Object e) => debugPrint('annonces défis : $e'));
+  }
+
+  Future<void> _montrerVictoires(List<Defi> gagnes) async {
+    for (final d in gagnes) {
+      if (!mounted || !_victoiresMontrees.add(d.id)) continue;
+      ref.read(alertesSonoresProvider).bip();
+      await afficherDefiReussi(context, d);
+      if (!mounted) return;
+      await ref.read(mesDefisProvider.notifier).collecter(d.id);
+    }
+  }
+
+  void _afficherAnnoncesDefis(List<AnnonceDefi> annonces) {
+    if (!mounted || annonces.isEmpty) return;
+    final a = annonces.last;
+    if (a.type != TypeAnnonceDefi.nouveau) HapticFeedback.mediumImpact();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 6),
+      backgroundColor: a.type == TypeAnnonceDefi.pris ? const Color(0xFF475569) : const Color(0xFFB45309),
+      action: SnackBarAction(
+        label: 'Voir',
+        textColor: Colors.white,
+        onPressed: () => ouvrirCheminDefis(context),
+      ),
+      content: Row(
+        children: [
+          Icon(
+            a.type == TypeAnnonceDefi.pris ? Icons.emoji_events_rounded : Icons.local_fire_department_rounded,
+            color: Colors.white,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(a.titre, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 2),
+                Text(a.texte, style: const TextStyle(color: Colors.white)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ));
+  }
+
   void _afficherAnnonces(List<AnnoncePourboire> annonces) {
     if (!mounted) return;
     final messager = ScaffoldMessenger.of(context);
@@ -408,6 +474,9 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
           .catchError((Object e) => debugPrint('annonces pourboire : $e'));
     });
 
+    // Défis à bonus : chemin, rappels et coffre à collecter.
+    ref.listen(mesDefisProvider, (_, suivant) => _suivreDefis(suivant.valueOrNull));
+
     // Verrou de récupération pour tout vendeur (serveuse, brochettier,
     // manager au comptoir) : l'écran de préparation n'a plus de bouton
     // « Remise au client », la remise se confirme ici par glissement.
@@ -472,6 +541,7 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
           children: [
             if (_onglet != 2)
               BandeauMesVentes(onTap: _onglet == 0 ? () => setState(() => _onglet = 1) : null),
+            const BandeauDefis(),
             Expanded(
               child: switch (_onglet) {
                 0 => _PanneauCommande(avantValidation: _proposerAvantValidation),
@@ -912,11 +982,14 @@ class _CarteState extends ConsumerState<_Carte> {
                   itemCount: visibles.length,
                   itemBuilder: (_, i) {
                     final p = visibles[i];
-                    return TuileProduit(
-                      produit: p,
-                      quantite: panier.quantiteDe(p.id),
-                      onAjouter: () => ctrl.ajouter(p),
-                      onRetirer: () => ctrl.retirer(p.id),
+                    return PastilleDefi(
+                      produitId: p.id,
+                      child: TuileProduit(
+                        produit: p,
+                        quantite: panier.quantiteDe(p.id),
+                        onAjouter: () => ctrl.ajouter(p),
+                        onRetirer: () => ctrl.retirer(p.id),
+                      ),
                     );
                   },
                 ),
