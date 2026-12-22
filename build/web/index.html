@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="/">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="BIK Resto : prise de commande, cuisine et gestion du restaurant.">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="BIK Resto">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>BIK Resto</title>
+  <link rel="manifest" href="manifest.json">
+
+  <!--
+    Empêche la touche ENTER envoyée par le lecteur de code-barres de déclencher
+    la soumission native du formulaire HTML (rechargement / nouvelle URL PWA).
+    Deux cas sont bloqués :
+      1. Enter sur un champ INPUT / TEXTAREA (saisie manuelle dans le champ).
+      2. Enter faisant suite à une séquence rapide (> 3 caractères en < 80 ms) :
+         signature d'un scanner douchette ; le focus peut être sur le canvas
+         Flutter (pas un INPUT), d'où un blocage explicite côté DOM aussi.
+  -->
+  <script>
+    var _bcLastKey = 0;
+    var _bcFastCount = 0;
+    document.addEventListener('keydown', function (e) {
+      var now = Date.now();
+      var interval = now - _bcLastKey;
+      _bcLastKey = now;
+
+      // Ctrl+J = raccourci Chrome « Téléchargements » (= LF ASCII 10).
+      // Certains scanners envoient LF comme terminateur → Chrome ouvre Downloads.
+      // On bloque systématiquement ce raccourci dans le contexte de l'application.
+      if (e.ctrlKey && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        _bcFastCount = 0;
+        return;
+      }
+
+      if (e.key === 'Enter') {
+        var isFormField = e.target &&
+            (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
+        var isScannerSeq = _bcFastCount >= 3;
+        if (isFormField || isScannerSeq) {
+          e.preventDefault();
+        }
+        _bcFastCount = 0;
+        return;
+      }
+
+      if (e.key.length === 1) {
+        _bcFastCount = interval < 80 ? _bcFastCount + 1 : 0;
+      } else {
+        _bcFastCount = 0;
+      }
+    }, true /* capture phase — avant que Flutter ne reçoive l'événement */);
+  </script>
+</head>
+<body>
+  <!--
+    You can customize the "flutter_bootstrap.js" script.
+    This is useful to provide a custom configuration to the Flutter loader
+    or to give the user feedback during the initialization process.
+
+    For more details:
+    * https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <script src="flutter_bootstrap.js" async></script>
+
+  <script>
+    // Installation PWA : conserver l'invite jusqu'au clic explicite de l'utilisateur.
+    var _bikInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', function (event) {
+      event.preventDefault();
+      _bikInstallPrompt = event;
+    });
+
+    window.bikInstallPwa = async function () {
+      if (!_bikInstallPrompt) return false;
+      var prompt = _bikInstallPrompt;
+      _bikInstallPrompt = null;
+      await prompt.prompt();
+      var choix = await prompt.userChoice;
+      return choix.outcome === 'accepted';
+    };
+
+    window.bikDownloadAndroidApk = function () {
+      var lien = document.createElement('a');
+      lien.href = '/downloads/bik-resto.apk';
+      lien.download = 'BIK-Resto.apk';
+      document.body.appendChild(lien);
+      lien.click();
+      lien.remove();
+    };
+
+    // ── Service Worker PWA ────────────────────────────────────────────────────
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js', { scope: '/' })
+          .then(function (reg) { console.log('SW BIK enregistré :', reg.scope); })
+          .catch(function (err) { console.warn('SW BIK échec :', err); });
+      });
+    }
+
+    // ── Déblocage AudioContext (navigateurs bloquent l'audio sans geste) ──────
+    // Un seul clic/touche suffit pour lever la restriction sur tout l'onglet.
+    (function () {
+      var _unlocked = false;
+      function _unlock() {
+        if (_unlocked) return;
+        _unlocked = true;
+        var ctx = new (window.AudioContext || window.webkitAudioContext)();
+        var buf = ctx.createBuffer(1, 1, 22050);
+        var src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.start(0);
+        ctx.resume().catch(function () {});
+        document.removeEventListener('click', _unlock, true);
+        document.removeEventListener('keydown', _unlock, true);
+        document.removeEventListener('touchstart', _unlock, true);
+      }
+      document.addEventListener('click', _unlock, true);
+      document.addEventListener('keydown', _unlock, true);
+      document.addEventListener('touchstart', _unlock, true);
+    })();
+  </script>
+</body>
+</html>
