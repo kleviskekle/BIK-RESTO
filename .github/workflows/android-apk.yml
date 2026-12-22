@@ -32,7 +32,7 @@ permissions:
   contents: write
 
 env:
-  FLUTTER_VERSION: '3.50.3'
+  FLUTTER_VERSION: '3.47.9'  # même branche que le PC (pubspec.lock) ; 3.50 exige AGP 9.1.1
 
 jobs:
   apk:
