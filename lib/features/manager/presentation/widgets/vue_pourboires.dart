@@ -416,15 +416,18 @@ class _CarteCategoriesState extends ConsumerState<_CarteCategories> {
           if (widget.activites.isEmpty)
             Text('Aucune catégorie dans le menu.', style: TextStyle(color: Neon.gris, fontSize: 12)),
           for (final a in widget.activites)
-            SwitchListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: Text('${a.icone == null || a.icone!.isEmpty ? '' : '${a.icone} '}${a.nom}',
-                  style: TextStyle(color: Neon.texte, fontSize: 13)),
-              subtitle: Text(a.biere ? 'Bière' : 'Restaurant',
-                  style: TextStyle(color: a.biere ? Neon.ambre : Neon.gris, fontSize: 11)),
-              value: a.biere,
-              onChanged: _enCours.contains(a.id) ? null : (v) => _basculer(a, v),
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text('${a.icone == null || a.icone!.isEmpty ? '' : '${a.icone} '}${a.nom}',
+                    style: TextStyle(color: Neon.texte, fontSize: 13)),
+                subtitle: Text(a.biere ? 'Bière' : 'Restaurant',
+                    style: TextStyle(color: a.biere ? Neon.ambre : Neon.gris, fontSize: 11)),
+                value: a.biere,
+                onChanged: _enCours.contains(a.id) ? null : (v) => _basculer(a, v),
+              ),
             ),
         ],
       ),
