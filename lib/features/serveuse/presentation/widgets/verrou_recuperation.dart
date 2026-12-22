@@ -40,9 +40,11 @@ class _VerrouRecuperationState extends ConsumerState<VerrouRecuperation> {
   late final AlertesSonores _sons;
   late final AlerteSysteme _systeme;
 
-  /// Gérant / admin qui prennent eux-mêmes une commande : l'écran de
-  /// récupération reste (pour encaisser au retrait) mais sans sonnerie ni
-  /// vibration. Seule la serveuse à qui appartient le plat entend le bip.
+  /// Admin qui prend lui-même une commande : l'écran de récupération reste
+  /// (pour encaisser au retrait) mais sans sonnerie ni vibration. Le gérant
+  /// entend le bip pour les commandes qu'il a prises lui-même, comme la
+  /// serveuse pour les siennes (les plats des serveuses ne sonnent jamais
+  /// chez lui : ce verrou ne montre que ses propres commandes).
   late final bool _silencieux;
 
   /// Commandes validées par glissement depuis l'apparition du verrou (en cours
@@ -66,7 +68,7 @@ class _VerrouRecuperationState extends ConsumerState<VerrouRecuperation> {
     _systeme = ref.read(alerteSystemeProvider);
     final session = ref.read(sessionControllerProvider).valueOrNull;
     final role = session is EmployeConnecte ? session.employe.role : null;
-    _silencieux = role == RoleEmploye.manager || role == RoleEmploye.admin;
+    _silencieux = role == RoleEmploye.admin;
     _synchroniserAlerte();
   }
 
