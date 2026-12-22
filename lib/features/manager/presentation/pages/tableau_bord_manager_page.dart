@@ -19,6 +19,10 @@ import '../../../../features/auth/presentation/controllers/session_controller.da
 import '../../../../shared/widgets/confirmation_sortie.dart';
 import '../../../../shared/widgets/ecran_module.dart';
 import '../controllers/manager_providers.dart';
+import '../../../auth/domain/entities/role_employe.dart';
+import '../../../serveuse/domain/entities/commande.dart';
+import '../../../serveuse/presentation/controllers/prise_commande_providers.dart';
+import '../../../serveuse/presentation/widgets/verrou_recuperation.dart';
 import '../widgets/dialogue_remise_caisse.dart';
 import '../widgets/vue_achats.dart';
 import '../widgets/vue_alertes.dart';
@@ -311,6 +315,19 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
       _notifierNouvellesVentes(liste);
       _detecterRemisesEnAttente(liste);
     });
+
+    // Gérant : ses propres commandes prêtes sonnent aussi depuis le tableau de
+    // bord, en continu jusqu'au glissement « récupéré » (même écran que la
+    // prise de commande). L'admin reste silencieux et n'a pas cet écran.
+    final sessionGerant = ref.watch(sessionControllerProvider).valueOrNull;
+    if (sessionGerant is EmployeConnecte && sessionGerant.employe.role == RoleEmploye.manager) {
+      ref.watch(synchroServeuseProvider);
+      final aRecuperer =
+          commandesARecuperer(ref.watch(mesCommandesProvider).valueOrNull ?? const <CommandeResume>[]);
+      if (aRecuperer.isNotEmpty) {
+        return Scaffold(body: VerrouRecuperation(aRecuperer: aRecuperer));
+      }
+    }
 
     final connecte = ref.watch(tempsReelManagerProvider);
     final aEncaisser = ref.watch(tableauBordProvider).valueOrNull?.nbAEncaisser ?? 0;
