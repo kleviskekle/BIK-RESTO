@@ -8,6 +8,7 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/mode_affichage.dart';
 import 'features/appels/presentation/couche_appels.dart';
 import 'features/taches/presentation/couche_taches.dart';
+import 'shared/widgets/couche_mise_a_jour.dart';
 import 'shared/widgets/gardien_autorisations.dart';
 
 class RestoApp extends ConsumerWidget {
@@ -32,9 +33,11 @@ class RestoApp extends ConsumerWidget {
         ModeAffichage.sombre => ThemeMode.dark,
       },
       routerConfig: ref.watch(routerProvider),
-      builder: (_, enfant) => CoucheAppels(
-        child: CoucheTaches(
-          child: GardienAutorisations(child: enfant ?? const SizedBox()),
+      builder: (_, enfant) => CoucheMiseAJour(
+        child: CoucheAppels(
+          child: CoucheTaches(
+            child: GardienAutorisations(child: enfant ?? const SizedBox()),
+          ),
         ),
       ),
     );
