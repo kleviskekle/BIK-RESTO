@@ -89,6 +89,21 @@ vercel deploy build\web --prod
 
 La version APK est signée avec la clé de publication locale décrite dans `android/app/build.gradle.kts` : `~/.android/bik-resto-release.p12`, avec ses paramètres dans `~/.android/bik-resto-signing.properties`. Sauvegarder la clé et ses paramètres dans un emplacement chiffré et sûr ; sans cette même clé, Android refusera les mises à jour de l’APK installé. Ne jamais committer ni partager ces fichiers.
 
+### APK construit par GitHub (sans PC)
+Le workflow `.github/workflows/android-apk.yml` construit l'APK à chaque push sur `main` (code de l'appli modifié) et à la demande (onglet **Actions → APK Android → Run workflow**). Sur `main`, l'APK est publié dans une Release ; le dernier est toujours à :
+`https://github.com/kleviskekle/bik-resto/releases/latest/download/bik-resto.apk`
+
+Pour qu'il soit signé avec la même clé que les APK déjà installés, ajouter une seule fois ces 4 secrets dans **Settings → Secrets and variables → Actions → New repository secret** :
+
+| Secret | Valeur |
+|---|---|
+| `BIK_KEYSTORE_BASE64` | le fichier `~/.android/bik-resto-release.p12` en base64 (PowerShell : `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\.android\bik-resto-release.p12")) \| Set-Clipboard`) |
+| `BIK_KEYSTORE_PASSWORD` | `storePassword` de `~/.android/bik-resto-signing.properties` |
+| `BIK_KEY_ALIAS` | `keyAlias` du même fichier |
+| `BIK_KEY_PASSWORD` | `keyPassword` du même fichier |
+
+Sans ces secrets, le workflow compile quand même l'appli avec une clé jetable (pour vérifier le code) mais ne publie rien. Penser à monter `version:` dans `pubspec.yaml` à chaque nouvelle version.
+
 ### Connexion
 Écran unique : **numéro de téléphone (8 chiffres) + code PIN (4 à 6 chiffres)**, vérifiés par le serveur (`connexion_telephone`), qui renvoie le rôle et l'établissement du compte. Aucune liste d'employés n'est exposée. Numéro inconnu ou PIN faux : même message. Blocage : 5 échecs sur un compte (5 min), 10 échecs depuis un appareil (15 min).
 

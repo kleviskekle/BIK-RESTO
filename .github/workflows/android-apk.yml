@@ -1,0 +1,148 @@
+# Construit l'APK Android de Resto Manager dans le cloud (GitHub Actions).
+#
+# - À chaque push sur main (code de l'appli modifié) et à la demande
+#   (onglet Actions → « APK Android » → Run workflow).
+# - L'APK est signé avec la même clé que sur le PC (secrets du dépôt, voir
+#   README « APK construit par GitHub »), donc il s'installe par-dessus
+#   l'appli déjà présente sur les téléphones.
+# - Sur main, l'APK est publié dans une Release GitHub. Le lien
+#   https://github.com/kleviskekle/bik-resto/releases/latest/download/bik-resto.apk
+#   donne toujours le dernier.
+# - Sans les secrets, l'appli est quand même compilée avec une clé jetable
+#   (pour vérifier que le code compile), mais rien n'est publié.
+name: APK Android
+
+on:
+  push:
+    branches: [main, 'ci/**']
+    paths:
+      - 'lib/**'
+      - 'android/**'
+      - 'assets/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: '3.50.3'
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Préparer la clé de signature
+        id: cle
+        env:
+          KEYSTORE_BASE64: ${{ secrets.BIK_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.BIK_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.BIK_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.BIK_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          KS="$HOME/.android/bik-resto-release.p12"
+          if [ -n "${KEYSTORE_BASE64}" ] && [ -n "${KEYSTORE_PASSWORD}" ] && [ -n "${KEY_ALIAS}" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$KS"
+            [ -n "${KEY_PASSWORD}" ] || KEY_PASSWORD="$KEYSTORE_PASSWORD"
+            echo "vraie=oui" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Secrets de signature absents : APK compilé avec une clé jetable pour vérifier le code, rien n'est publié."
+            KEYSTORE_PASSWORD="$(openssl rand -hex 16)"
+            KEY_PASSWORD="$KEYSTORE_PASSWORD"
+            KEY_ALIAS="jetable"
+            keytool -genkeypair -noprompt -storetype PKCS12 -keystore "$KS" \
+              -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 1 \
+              -dname "CN=Verification CI" -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD"
+            echo "vraie=non" >> "$GITHUB_OUTPUT"
+          fi
+          # Fichier lu par android/app/build.gradle.kts (même format que sur le PC).
+          KS="$KS" SP="$KEYSTORE_PASSWORD" KA="$KEY_ALIAS" KP="$KEY_PASSWORD" python3 - <<'PY'
+          import os
+          def esc(v):
+              return v.replace('\\', '\\\\').replace('\n', '').replace('\r', '')
+          path = os.path.expanduser('~/.android/bik-resto-signing.properties')
+          with open(path, 'w') as f:
+              f.write('storeFile=' + esc(os.environ['KS']) + '\n')
+              f.write('storeType=PKCS12\n')
+              f.write('storePassword=' + esc(os.environ['SP']) + '\n')
+              f.write('keyAlias=' + esc(os.environ['KA']) + '\n')
+              f.write('keyPassword=' + esc(os.environ['KP']) + '\n')
+          os.chmod(path, 0o600)
+          PY
+
+      - name: Version
+        id: version
+        run: |
+          V="$(grep -E '^version:' pubspec.yaml | head -1 | awk '{print $2}')"
+          echo "nom=${V%%+*}" >> "$GITHUB_OUTPUT"
+          echo "code=${V##*+}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${V%%+*}-build${V##*+}" >> "$GITHUB_OUTPUT"
+
+      - name: Construire l'APK
+        run: |
+          flutter pub get
+          flutter build apk --release
+
+      - name: Vérifier la signature
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          "$APKSIGNER" verify --print-certs "$APK" | grep -E 'Signer #1 certificate (DN|SHA-256)' || true
+          mkdir -p sortie
+          cp "$APK" "sortie/bik-resto-${{ steps.version.outputs.nom }}.apk"
+          cp "$APK" sortie/bik-resto.apk
+          sha256sum sortie/*.apk
+
+      - name: Garder l'APK (artefact)
+        if: steps.cle.outputs.vraie == 'oui'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bik-resto-${{ steps.version.outputs.nom }}-build${{ steps.version.outputs.code }}
+          path: sortie/bik-resto-${{ steps.version.outputs.nom }}.apk
+          retention-days: 30
+
+      - name: Publier la Release
+        if: steps.cle.outputs.vraie == 'oui' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          NOM: ${{ steps.version.outputs.nom }}
+          CODE: ${{ steps.version.outputs.code }}
+        run: |
+          set -euo pipefail
+          NOTES="Resto Manager ${NOM} (build ${CODE}), construit depuis ${GITHUB_SHA::7} le $(date -u +'%d/%m/%Y %H:%M') UTC."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Même numéro de version : on remplace les fichiers par ce nouveau build.
+            gh release upload "$TAG" sortie/*.apk --clobber
+            gh release edit "$TAG" --notes "$NOTES" --latest
+          else
+            gh release create "$TAG" sortie/*.apk --target "$GITHUB_SHA" \
+              --title "Resto Manager ${NOM}" --notes "$NOTES" --latest
+          fi
+
+      - name: Effacer la clé
+        if: always()
+        run: rm -f "$HOME/.android/bik-resto-release.p12" "$HOME/.android/bik-resto-signing.properties"
