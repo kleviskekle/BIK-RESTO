@@ -62,6 +62,41 @@ class VuePourboires extends ConsumerWidget {
 
   List<Widget> _contenu(BuildContext context, WidgetRef ref, PourboiresEquipe p) {
     return [
+      if (p.separe) ...[
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text('POURBOIRE PAR PRODUIT VENDU',
+              style: TextStyle(color: Neon.gris, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.1)),
+        ),
+        _CartePart(
+          titre: 'Restaurant',
+          icone: Icons.restaurant_rounded,
+          unite: 'produit',
+          reglages: p.restaurant,
+          jourFcfa: p.totalJourRestaurant,
+          onModifier: () => _modifierPart(context, ref, p, biere: false),
+        ),
+        const SizedBox(height: 8),
+        _CartePart(
+          titre: 'Bière',
+          icone: Icons.sports_bar_rounded,
+          unite: 'bière',
+          reglages: p.biere!,
+          jourFcfa: p.totalJourBiere,
+          onModifier: () => _modifierPart(context, ref, p, biere: true),
+        ),
+        const SizedBox(height: 8),
+        _CarteCategories(activites: p.activites),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            "Les deux parts s'additionnent dans le même pourboire de la serveuse. Crédité "
+            "à l'encaissement de chaque commande, retiré si la commande est annulée."
+            '${p.palierVentes > 0 ? ' Félicitations tous les ${Fcfa.formater(p.palierVentes)} de ventes du jour.' : ''}',
+            style: TextStyle(color: Neon.gris, fontSize: 11),
+          ),
+        ),
+      ] else
       _Carte(
         child: Row(
           children: [
@@ -105,12 +140,18 @@ class VuePourboires extends ConsumerWidget {
                     'retiré si la commande est annulée.',
                     style: TextStyle(color: Neon.gris, fontSize: 11),
                   ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Le pourboire séparé restaurant / bière sera disponible après la mise à jour '
+                    'de la base (migration 091).',
+                    style: TextStyle(color: Neon.gris, fontSize: 11, fontStyle: FontStyle.italic),
+                  ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
             OutlinedButton(
-              onPressed: () => _modifierReglages(context, ref, p),
+              onPressed: () => _modifierPart(context, ref, p, biere: false),
               child: const Text('Modifier'),
             ),
           ],
@@ -138,7 +179,7 @@ class VuePourboires extends ConsumerWidget {
           child: Text('Aucune serveuse active dans cet établissement.',
               style: TextStyle(color: Neon.gris), textAlign: TextAlign.center),
         ),
-      for (final s in p.serveuses) _CarteServeuse(serveuse: s),
+      for (final s in p.serveuses) _CarteServeuse(serveuse: s, separe: p.separe),
       if (p.serveuses.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 2, bottom: 4),
@@ -155,86 +196,51 @@ class VuePourboires extends ConsumerWidget {
     ];
   }
 
-  Future<void> _modifierReglages(BuildContext context, WidgetRef ref, PourboiresEquipe p) async {
-    final base = TextEditingController(text: '${p.montantParProduit}');
-    final palier = TextEditingController(text: '${p.palierProduits}');
-    final auDela = TextEditingController(text: '${p.montantAuDela}');
-    final seuilPrix = TextEditingController(text: '${p.seuilPrix}');
-    final cher = TextEditingController(text: '${p.montantProduitCher}');
+  /// Réglages d'une part : restaurant (avec le pas des félicitations) ou
+  /// bière. Avant la migration 091, la part restaurant est la seule.
+  Future<void> _modifierPart(BuildContext context, WidgetRef ref, PourboiresEquipe p,
+      {required bool biere}) async {
+    final r = biere ? p.biere! : p.restaurant;
+    final unite = biere ? 'bière' : 'produit';
+    final base = TextEditingController(text: '${r.montantParProduit}');
+    final palier = TextEditingController(text: '${r.palierProduits}');
+    final auDela = TextEditingController(text: '${r.montantAuDela}');
+    final seuilPrix = TextEditingController(text: '${r.seuilPrix}');
+    final cher = TextEditingController(text: '${r.montantProduitCher}');
     final ventes = TextEditingController(text: '${p.palierVentes}');
+    Widget champ(TextEditingController c, String libelle, String suffixe, {String? aide, bool focus = false}) =>
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: TextField(
+            controller: c,
+            autofocus: focus,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: InputDecoration(labelText: libelle, suffixText: suffixe, helperText: aide),
+          ),
+        );
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Réglages du pourboire'),
+        title: Text(!p.separe
+            ? 'Réglages du pourboire'
+            : biere
+                ? 'Pourboire bière'
+                : 'Pourboire restaurant'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(
-                controller: base,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  labelText: 'Par produit vendu',
-                  suffixText: 'FCFA',
-                  helperText: '0 = pourboire désactivé',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: palier,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  labelText: 'Palier : nombre de produits par jour',
-                  suffixText: 'produits',
-                  helperText: '0 = pas de palier',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: auDela,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  labelText: 'Par produit au-delà du palier',
-                  suffixText: 'FCFA',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: seuilPrix,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  labelText: 'Produit cher : à partir de',
-                  suffixText: 'FCFA',
-                  helperText: '0 = pas de palier par prix',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: cher,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  labelText: 'Par produit cher',
-                  suffixText: 'FCFA',
-                  helperText: "S'applique aux prochaines commandes encaissées.",
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: ventes,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  labelText: 'Félicitations tous les',
-                  suffixText: 'FCFA de ventes',
-                  helperText: '0 = pas de message de félicitations',
-                ),
-              ),
+              champ(base, 'Par $unite vendu${biere ? 'e' : ''}', 'FCFA',
+                  aide: biere ? '0 = pas de pourboire sur la bière' : '0 = pourboire désactivé', focus: true),
+              champ(palier, 'Palier : nombre de ${unite}s par jour', '${unite}s', aide: '0 = pas de palier'),
+              champ(auDela, 'Par $unite au-delà du palier', 'FCFA'),
+              champ(seuilPrix, 'Produit cher : à partir de', 'FCFA', aide: '0 = pas de palier par prix'),
+              champ(cher, 'Par produit cher', 'FCFA',
+                  aide: "S'applique aux prochaines commandes encaissées."),
+              if (!biere)
+                champ(ventes, 'Félicitations tous les', 'FCFA de ventes',
+                    aide: '0 = pas de message de félicitations'),
             ],
           ),
         ),
@@ -250,37 +256,47 @@ class VuePourboires extends ConsumerWidget {
     final seuilPx = int.tryParse(seuilPrix.text);
     final montantCher = int.tryParse(cher.text);
     final palierVentes = int.tryParse(ventes.text);
-    base.dispose();
-    palier.dispose();
-    auDela.dispose();
-    seuilPrix.dispose();
-    cher.dispose();
-    ventes.dispose();
+    for (final c in [base, palier, auDela, seuilPrix, cher, ventes]) {
+      c.dispose();
+    }
     if (ok != true || !context.mounted) return;
     if (montant == null ||
         seuil == null ||
         haut == null ||
         seuilPx == null ||
         montantCher == null ||
-        palierVentes == null) {
+        (!biere && palierVentes == null)) {
       _erreur(context, 'Remplissez tous les champs.');
       return;
     }
     try {
-      await ref
-          .read(pourboiresEquipeRepositoryProvider)
-          .enregistrerParametres(
-            montant: montant,
-            palier: seuil,
-            montantAuDela: haut,
-            seuilPrix: seuilPx,
-            montantProduitCher: montantCher,
-            palierVentes: palierVentes,
-          );
+      final repo = ref.read(pourboiresEquipeRepositoryProvider);
+      if (biere) {
+        await repo.enregistrerParametresBiere(
+          montant: montant,
+          palier: seuil,
+          montantAuDela: haut,
+          seuilPrix: seuilPx,
+          montantProduitCher: montantCher,
+        );
+      } else {
+        await repo.enregistrerParametres(
+          montant: montant,
+          palier: seuil,
+          montantAuDela: haut,
+          seuilPrix: seuilPx,
+          montantProduitCher: montantCher,
+          palierVentes: palierVentes!,
+        );
+      }
       ref.invalidate(pourboiresEquipeProvider);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Réglages du pourboire enregistrés'),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(!p.separe
+              ? 'Réglages du pourboire enregistrés'
+              : biere
+                  ? 'Pourboire bière enregistré'
+                  : 'Pourboire restaurant enregistré'),
           backgroundColor: Neon.emeraude,
         ));
       }
@@ -290,16 +306,143 @@ class VuePourboires extends ConsumerWidget {
   }
 }
 
+/// Une part du pourboire (restaurant ou bière) : ses réglages, ce que
+/// l'équipe y a gagné aujourd'hui et le bouton pour la modifier.
+class _CartePart extends StatelessWidget {
+  const _CartePart({
+    required this.titre,
+    required this.icone,
+    required this.unite,
+    required this.reglages,
+    required this.jourFcfa,
+    required this.onModifier,
+  });
+
+  final String titre;
+  final IconData icone;
+  final String unite;
+  final ReglagesPartPourboire reglages;
+  final int jourFcfa;
+  final VoidCallback onModifier;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = reglages;
+    return _Carte(
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: Neon.ambre.withValues(alpha: 0.15),
+            child: Icon(icone, color: Neon.ambre, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(titre, style: TextStyle(color: Neon.gris, fontSize: 12)),
+                const SizedBox(height: 2),
+                Text(
+                  r.actif ? '${Fcfa.formater(r.montantParProduit)} par $unite' : 'Désactivé',
+                  style: TextStyle(color: Neon.texte, fontSize: 20, fontWeight: FontWeight.w800),
+                ),
+                if (r.actif && r.aPalier)
+                  Text(
+                    'Puis ${Fcfa.formater(r.montantAuDela)} au-delà de ${r.palierProduits} ${unite}s dans la journée',
+                    style: const TextStyle(color: Neon.ambre, fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                if (r.actif && r.aPalierPrix)
+                  Text(
+                    '${Fcfa.formater(r.montantProduitCher)} par produit à partir de ${Fcfa.formater(r.seuilPrix)}',
+                    style: const TextStyle(color: Neon.ambre, fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                const SizedBox(height: 2),
+                Text("Équipe aujourd'hui : +${Fcfa.formater(jourFcfa)}",
+                    style: TextStyle(color: Neon.gris, fontSize: 11)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton(onPressed: onModifier, child: const Text('Modifier')),
+        ],
+      ),
+    );
+  }
+}
+
+/// Catégories du menu : celles cochées comptent dans la part bière, les
+/// autres dans la part restaurant.
+class _CarteCategories extends ConsumerStatefulWidget {
+  const _CarteCategories({required this.activites});
+  final List<ActivitePourboire> activites;
+
+  @override
+  ConsumerState<_CarteCategories> createState() => _CarteCategoriesState();
+}
+
+class _CarteCategoriesState extends ConsumerState<_CarteCategories> {
+  final _enCours = <String>{};
+
+  Future<void> _basculer(ActivitePourboire a, bool biere) async {
+    setState(() => _enCours.add(a.id));
+    try {
+      await ref.read(pourboiresEquipeRepositoryProvider).definirPartActivite(activiteId: a.id, biere: biere);
+      ref.invalidate(pourboiresEquipeProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${a.nom} compte maintenant dans la part ${biere ? 'bière' : 'restaurant'}'),
+          backgroundColor: Neon.emeraude,
+        ));
+      }
+    } on Failure catch (f) {
+      if (mounted) _erreur(context, f.message);
+    } finally {
+      if (mounted) setState(() => _enCours.remove(a.id));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _Carte(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Catégories comptées en bière',
+              style: TextStyle(color: Neon.texte, fontSize: 14, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 2),
+          Text('Les catégories non cochées comptent dans la part restaurant.',
+              style: TextStyle(color: Neon.gris, fontSize: 11)),
+          const SizedBox(height: 6),
+          if (widget.activites.isEmpty)
+            Text('Aucune catégorie dans le menu.', style: TextStyle(color: Neon.gris, fontSize: 12)),
+          for (final a in widget.activites)
+            SwitchListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text('${a.icone == null || a.icone!.isEmpty ? '' : '${a.icone} '}${a.nom}',
+                  style: TextStyle(color: Neon.texte, fontSize: 13)),
+              subtitle: Text(a.biere ? 'Bière' : 'Restaurant',
+                  style: TextStyle(color: a.biere ? Neon.ambre : Neon.gris, fontSize: 11)),
+              value: a.biere,
+              onChanged: _enCours.contains(a.id) ? null : (v) => _basculer(a, v),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _CarteServeuse extends ConsumerWidget {
-  const _CarteServeuse({required this.serveuse});
+  const _CarteServeuse({required this.serveuse, this.separe = false});
   final PourboireServeuse serveuse;
+  final bool separe;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = serveuse;
     final details = [
       "Aujourd'hui +${Fcfa.formater(s.jourFcfa)}"
-          '${s.produitsJour > 0 ? ' (${s.produitsJour} produit${s.produitsJour > 1 ? 's' : ''})' : ''}',
+          '${separe && s.jourFcfa != 0 ? ' (resto ${Fcfa.formater(s.jourRestaurantFcfa)} · bière ${Fcfa.formater(s.jourBiereFcfa)})' : s.produitsJour > 0 ? ' (${s.produitsJour} produit${s.produitsJour > 1 ? 's' : ''})' : ''}',
       '7 jours +${Fcfa.formater(s.semaineFcfa)}',
       'Déjà versé ${Fcfa.formater(s.totalPayeFcfa)}',
       if (s.dernierPaiementLe != null) 'dernière remise le ${_dateFormat.format(s.dernierPaiementLe!)}',

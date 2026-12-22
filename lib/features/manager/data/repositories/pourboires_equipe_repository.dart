@@ -49,6 +49,31 @@ class PourboiresEquipeRepository {
             'p_palier_ventes': palierVentes,
           }));
 
+  /// Réglages de la part bière (migration 091), mêmes règles que la part
+  /// restaurant.
+  Future<void> enregistrerParametresBiere({
+    required int montant,
+    required int palier,
+    required int montantAuDela,
+    required int seuilPrix,
+    required int montantProduitCher,
+  }) =>
+      executerRequete(() => _client.rpc('enregistrer_parametres_pourboire_biere', params: {
+            'p_montant': montant,
+            'p_palier': palier,
+            'p_montant_au_dela': montantAuDela,
+            'p_seuil_prix': seuilPrix,
+            'p_montant_produit_cher': montantProduitCher,
+          }));
+
+  /// Range une catégorie du menu dans la part bière ([biere] vrai) ou
+  /// restaurant (migration 091).
+  Future<void> definirPartActivite({required String activiteId, required bool biere}) =>
+      executerRequete(() => _client.rpc('definir_part_pourboire_activite', params: {
+            'p_activite_id': activiteId,
+            'p_part': biere ? 'biere' : 'restaurant',
+          }));
+
   /// Marque [montant] comme remis à la serveuse ; renvoie son nouveau solde.
   Future<int> payer({required String utilisateurId, required int montant}) =>
       executerRequete(() async {

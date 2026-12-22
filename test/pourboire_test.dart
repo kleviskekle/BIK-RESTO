@@ -153,4 +153,112 @@ void main() {
     expect(await annonces.aAfficher(etat(produits: 31), employeId: 'y', maintenant: jour), hasLength(1));
     expect(prefs.getKeys().where((k) => k.endsWith('2026-12-18')), isEmpty);
   });
+
+  group('pourboire en deux parts : restaurant et bière (091)', () {
+    PourboireSolde deuxParts({int produitsResto = 0, int produitsBiere = 0}) => PourboireSolde.depuisJson({
+          'eligible': true,
+          'solde': 185,
+          'jour_cfa': 205,
+          'produits_jour': produitsResto + produitsBiere,
+          'montant_par_produit_cfa': 10,
+          'palier_produits': 30,
+          'montant_au_dela_cfa': 25,
+          'seuil_prix_cfa': 5000,
+          'montant_produit_cher_cfa': 25,
+          'restaurant': {
+            'montant_par_produit_cfa': 10,
+            'palier_produits': 30,
+            'montant_au_dela_cfa': 25,
+            'seuil_prix_cfa': 5000,
+            'montant_produit_cher_cfa': 25,
+            'jour_cfa': 55,
+            'produits_jour': produitsResto,
+          },
+          'biere': {
+            'montant_par_produit_cfa': 20,
+            'palier_produits': 5,
+            'montant_au_dela_cfa': 40,
+            'seuil_prix_cfa': 0,
+            'montant_produit_cher_cfa': 25,
+            'jour_cfa': 150,
+            'produits_jour': produitsBiere,
+          },
+          'activites_biere': ['bieres'],
+          'transactions': [
+            {
+              'id': 't',
+              'type': 'pourboire',
+              'montant_cfa': 155,
+              'montant_restaurant_cfa': 35,
+              'montant_biere_cfa': 120,
+              'nb_produits': 6,
+              'description': 'Commande n°3 · 2 restaurant + 4 bières',
+              'cree_le': '2026-12-22T15:23:03Z',
+            },
+          ],
+        });
+
+    test('lecture : un seul solde, détail par part', () {
+      final p = deuxParts(produitsResto: 4, produitsBiere: 7);
+      expect(p.separe, isTrue);
+      expect(p.solde, 185);
+      expect(p.restaurant.jourFcfa + p.biere!.jourFcfa, p.jourFcfa);
+      expect(p.transactions.single.aDeuxParts, isTrue);
+      expect(p.transactions.single.montantBiereFcfa, 120);
+    });
+
+    test('gain affiché selon la catégorie du produit', () {
+      final p = deuxParts(produitsResto: 4, produitsBiere: 2);
+      expect(p.gainPour(700, activiteId: 'bieres'), 20);
+      expect(p.gainPour(700, activiteId: 'restaurant'), 10);
+      expect(p.gainPour(700), 10);
+      expect(p.gainPour(6000, activiteId: 'restaurant'), 25);
+      // Palier bière atteint (5) : 40 F par bière ; le restaurant reste à 10 F.
+      final apres = deuxParts(produitsResto: 4, produitsBiere: 6);
+      expect(apres.gainPour(700, activiteId: 'bieres'), 40);
+      expect(apres.gainPour(700, activiteId: 'restaurant'), 10);
+    });
+
+    test('base sans la migration 091 : une seule part comme avant', () {
+      final p = PourboireSolde.depuisJson({'montant_par_produit_cfa': 15, 'produits_jour': 3});
+      expect(p.separe, isFalse);
+      expect(p.gainPour(700, activiteId: 'bieres'), 15);
+      expect(p.restaurant.produitsJour, 3);
+    });
+
+    test('message quand le palier bière est atteint', () {
+      final a = AnnoncesPourboire.calculer(deuxParts(produitsResto: 4, produitsBiere: 6),
+          palierDejaAnnonce: false, niveauDejaAnnonce: 0);
+      expect(a.single.titre, 'Bravo, palier bière atteint !');
+      expect(a.single.texte, contains('40 FCFA'));
+      expect(
+          AnnoncesPourboire.calculer(deuxParts(produitsResto: 4, produitsBiere: 6),
+              palierDejaAnnonce: false, niveauDejaAnnonce: 0, palierBiereDejaAnnonce: true),
+          isEmpty);
+    });
+
+    test('gérant : réglages bière, catégories et gains du jour par part', () {
+      final e = PourboiresEquipe.depuisJson({
+        'montant_par_produit_cfa': 10,
+        'biere': {'montant_par_produit_cfa': 20, 'palier_produits': 5, 'montant_au_dela_cfa': 40},
+        'activites': [
+          {'id': 'b', 'nom': 'BIERES', 'icone': '🍸', 'part': 'biere'},
+          {'id': 'r', 'nom': 'RESTAURANT', 'part': 'restaurant'},
+        ],
+        'serveuses': [
+          {'id': '1', 'nom': 'A', 'jour_cfa': 205, 'jour_restaurant_cfa': 55, 'jour_biere_cfa': 150},
+          {'id': '2', 'nom': 'B', 'jour_cfa': 30, 'jour_restaurant_cfa': 10, 'jour_biere_cfa': 20},
+        ],
+      });
+      expect(e.separe, isTrue);
+      expect(e.biere!.montantParProduit, 20);
+      expect(e.biere!.aPalier, isTrue);
+      expect(e.restaurant.montantParProduit, 10);
+      expect(e.activites.first.biere, isTrue);
+      expect(e.activites.last.biere, isFalse);
+      expect(e.totalJourRestaurant, 65);
+      expect(e.totalJourBiere, 170);
+      expect(PourboiresEquipe.depuisJson({'montant_par_produit_cfa': 10}).separe, isFalse);
+    });
+  });
 }

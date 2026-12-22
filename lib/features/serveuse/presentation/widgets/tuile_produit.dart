@@ -130,7 +130,7 @@ class TuileProduit extends StatelessWidget {
                               alignment: Alignment.centerLeft,
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
-                                children: [prix, const SizedBox(width: 6), GainPourboire(prix: produit.prix)],
+                                children: [prix, const SizedBox(width: 6), GainPourboire(prix: produit.prix, activiteId: produit.activiteId)],
                               ),
                             ),
                           ),
@@ -148,7 +148,7 @@ class TuileProduit extends StatelessWidget {
                         alignment: Alignment.centerLeft,
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
-                          children: [prix, const SizedBox(width: 6), GainPourboire(prix: produit.prix)],
+                          children: [prix, const SizedBox(width: 6), GainPourboire(prix: produit.prix, activiteId: produit.activiteId)],
                         ),
                       ),
                       const SizedBox(height: 6),

@@ -85,12 +85,19 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
     await _afficherSuggestion(s);
   }
 
-  /// Pourboire que rapporteraient ces produits à la serveuse connectée.
-  int _gainPourboire(Iterable<int> prix) {
+  /// Pourboire que rapporteraient ces produits (prix et catégorie du menu,
+  /// pour la part restaurant ou bière) à la serveuse connectée.
+  int _gainPourboire(Iterable<(int, String?)> produits) {
     final solde = ref.read(pourboireProvider).valueOrNull;
     if (solde == null) return 0;
-    return prix.fold(0, (t, p) => t + solde.gainPour(p));
+    return produits.fold(0, (t, p) => t + solde.gainPour(p.$1, activiteId: p.$2));
   }
+
+  /// Catégorie du menu d'un produit du catalogue (null si inconnu).
+  String? _activiteDe(String produitId) => (ref.read(produitsProvider).valueOrNull ?? const <Produit>[])
+      .where((p) => p.id == produitId)
+      .firstOrNull
+      ?.activiteId;
 
   /// Affiche le popup de suggestion plein écran (1 fois par commande, anti-spam).
   Future<void> _afficherSuggestion(SuggestionProduit suggestion) async {
@@ -131,10 +138,11 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
     final resultat = await afficherPopupSuggestion(
       context,
       suggestion: suggestion,
-      gainPourboire: _gainPourboire([suggestion.prix]),
+      gainPourboire: _gainPourboire([(suggestion.prix, suggestion.activiteId)]),
       gainPourboireMenu: _gainPourboire([
-        suggestion.prix,
-        if (combo != null) for (final item in combo.items.skip(1)) item.prix,
+        (suggestion.prix, suggestion.activiteId),
+        if (combo != null)
+          for (final item in combo.items.skip(1)) (item.prix, _activiteDe(item.produitId)),
       ]),
       onAjouter: () {
         final p = produitDuCatalogue(suggestion.produitId);

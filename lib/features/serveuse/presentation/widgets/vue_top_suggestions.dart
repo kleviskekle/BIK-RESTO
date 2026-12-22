@@ -608,7 +608,7 @@ class _CarteArticle extends StatelessWidget {
                           Fcfa.formater(produit.prix),
                           style: TextStyle(color: pal.texte, fontSize: 13, fontWeight: FontWeight.w800),
                         ),
-                        GainPourboire(prix: produit.prix),
+                        GainPourboire(prix: produit.prix, produitId: produit.produitId),
                       ],
                     ),
                   ),

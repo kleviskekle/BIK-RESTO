@@ -52,7 +52,7 @@ class VuePourboire extends ConsumerWidget {
               ),
             ),
             data: (p) => p.transactions.isEmpty
-                ? _Vide(montantParProduit: p.montantParProduit)
+                ? _Vide(montantParProduit: p.actif ? p.restaurant.montantParProduit : 0)
                 : ListView.separated(
                     controller: controleur,
                     padding: const EdgeInsets.symmetric(vertical: 8),
@@ -111,44 +111,109 @@ class _EnTetePourboire extends StatelessWidget {
               ),
             ],
           ),
-          if (p.montantParProduit > 0 && p.aPalier) ...[
+          if (p.separe) ...[
             const SizedBox(height: 12),
-            _Palier(pourboire: p),
-          ],
-          if (p.montantParProduit > 0 && p.aPalierPrix) ...[
+            _LignePart(titre: 'Restaurant', icone: Icons.restaurant_rounded, unite: 'produit', part: p.restaurant),
+            const SizedBox(height: 10),
+            _LignePart(titre: 'Bière', icone: Icons.sports_bar_rounded, unite: 'bière', part: p.biere!),
             const SizedBox(height: 8),
             Text(
-              'Produits à partir de ${Fcfa.formater(p.seuilPrix)} : '
-              '${Fcfa.formater(p.montantProduitCher)} par produit.',
-              style: const TextStyle(color: Neon.ambre, fontSize: 12, fontWeight: FontWeight.w600),
+              "Les deux parts s'additionnent dans votre pourboire, crédité à l'encaissement.",
+              style: TextStyle(color: Neon.gris, fontSize: 11),
+            ),
+          ] else ...[
+            if (p.montantParProduit > 0 && p.aPalier) ...[
+              const SizedBox(height: 12),
+              _Palier(part: p.restaurant, unite: 'produit'),
+            ],
+            if (p.montantParProduit > 0 && p.aPalierPrix) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Produits à partir de ${Fcfa.formater(p.seuilPrix)} : '
+                '${Fcfa.formater(p.montantProduitCher)} par produit.',
+                style: const TextStyle(color: Neon.ambre, fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+            ],
+            const SizedBox(height: 8),
+            Text(
+              p.montantParProduit <= 0
+                  ? 'Le pourboire par produit est désactivé pour le moment.'
+                  : p.aPalier
+                      ? '${Fcfa.formater(p.montantParProduit)} par produit, puis '
+                          '${Fcfa.formater(p.montantAuDela)} au-delà de '
+                          "${p.palierProduits} produits dans la journée. Crédité à l'encaissement."
+                      : '${Fcfa.formater(p.montantParProduit)} par produit vendu, '
+                          "crédité à l'encaissement de la commande.",
+              style: TextStyle(color: Neon.gris, fontSize: 11),
             ),
           ],
-          const SizedBox(height: 8),
-          Text(
-            p.montantParProduit <= 0
-                ? 'Le pourboire par produit est désactivé pour le moment.'
-                : p.aPalier
-                    ? '${Fcfa.formater(p.montantParProduit)} par produit, puis '
-                        '${Fcfa.formater(p.montantAuDela)} au-delà de '
-                        "${p.palierProduits} produits dans la journée. Crédité à l'encaissement."
-                    : '${Fcfa.formater(p.montantParProduit)} par produit vendu, '
-                        "crédité à l'encaissement de la commande.",
-            style: TextStyle(color: Neon.gris, fontSize: 11),
-          ),
         ],
       ),
     );
   }
 }
 
-/// Barre de progression vers le palier du jour.
-class _Palier extends StatelessWidget {
-  const _Palier({required this.pourboire});
-  final PourboireSolde pourboire;
+/// Une part du pourboire (restaurant ou bière) : gagné aujourd'hui, règle et
+/// progression vers son palier du jour.
+class _LignePart extends StatelessWidget {
+  const _LignePart({required this.titre, required this.icone, required this.unite, required this.part});
+  final String titre;
+  final IconData icone;
+  final String unite;
+  final PartPourboire part;
 
   @override
   Widget build(BuildContext context) {
-    final p = pourboire;
+    final p = part;
+    final regle = !p.actif
+        ? 'Pas de pourboire sur cette part pour le moment.'
+        : [
+            '${Fcfa.formater(p.montantParProduit)} par $unite',
+            if (p.aPalier) 'puis ${Fcfa.formater(p.montantAuDela)} après ${p.palierProduits}',
+            if (p.aPalierPrix) '${Fcfa.formater(p.montantProduitCher)} dès ${Fcfa.formater(p.seuilPrix)}',
+          ].join(' · ');
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Neon.ambre.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icone, size: 16, color: Neon.ambre),
+              const SizedBox(width: 6),
+              Text(titre, style: TextStyle(color: Neon.texte, fontSize: 13, fontWeight: FontWeight.w700)),
+              const Spacer(),
+              Text(
+                "+${Fcfa.formater(p.jourFcfa)} aujourd'hui",
+                style: const TextStyle(color: Neon.ambre, fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(regle, style: TextStyle(color: Neon.gris, fontSize: 11)),
+          if (p.actif && p.aPalier) ...[
+            const SizedBox(height: 8),
+            _Palier(part: p, unite: unite),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Barre de progression vers le palier du jour d'une part.
+class _Palier extends StatelessWidget {
+  const _Palier({required this.part, required this.unite});
+  final PartPourboire part;
+  final String unite;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = part;
     final atteint = p.palierAtteint;
     final n = p.restantAvantPalier;
     return Column(
@@ -177,9 +242,9 @@ class _Palier extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           atteint
-              ? 'Palier atteint : ${Fcfa.formater(p.montantAuDela)} par produit pour le reste de la journée'
-              : 'Plus que $n produit${n > 1 ? 's' : ''} pour passer à '
-                  '${Fcfa.formater(p.montantAuDela)} par produit',
+              ? 'Palier atteint : ${Fcfa.formater(p.montantAuDela)} par $unite pour le reste de la journée'
+              : 'Plus que $n $unite${n > 1 ? 's' : ''} pour passer à '
+                  '${Fcfa.formater(p.montantAuDela)} par $unite',
           style: TextStyle(
             color: atteint ? Neon.emeraude : Neon.texte,
             fontSize: 12,
@@ -259,7 +324,14 @@ class _Ligne extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
-                Text(_dateFormat.format(t.creeLe), style: TextStyle(color: Neon.gris, fontSize: 11)),
+                Text(
+                  [
+                    _dateFormat.format(t.creeLe),
+                    if (t.aDeuxParts)
+                      'restaurant ${Fcfa.formater(t.montantRestaurantFcfa)} · bière ${Fcfa.formater(t.montantBiereFcfa)}',
+                  ].join(' · '),
+                  style: TextStyle(color: Neon.gris, fontSize: 11),
+                ),
               ],
             ),
           ),
