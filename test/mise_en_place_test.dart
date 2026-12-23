@@ -173,6 +173,8 @@ void main() {
     expect(e.demandeAction, isTrue);
     expect(quantiteDe('Shawarma', 1), '1 shawarma');
     expect(quantiteDe('Shawarma', 3), '3 shawarmas');
+    expect(texteDecompte(LotMiseEnPlace.depuisJson(_lot(quantite: 3, report: 1, vendus: 2, restants: 2))), '2 vendus sur 4 du lot');
+    expect(texteDecompte(LotMiseEnPlace.depuisJson(_lot(quantite: 1, report: 1, vendus: 0, restants: 2))), '0 vendu sur 2 du lot');
 
     final retrait = _etat(_prep(raison: 'a_retirer', proposition: null, aRetirer: 2, restants: 2, lot: _lot(age: 95)));
     expect(retrait.preparations.single.titreAction, '2 shawarmas à retirer');
@@ -213,7 +215,7 @@ void main() {
     expect(sons.enBoucle, isEmpty);
     expect(find.text('Écran des commandes'), findsOneWidget);
     expect(find.text('Shawarma : 5 prêts à toaster'), findsOneWidget);
-    expect(find.textContaining('0 vendu sur 5'), findsOneWidget);
+    expect(find.text('0 vendu sur 5 du lot'), findsOneWidget);
   });
 
   testWidgets('cuisine : shawarmas trop anciens à retirer', (tester) async {

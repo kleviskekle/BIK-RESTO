@@ -326,6 +326,10 @@ class BandeauCuisine extends StatelessWidget {
   }
 }
 
+/// « 0 vendu sur 4 du lot », « 3 vendus sur 4 du lot ».
+String texteDecompte(LotMiseEnPlace lot) =>
+    '${lot.vendus} vendu${lot.vendus > 1 ? 's' : ''} sur ${lot.total} du lot';
+
 // ═════════════════════════════════════════════════════════════════════════════
 // Bandeau sur l'écran de travail : « Shawarma : 3 prêts à toaster ».
 // Un appui ouvre les actions (lancer un lot maintenant, corriger, retirer).
@@ -352,9 +356,10 @@ class BandeauMiseEnPlace extends ConsumerWidget {
         : p.restants > 0
             ? '${p.nom} : ${p.restants} prêt${p.restants > 1 ? 's' : ''} à toaster'
             : '${p.nom} : aucun d’avance';
+    // Décompte du lot validé par la cuisine : « 1 vendu sur 4 du lot ».
+    final decompte = lot == null ? null : texteDecompte(lot);
     final details = <String>[
-      if (lot != null && lot.lanceLe != null) 'lot de ${_heure.format(lot.lanceLe!)}',
-      if (lot != null) '${lot.vendus} vendu${lot.vendus > 1 ? 's' : ''} sur ${lot.total}',
+      if (lot != null && lot.lanceLe != null) 'lancé à ${_heure.format(lot.lanceLe!)}',
       if (lot == null || p.restants == 0) p.raison.explication,
     ];
 
@@ -386,7 +391,11 @@ class BandeauMiseEnPlace extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(titre, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
-                    Text(details.join(' · '), style: theme.textTheme.bodyMedium),
+                    if (decompte != null)
+                      Text(decompte,
+                          key: const ValueKey('mep-decompte'),
+                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: couleur == theme.colorScheme.outline ? null : couleur)),
+                    if (details.isNotEmpty) Text(details.join(' · '), style: theme.textTheme.bodyMedium),
                     if (lot != null && lot.total > 0)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),

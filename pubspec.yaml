@@ -1,7 +1,7 @@
 name: resto_manager
 description: Gestion multi-restaurants et multi-activités (FCFA) — Serveuses, Cuisine (KDS), Manager, Admin.
 publish_to: 'none'
-version: 1.0.6+7
+version: 1.0.7+8
 
 environment:
   sdk: '>=3.6.0 <4.0.0'
