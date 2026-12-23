@@ -10,7 +10,11 @@ import 'package:resto_manager/features/auth/domain/entities/role_employe.dart';
 import 'package:resto_manager/features/auth/presentation/controllers/session_controller.dart';
 import 'package:resto_manager/features/cuisine/domain/entities/commande_cuisine.dart';
 import 'package:resto_manager/features/cuisine/domain/repositories/cuisine_repository.dart';
+import 'package:resto_manager/features/cuisine/presentation/controllers/kds_providers.dart';
 import 'package:resto_manager/features/cuisine/presentation/pages/kds_page.dart';
+import 'package:resto_manager/features/mise_en_place/data/mise_en_place_repository.dart';
+import 'package:resto_manager/features/mise_en_place/domain/mise_en_place.dart';
+import 'package:resto_manager/features/mise_en_place/presentation/mise_en_place_providers.dart';
 import 'package:resto_manager/features/cuisine/presentation/widgets/synthese_grill.dart';
 import 'package:resto_manager/shared/domain/statut_commande.dart';
 import 'package:resto_manager/shared/domain/type_commande.dart';
@@ -154,7 +158,40 @@ class _Sons implements AlertesSonores {
   Future<void> demanderPermissionNotifications() async {}
 }
 
-Future<void> _afficher(WidgetTester tester, Size taille, RoleEmploye role, _Repo repo, [_Sons? sons]) async {
+/// Mise en place factice : un lot de 4 shawarmas à lancer.
+class _Mep implements MiseEnPlaceRepository {
+  _Mep(this.courant);
+  EtatMiseEnPlace courant;
+  int lances = 0;
+
+  @override
+  Future<EtatMiseEnPlace> etat({String? restaurantId}) async => courant;
+
+  @override
+  Future<EtatMiseEnPlace> lancer(String preparationId, int quantite, {String? restaurantId}) async {
+    lances++;
+    return courant = EtatMiseEnPlace.depuisJson({'preparations': [_prepMep('en_cours', restants: quantite)]});
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Map<String, dynamic> _prepMep(String raison, {int restants = 0}) => {
+      'id': 'p1',
+      'nom': 'Shawarma',
+      'produits': ['SHAWARMA'],
+      'lot': restants == 0
+          ? null
+          : {'id': 'l1', 'quantite': restants, 'report': 0, 'retires': 0, 'vendus': 0, 'restants': restants, 'age_min': 0},
+      'restants': restants,
+      'a_retirer': 0,
+      'proposition': raison == 'a_lancer' ? {'quantite': 4, 'cible': 4} : null,
+      'raison': raison,
+      'prevision': {'attendus': 4, 'habituel': 4, 'rythme': 1},
+    };
+
+Future<void> _afficher(WidgetTester tester, Size taille, RoleEmploye role, _Repo repo, [_Sons? sons, _Mep? mep]) async {
   tester.view.physicalSize = taille;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -166,6 +203,7 @@ Future<void> _afficher(WidgetTester tester, Size taille, RoleEmploye role, _Repo
       cuisineRepositoryProvider.overrideWithValue(repo),
       alertesSonoresProvider.overrideWithValue(sons ?? _Sons()),
       sharedPreferencesProvider.overrideWithValue(preferences),
+      if (mep != null) miseEnPlaceRepositoryProvider.overrideWithValue(mep),
     ],
     child: MaterialApp(theme: AppTheme.clair(), home: const KdsPage()),
   ));
@@ -446,5 +484,36 @@ void main() {
     await _afficher(
         tester, const Size(360, 740), RoleEmploye.brochettier, _Repo(PosteCuisine.grill, _commandesGrill));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('mise en place : une nouvelle commande passe devant, puis le plein écran shawarma revient', (tester) async {
+    final repo = _Repo(PosteCuisine.cuisine, []);
+    final sons = _Sons();
+    final mep = _Mep(EtatMiseEnPlace.depuisJson({'preparations': [_prepMep('a_lancer')]}));
+    await _afficher(tester, const Size(1280, 800), RoleEmploye.cuisine, repo, sons, mep);
+    expect(find.text('DÉMARREZ'), findsOneWidget);
+
+    // Une commande arrive pendant que le lot attend : l'accusé de réception passe devant.
+    repo.commandes.add(_c('n9', 40, [_l('z', 'Shawarma', 1)]));
+    final conteneur = ProviderScope.containerOf(tester.element(find.byType(KdsPage)));
+    await conteneur.read(kdsProvider.notifier).rafraichir();
+    await tester.pumpAndSettle();
+    expect(find.text('Nouvelle commande'), findsOneWidget);
+    expect(find.text('DÉMARREZ'), findsNothing);
+
+    // Commande acceptée : le plein écran shawarma revient, car le lot n'est ni lancé ni reporté.
+    await tester.tap(find.text('Accepter la commande'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('Nouvelle commande'), findsNothing);
+    expect(find.text('DÉMARREZ'), findsOneWidget);
+    expect(sons.enBoucle, isNotEmpty); // il sonne de nouveau
+
+    // « C'est parti » : l'écran se ferme et laisse les commandes.
+    await tester.tap(find.byKey(const ValueKey('mep-confirmer')));
+    await tester.pumpAndSettle();
+    expect(mep.lances, 1);
+    expect(find.text('DÉMARREZ'), findsNothing);
+    expect(find.text('En cours (1)'), findsOneWidget);
   });
 }
