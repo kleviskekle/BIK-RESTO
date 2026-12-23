@@ -64,6 +64,50 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
   /// Défis réussis dont la fenêtre de victoire est déjà ouverte ou montrée.
   final _victoiresMontrees = <String>{};
 
+  /// Page des défis ouverte à l'entrée dans l'application : une fois par
+  /// ouverture (ou connexion), et de nouveau au retour après 15 min ailleurs.
+  static final _cheminMontre = <String>{};
+  static const _absenceAvantRappel = Duration(minutes: 15);
+  bool _cheminOuvert = false;
+  DateTime? _quitteLe;
+  late final AppLifecycleListener _cycleVie = AppLifecycleListener(
+    onHide: () => _quitteLe = DateTime.now(),
+    onShow: () {
+      final quitte = _quitteLe;
+      _quitteLe = null;
+      if (quitte == null || DateTime.now().difference(quitte) < _absenceAvantRappel) return;
+      _cheminMontre.clear();
+      ref.read(mesDefisProvider.notifier).rafraichir();
+    },
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _cycleVie; // écoute le passage en arrière-plan
+  }
+
+  @override
+  void dispose() {
+    _cycleVie.dispose();
+    _cheminMontre.clear(); // prochaine connexion : la page se rouvre
+    super.dispose();
+  }
+
+  /// Ouvre la page des défis à l'entrée de la serveuse, avant les victoires.
+  Future<void> _ouvrirCheminALEntree(MesDefis defis, String employeId) async {
+    if (_cheminOuvert || _cheminMontre.contains(employeId)) return;
+    if (!defis.aMontrer(ref.read(maintenantDefisProvider))) return;
+    if (commandesARecuperer(ref.read(mesCommandesProvider).valueOrNull ?? const []).isNotEmpty) return;
+    _cheminMontre.add(employeId);
+    _cheminOuvert = true;
+    try {
+      await ouvrirCheminDefis(context, onAjouter: _ajouterProduitDefi);
+    } finally {
+      _cheminOuvert = false;
+    }
+  }
+
   /// Menu Top : une seule proposition par commande, au moment où la serveuse
   /// valide (le client a fini de commander). Si le moteur ne répond pas vite,
   /// la validation continue sans popup.
@@ -336,7 +380,7 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
       afficherBandeau(
         context,
         icone: Icons.local_fire_department,
-        couleur: const Color(0xFFB45309),
+        couleur: CouleursDefis.enCoursFonce,
         message: enPreparation.length == 1
             ? '${enPreparation.single.libelleNumero} en préparation'
             : '${enPreparation.length} commandes en préparation',
@@ -350,7 +394,12 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
   void _suivreDefis(MesDefis? defis) {
     final s = ref.read(sessionControllerProvider).valueOrNull;
     if (defis == null || !defis.eligible || s is! EmployeConnecte) return;
-    _montrerVictoires(defis.aCollecter);
+    final employeId = s.employe.id;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _ouvrirCheminALEntree(defis, employeId);
+      _montrerVictoires(defis.aCollecter);
+    });
     ref
         .read(annoncesDefisProvider)
         .aAfficher(defis, employeId: s.employe.id, maintenant: ref.read(maintenantDefisProvider))
@@ -386,6 +435,7 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
     }
     ref.read(panierProvider.notifier).ajouter(p);
     setState(() => _onglet = 0);
+    messager.hideCurrentSnackBar();
     messager.showSnackBar(SnackBar(
       duration: const Duration(seconds: 2),
       content: Text('${p.nom} ajouté à la commande'),
@@ -399,7 +449,7 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       behavior: SnackBarBehavior.floating,
       duration: const Duration(seconds: 6),
-      backgroundColor: a.type == TypeAnnonceDefi.pris ? const Color(0xFF475569) : const Color(0xFFB45309),
+      backgroundColor: a.type == TypeAnnonceDefi.pris ? const Color(0xFF475569) : CouleursDefis.enCoursFonce,
       action: SnackBarAction(
         label: 'Voir',
         textColor: Colors.white,

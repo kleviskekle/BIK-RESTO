@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/errors/failures.dart';
 import '../domain/defi.dart';
 import 'annonces_defis.dart';
+import 'chemin_defis.dart' show CouleursDefis;
 import 'defis_providers.dart';
 
 const _messageBase = 'Les défis seront disponibles après la mise à jour de la base (migration 091).';
@@ -115,7 +116,7 @@ class _CarteDefi extends ConsumerWidget {
         : maintenant.isBefore(d.debut)
             ? ('À venir', couleurs.outline)
             : maintenant.isBefore(d.fin)
-                ? ('En cours', const Color(0xFFE0A100))
+                ? ('En cours', CouleursDefis.enCoursFonce)
                 : ('Terminé', couleurs.outline);
     final cible = defi.utilisateurId == null
         ? 'Toutes les serveuses'
@@ -200,7 +201,7 @@ class _CarteDefi extends ConsumerWidget {
                         child: LinearProgressIndicator(
                           value: d.quantite == 0 ? 0 : (s.vendus / d.quantite).clamp(0, 1).toDouble(),
                           minHeight: 10,
-                          color: s.gagne ? const Color(0xFF58CC02) : const Color(0xFFFFC800),
+                          color: s.gagne ? CouleursDefis.reussi : CouleursDefis.enCours,
                           backgroundColor: couleurs.surfaceContainerHighest,
                         ),
                       ),
@@ -218,7 +219,7 @@ class _CarteDefi extends ConsumerWidget {
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: s.bonusCfa > 0 && !s.gagne ? 12 : null,
-                          color: s.gagne || s.bonusCfa > 0 ? const Color(0xFF46A302) : couleurs.onSurface,
+                          color: s.gagne || s.bonusCfa > 0 ? CouleursDefis.reussiFonce : couleurs.onSurface,
                         ),
                       ),
                     ),

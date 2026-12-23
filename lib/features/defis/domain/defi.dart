@@ -322,6 +322,13 @@ class MesDefis extends Equatable {
       .where((d) => const {EtatDefi.enCours, EtatDefi.aVenir}.contains(d.etat(maintenant)))
       .fold(0, (t, d) => t + d.tousPaliers.where((p) => !p.gagne).fold(0, (s, p) => s + p.bonusCfa));
 
+  /// Vaut la peine d'ouvrir la page des défis : un défi en cours ou à venir,
+  /// ou un gain pas encore collecté.
+  bool aMontrer(DateTime maintenant) =>
+      eligible &&
+      (aCollecter.isNotEmpty ||
+          chemin.any((d) => const {EtatDefi.enCours, EtatDefi.aVenir}.contains(d.etat(maintenant))));
+
   /// Gains pas encore « collectés » (palier ou objectif).
   List<Defi> get aCollecter => [for (final d in defis) if (d.aCollecterCfa > 0) d];
 
