@@ -152,6 +152,11 @@ abstract final class SuggestionModels {
             tauxConversionPercent: _fcfa(m['taux_conversion_percent']),
             genre: genre(m['genre']),
             titre: m['titre'] as String?,
+            mode: switch (m['mode']) {
+              'sur_place' => ModeMenu.surPlace,
+              'emporter' => ModeMenu.emporter,
+              _ => null,
+            },
           );
         }(),
     ].where((m) => m.items.isNotEmpty).toList();

@@ -29,6 +29,16 @@ class ArticleVisuel extends Equatable {
 /// Genre de mélange proposé par le moteur (migration 093).
 enum GenreMenu { duo, biere, boisson, dessert, trio }
 
+/// Façon dont le menu se vend, d'après les ventes réelles (migration 093) :
+/// pas de bière dans un menu à emporter.
+enum ModeMenu {
+  surPlace('Sur place'),
+  emporter('À emporter');
+
+  const ModeMenu(this.libelle);
+  final String libelle;
+}
+
 /// Menu du moment calculé par le moteur (RPC menus_du_moment) : un plat
 /// très vendu + ce qui l'accompagne le mieux (accompagnement, bière, boisson,
 /// glace, ou menu complet), stock et marge vérifiés. Vendu au prix normal,
@@ -43,6 +53,7 @@ class MenuDuMoment extends Equatable {
     this.tauxConversionPercent = 0,
     this.genre,
     this.titre,
+    this.mode,
   });
 
   final ArticleVisuel plat;
@@ -57,6 +68,9 @@ class MenuDuMoment extends Equatable {
 
   /// Titre du mélange (« Plat + bière »...) donné par le serveur.
   final String? titre;
+
+  /// Sur place ou à emporter (absent avant la migration 093).
+  final ModeMenu? mode;
 
   List<ArticleVisuel> get tous => [plat, ...items];
 
@@ -73,5 +87,5 @@ class MenuDuMoment extends Equatable {
 
   @override
   List<Object?> get props =>
-      [plat, items, repasComplet, prixMenu, commissionFcfa, tauxConversionPercent, genre, titre];
+      [plat, items, repasComplet, prixMenu, commissionFcfa, tauxConversionPercent, genre, titre, mode];
 }

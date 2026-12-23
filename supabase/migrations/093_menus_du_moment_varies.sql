@@ -4,22 +4,30 @@
 -- (moteur des popups, réglé en 087 pour ne jamais mélanger plats et boissons).
 -- Résultat : 2 menus à l'écran le 23 déc. au matin.
 --
--- Maintenant, pour les 8 plats les plus vendus (30 jours), le moteur prépare :
+-- Maintenant, chaque menu a un mode, sur place ou à emporter, tiré des ventes
+-- réelles (60 jours) :
+--   - un plat n'entre dans les menus d'un mode que s'il y fait ≥ 35 % de ses
+--     ventes (le shawarma, emporté à 84 %, n'a que des menus à emporter) ;
+--   - un ajout doit s'y vendre aussi (≥ 20 %, ≥ 40 % pour une boisson) ;
+--   - jamais de bière dans un menu à emporter.
+-- Pour les 5 plats les plus vendus de chaque mode, le moteur prépare :
 --   - Duo gagnant      plat + accompagnement (déjà vendus ensemble ≥ 3 fois)
---   - Plat + bière     bière la plus prise avec ce plat
+--   - Plat + bière     sur place
 --   - Plat + boisson   boisson fraîche / cocktail
---   - Plat + glace     glace en stock
---   - Menu complet     plat + accompagnement + boisson, ou plat + boisson + glace
--- « Pris avec ce plat » = même commande, ou même serveuse sur place à moins de
--- 20 minutes (ici plats et boissons partent souvent sur deux commandes).
+--   - Plat + glace
+--   - Menu complet     plat + accompagnement + boisson ou glace,
+--                      sinon plat + boisson + glace
+-- « Pris avec ce plat » : sur place = même commande, ou même serveuse à moins
+-- de 20 minutes (plats et boissons partent souvent sur deux commandes) ;
+-- à emporter = même commande.
 -- Parmi les 3 meilleurs choix de chaque mélange, la sélection tourne chaque
--- jour et à chaque moment de la journée. Les cartes alternent plats et
+-- jour et à chaque moment de la journée. Les cartes alternent plats, modes et
 -- mélanges. Stock (≥ 2) et articles en vente vérifiés comme avant.
 --
 -- Commission affichée = calcul du combiné dans enregistrer_suggestions_commande
 -- (combo_commission_percent + boosts, plafonné par la marge).
--- Format JSON inchangé (anciennes APK compatibles) + champs genre, titre,
--- achetes_ensemble, activite_id des articles.
+-- Format JSON inchangé (anciennes APK compatibles) + champs genre, mode,
+-- titre, achetes_ensemble, activite_id des articles.
 -- Aucune table modifiée. Le manager voit aussi les menus (il n'appelle plus
 -- suggestion_produits, qui ne répond pas au manager depuis 087).
 
@@ -66,43 +74,67 @@ begin
     from carte c
   ),
   lignes as (
-    select c.id cid, c.cree_par_id u, c.type_commande t, c.created_at h, lc.produit_id pid, lc.quantite q
+    select c.id cid, c.cree_par_id u,
+           case when c.type_commande = 'sur_place' then 'sur_place' else 'emporter' end mode,
+           c.created_at h, lc.produit_id pid, lc.quantite q
     from public.lignes_commande lc
     join public.commandes c on c.id = lc.commande_id
     where c.restaurant_id = v.restaurant_id and c.statut <> 'annulee'
       and c.created_at >= now() - interval '60 days'
   ),
+  -- Comment chaque article se vend : sur place ou à emporter (60 jours).
   ventes as (
-    select pid, sum(q) filter (where h >= now() - interval '30 days') q30, sum(q) q60
+    select pid,
+           sum(q) filter (where h >= now() - interval '30 days') q30,
+           sum(q) tot,
+           coalesce(sum(q) filter (where mode = 'sur_place'), 0) q_sp,
+           coalesce(sum(q) filter (where mode = 'emporter'), 0) q_emp
     from lignes group by pid
   ),
-  plats as (
-    select c.*, coalesce(ve.q30, 0) q30, public.sugg_plat_complet(c.nom) complet
-    from carte2 c join ventes ve on ve.pid = c.id
-    where c.famille = 'plat' and coalesce(ve.q30, 0) >= 3
-    order by ve.q30 desc, c.prix desc
-    limit 8
+  modes(mode) as (values ('sur_place'), ('emporter')),
+  -- Un article va dans un menu d'un mode s'il s'y vend vraiment : ≥ 5 unités
+  -- et ≥ 20 % de ses ventes (≥ 40 % pour une boisson). Voir aussi cand.
+  compat as (
+    select ve.pid, m.mode,
+           case m.mode when 'sur_place' then ve.q_sp else ve.q_emp end q_mode,
+           case m.mode when 'sur_place' then ve.q_sp else ve.q_emp end::numeric / greatest(ve.tot, 1) part
+    from ventes ve cross join modes m
   ),
-  -- Ensemble acheté : même commande, ou même serveuse sur place à moins de
-  -- 20 minutes (ici plats et boissons partent souvent sur deux commandes).
+  -- Plats : les 5 plus vendus de chaque mode, s'ils y font ≥ 35 % de leurs
+  -- ventes (le shawarma, surtout emporté, n'a que des menus à emporter).
+  plats as (
+    select * from (
+      select c.*, co.mode, co.q_mode, ve.q30, public.sugg_plat_complet(c.nom) complet,
+             row_number() over (partition by co.mode order by co.q_mode desc, c.prix desc) - 1 idx
+      from carte2 c
+      join ventes ve on ve.pid = c.id
+      join compat co on co.pid = c.id
+      where c.famille = 'plat' and coalesce(ve.q30, 0) >= 3
+        and co.q_mode >= 5 and co.part >= 0.35
+    ) x where idx < 5
+  ),
+  -- Achetés ensemble. Sur place : même commande, ou même serveuse à moins
+  -- de 20 minutes (plats et boissons partent souvent sur deux commandes).
+  -- À emporter : même commande.
   paires as (
-    select x.pid plat_id, y.pid autre_id,
+    select x.mode, x.pid plat_id, y.pid autre_id,
            count(distinct x.cid) filter (where x.cid = y.cid) n_meme,
            count(distinct x.cid) n
     from lignes x
-    join lignes y on y.pid <> x.pid
+    join lignes y on y.pid <> x.pid and y.mode = x.mode
      and (y.cid = x.cid
-          or (x.t = 'sur_place' and y.t = 'sur_place' and y.u = x.u
+          or (x.mode = 'sur_place' and y.u = x.u
               and y.h between x.h - interval '20 minutes' and x.h + interval '20 minutes'))
     where x.pid in (select id from plats)
-    group by 1, 2
+    group by 1, 2, 3
   ),
-  -- Pour chaque plat et chaque type d'ajout : candidats classés par ventes
-  -- communes puis ventes seules ; on en garde 3 et on tourne entre eux.
+  -- Pour chaque plat, mode et type d'ajout : candidats compatibles avec le
+  -- mode, classés par ventes communes puis ventes dans ce mode ; on en garde
+  -- 3 et on tourne entre eux.
   cand as (
-    select pl.id plat_id, k.genre, c.id autre_id,
-           row_number() over (partition by pl.id, k.genre
-                              order by coalesce(pa.n, 0) desc, coalesce(ve.q30, 0) desc, c.prix desc) rang,
+    select pl.id plat_id, pl.mode, k.genre, c.id autre_id,
+           row_number() over (partition by pl.id, pl.mode, k.genre
+                              order by coalesce(pa.n, 0) desc, co.q_mode desc, c.prix desc) rang,
            coalesce(pa.n, 0) n, coalesce(pa.n_meme, 0) n_meme
     from plats pl
     cross join lateral (values ('accomp'), ('biere'), ('fraiche'), ('dessert')) k(genre)
@@ -111,75 +143,74 @@ begin
                        when 'biere'   then c.est_biere
                        when 'fraiche' then c.famille = 'boisson' and not c.est_biere
                        else c.famille = 'dessert' end
-    left join paires pa on pa.plat_id = pl.id and pa.autre_id = c.id
-    left join ventes ve on ve.pid = c.id
-    where coalesce(ve.q30, 0) > 0 or coalesce(pa.n, 0) > 0
+    join compat co on co.pid = c.id and co.mode = pl.mode and co.q_mode >= 5
+                  and co.part >= case when c.famille = 'boisson' then 0.40 else 0.20 end
+                  -- La bière se boit sur place : jamais dans un menu à emporter.
+                  and not (c.est_biere and pl.mode = 'emporter')
+    left join paires pa on pa.mode = pl.mode and pa.plat_id = pl.id and pa.autre_id = c.id
   ),
   choix as (
-    select c.plat_id, c.genre, c.autre_id, c.n, c.n_meme
+    select c.plat_id, c.mode, c.genre, c.autre_id, c.n, c.n_meme
     from cand c
-    where c.rang = 1 + (abs(hashtext(v_graine || c.plat_id::text || c.genre))
+    where c.rang = 1 + (abs(hashtext(v_graine || c.plat_id::text || c.mode || c.genre))
                         % least(3, (select count(*) from cand c2
-                                    where c2.plat_id = c.plat_id and c2.genre = c.genre)))
+                                    where c2.plat_id = c.plat_id and c2.mode = c.mode
+                                      and c2.genre = c.genre)))
   ),
   menus as (
     -- Duo plat + accompagnement : seulement s'il se vend déjà ensemble.
-    select pl.id plat_id, 'duo'::text genre, array[ch.autre_id] items, ch.n support
-    from plats pl join choix ch on ch.plat_id = pl.id and ch.genre = 'accomp' and ch.n_meme >= 3
+    select pl.id plat_id, pl.mode, 'duo'::text genre, array[ch.autre_id] items, ch.n support
+    from plats pl join choix ch on ch.plat_id = pl.id and ch.mode = pl.mode
+                               and ch.genre = 'accomp' and ch.n_meme >= 3
     union all
-    select pl.id, 'biere', array[ch.autre_id], ch.n
-    from plats pl join choix ch on ch.plat_id = pl.id and ch.genre = 'biere'
+    select pl.id, pl.mode, case ch.genre when 'biere' then 'biere'
+                                         when 'fraiche' then 'boisson' else 'dessert' end,
+           array[ch.autre_id], ch.n
+    from plats pl join choix ch on ch.plat_id = pl.id and ch.mode = pl.mode
+                               and ch.genre in ('biere', 'fraiche', 'dessert')
     union all
-    select pl.id, 'boisson', array[ch.autre_id], ch.n
-    from plats pl join choix ch on ch.plat_id = pl.id and ch.genre = 'fraiche'
-    union all
-    select pl.id, 'dessert', array[ch.autre_id], ch.n
-    from plats pl join choix ch on ch.plat_id = pl.id and ch.genre = 'dessert'
-    union all
-    -- Menu complet : plat + accompagnement + boisson quand le duo se vend
-    -- déjà ensemble, sinon plat + boisson + glace.
-    select pl.id, 'trio',
+    -- Menu complet : plat + accompagnement + boisson (ou glace) quand le duo
+    -- se vend déjà ensemble, sinon plat + boisson + glace.
+    select pl.id, pl.mode, 'trio',
            case when a.autre_id is not null and a.n_meme >= 3
-                then array[a.autre_id, case when (abs(hashtext(v_graine || pl.id::text)) % 2) = 0
-                                            then coalesce(b.autre_id, f.autre_id)
-                                            else coalesce(f.autre_id, b.autre_id) end]
+                then array[a.autre_id,
+                           case when (abs(hashtext(v_graine || pl.id::text || pl.mode)) % 2) = 0
+                                then coalesce(b.autre_id, f.autre_id, d.autre_id)
+                                else coalesce(f.autre_id, b.autre_id, d.autre_id) end]
                 else array[coalesce(f.autre_id, b.autre_id), d.autre_id] end,
            0
     from plats pl
-    left join choix a on a.plat_id = pl.id and a.genre = 'accomp'
-    left join choix b on b.plat_id = pl.id and b.genre = 'biere'
-    left join choix f on f.plat_id = pl.id and f.genre = 'fraiche'
-    left join choix d on d.plat_id = pl.id and d.genre = 'dessert'
+    left join choix a on a.plat_id = pl.id and a.mode = pl.mode and a.genre = 'accomp'
+    left join choix b on b.plat_id = pl.id and b.mode = pl.mode and b.genre = 'biere'
+    left join choix f on f.plat_id = pl.id and f.mode = pl.mode and f.genre = 'fraiche'
+    left join choix d on d.plat_id = pl.id and d.mode = pl.mode and d.genre = 'dessert'
   ),
   menus_ok as (
-    select m.*, pl.q30 plat_q30,
+    select m.*, pl.idx ordre_plat,
            (select array_agg(i order by i) from unnest(m.items) i) cle
-    from menus m join plats pl on pl.id = m.plat_id
+    from menus m join plats pl on pl.id = m.plat_id and pl.mode = m.mode
     where array_position(m.items, null) is null and cardinality(m.items) >= 1
   ),
   uniques as (
-    select distinct on (plat_id, cle) * from menus_ok order by plat_id, cle, genre
+    select distinct on (plat_id, mode, cle) * from menus_ok order by plat_id, mode, cle, genre
   ),
-  -- On alterne plats et genres : les premières cartes montrent déjà des
-  -- plats différents avec des mélanges différents.
-  rangs_plats as (
-    select id, row_number() over (order by q30 desc, prix desc) - 1 idx from plats
-  ),
+  -- On alterne plats, modes et mélanges : les premières cartes montrent déjà
+  -- des plats différents, sur place et à emporter, avec des mélanges différents.
   classes as (
     select u.*,
-           row_number() over (partition by u.plat_id
+           row_number() over (partition by u.plat_id, u.mode
                               order by (case u.genre when 'biere' then 0 when 'duo' then 1 when 'trio' then 2
-                                                     when 'boisson' then 3 else 4 end + 5 - (rp.idx % 5)) % 5) tour,
-           rp.idx ordre_plat
-    from uniques u join rangs_plats rp on rp.id = u.plat_id
+                                                     when 'boisson' then 3 else 4 end
+                                        + 5 - (u.ordre_plat % 5)) % 5) tour
+    from uniques u
   ),
   limites as (
     select * from classes
-    order by tour, ordre_plat
+    order by tour, ordre_plat, mode desc
     limit v_lim
   ),
   detail as (
-    select l.plat_id, l.genre, l.tour, l.ordre_plat, l.support,
+    select l.plat_id, l.mode, l.genre, l.tour, l.ordre_plat, l.support,
            jsonb_agg(jsonb_build_object(
              'produit_id', c.id::text, 'nom', c.nom, 'prix', c.prix, 'famille', c.famille,
              'activite_id', c.activite_id::text, 'activite_nom', c.activite_nom,
@@ -195,7 +226,7 @@ begin
     cross join lateral unnest(l.items) with ordinality o(pid, ord)
     join carte2 c on c.id = o.pid
     cross join lateral public.sugg_boost(v.restaurant_id, c.id) b
-    group by 1, 2, 3, 4, 5
+    group by 1, 2, 3, 4, 5, 6
   )
   select coalesce(jsonb_agg(jsonb_build_object(
            'plat', jsonb_build_object('produit_id', pl.id::text, 'nom', pl.nom, 'prix', pl.prix,
@@ -204,6 +235,7 @@ begin
            'items', d.items,
            'type', case when d.n >= 2 then 'repas_complet' else 'duo' end,
            'genre', d.genre,
+           'mode', d.mode,
            'titre', case d.genre
                       when 'duo'     then 'Duo gagnant'
                       when 'biere'   then 'Plat + bière'
@@ -218,9 +250,9 @@ begin
                floor(d.marge - prm.marge_min_cfa)::int)),
            'achetes_ensemble', d.support,
            'taux_conversion_percent', 0
-         ) order by d.tour, d.ordre_plat), '[]'::jsonb)
+         ) order by d.tour, d.ordre_plat, d.mode desc), '[]'::jsonb)
     into res
-  from detail d join plats pl on pl.id = d.plat_id;
+  from detail d join plats pl on pl.id = d.plat_id and pl.mode = d.mode;
 
   return res;
 end;

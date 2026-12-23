@@ -20,6 +20,7 @@ void main() {
           'items': [_article('b1', 'AWOOYO', 850, 'boisson', 'BIERES')],
           'type': 'duo',
           'genre': 'biere',
+          'mode': 'sur_place',
           'titre': 'Plat + bière',
           'prix_menu': 2350,
           'commission_cfa': 43,
@@ -32,6 +33,7 @@ void main() {
           ],
           'type': 'repas_complet',
           'genre': 'trio',
+          'mode': 'emporter',
           'titre': 'Menu complet',
           'prix_menu': 3100,
           'commission_cfa': 80,
@@ -39,6 +41,8 @@ void main() {
       ]);
       expect(menus, hasLength(2));
       expect(menus[0].genre, GenreMenu.biere);
+      expect(menus[0].mode, ModeMenu.surPlace);
+      expect(menus[1].mode, ModeMenu.emporter);
       expect(menus[0].libelle, 'Plat + bière');
       expect(menus[0].commissionFcfa, 43);
       expect(menus[0].contientActivite('BIERES'), isTrue);
@@ -61,6 +65,7 @@ void main() {
         },
       ]);
       expect(menus.single.genre, isNull);
+      expect(menus.single.mode, isNull);
       expect(menus.single.libelle, 'Duo gagnant');
       expect(menus.single.contientActivite('RESTAURANT'), isFalse);
     });

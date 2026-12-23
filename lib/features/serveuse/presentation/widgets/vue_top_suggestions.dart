@@ -137,7 +137,7 @@ class _VueTopSuggestionsState extends ConsumerState<VueTopSuggestions> {
                     ),
                     SliverToBoxAdapter(
                       child: SizedBox(
-                        height: 292,
+                        height: 312,
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -418,7 +418,9 @@ String _phraseMenu(MenuDuMoment m) {
       case GenreMenu.boisson:
         return 'Je vous mets un $ajout bien frais avec votre $plat ? Le tout à $prix.';
       case GenreMenu.dessert:
-        return 'Et pour finir, une petite $ajout après votre $plat ? Le tout à $prix.';
+        return m.mode == ModeMenu.emporter
+            ? 'Je vous ajoute une $ajout à emporter avec votre $plat ? Le tout à $prix.'
+            : 'Et pour finir, une petite $ajout après votre $plat ? Le tout à $prix.';
       case GenreMenu.duo:
       case GenreMenu.trio:
       case null:
@@ -464,6 +466,24 @@ class _CarteMenu extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: pal.texte, fontSize: 14, fontWeight: FontWeight.w800),
                     ),
+                    if (menu.mode != null) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(
+                            menu.mode == ModeMenu.emporter
+                                ? Icons.shopping_bag_outlined
+                                : Icons.restaurant_rounded,
+                            size: 14,
+                            color: pal.gris,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(menu.mode!.libelle,
+                              style: TextStyle(
+                                  color: pal.gris, fontSize: 12, fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 6),
                     Row(
                       children: [
@@ -513,7 +533,7 @@ class _CarteMenu extends StatelessWidget {
       context,
       pal: pal,
       visuel: VisuelMenu(menu: menu, hauteur: 170),
-      titre: menu.libelle,
+      titre: menu.mode == null ? menu.libelle : '${menu.libelle} · ${menu.mode!.libelle.toLowerCase()}',
       lignes: [
         for (final a in menu.tous) (AccrocheOrale.nomLisible(a.nom), Fcfa.formater(a.prix)),
       ],
