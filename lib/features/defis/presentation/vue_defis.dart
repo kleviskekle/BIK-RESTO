@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/errors/failures.dart';
 import '../domain/defi.dart';
 import 'annonces_defis.dart';
-import 'chemin_defis.dart' show CouleursDefis;
+import 'chemin_defis.dart' show CouleursDefis, TexteAvecPrix;
 import 'defis_providers.dart';
 
 const _messageBase = 'Les défis seront disponibles après la mise à jour de la base (migration 092).';
@@ -141,7 +141,7 @@ class _CarteDefi extends ConsumerWidget {
                       Text('${d.quantite} × ${d.nomProduits}',
                           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 2),
-                      Text(
+                      TexteAvecPrix(
                         '${heure(d.debut)}–${heure(d.fin)} · bonus ${montantCourt(d.bonusCfa)} · ${d.mode.libelle} · $cible',
                         style: TextStyle(fontSize: 13, color: couleurs.onSurfaceVariant),
                       ),
@@ -175,7 +175,7 @@ class _CarteDefi extends ConsumerWidget {
             if (d.paliers.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4, right: 8),
-                child: Text(
+                child: TexteAvecPrix(
                   'Gains : ${d.tousPaliers.map((p) => '${montantCourt(p.bonusCfa)} à ${p.seuil}').join(' · ')}',
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: couleurs.onSurfaceVariant),
                 ),

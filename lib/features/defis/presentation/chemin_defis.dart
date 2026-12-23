@@ -15,7 +15,8 @@ import 'defis_providers.dart';
 
 /// Palette des défis, reprise de Resto Manager : vert émeraude de
 /// « Encaissé » pour ce qui est gagné, orange de l'écran serveuse pour le défi
-/// en cours, violet du « Pourboire » pour les gains (le bonus y est versé).
+/// en cours, or pour les montants à gagner (ressort sur fond sombre comme
+/// sur fond clair, à la place de l'ancien violet peu lisible en sombre).
 abstract final class CouleursDefis {
   static const reussi = Color(0xFF10B981);
   static const reussiFonce = Color(0xFF059669);
@@ -25,6 +26,50 @@ abstract final class CouleursDefis {
   static const gainTexte = Color(0xFF6D28D9);
   static const gainFond = Color(0xFFF5F3FF);
   static const or = Color(0xFFF59E0B);
+
+  /// Or vif des montants sur fond sombre (contraste ≈ 11:1 sur #1C1B1A).
+  static const prixSombre = Color(0xFFFFC233);
+
+  /// Ambre foncé des montants sur fond clair (contraste ≈ 5:1 sur blanc).
+  static const prixClair = Color(0xFFB45309);
+
+  /// Pastille or des paliers (trophée, pièce) et son icône foncée.
+  static const pastillePrix = Color(0xFFFFB300);
+  static const iconePrix = Color(0xFF3B2300);
+
+  /// Couleur des montants (« 700 F à gagner », « +700 F ») selon le thème.
+  static Color prix(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? prixSombre : prixClair;
+}
+
+/// Montant d'un texte : « 700 F », « +1 500 F » (espaces insécables de
+/// [montantCourt]).
+final _motifMontant = RegExp(r'\+?\d+(?:\u00A0\d{3})*\u00A0F(?![A-Za-z])');
+
+/// Texte dont les montants sont mis en or gras, pour qu'ils attirent l'œil.
+class TexteAvecPrix extends StatelessWidget {
+  const TexteAvecPrix(this.texte, {super.key, this.style, this.maxLines, this.overflow, this.textAlign});
+
+  final String texte;
+  final TextStyle? style;
+  final int? maxLines;
+  final TextOverflow? overflow;
+  final TextAlign? textAlign;
+
+  @override
+  Widget build(BuildContext context) {
+    final stylePrix = TextStyle(color: CouleursDefis.prix(context), fontWeight: FontWeight.w900);
+    final morceaux = <InlineSpan>[];
+    var debut = 0;
+    for (final m in _motifMontant.allMatches(texte)) {
+      if (m.start > debut) morceaux.add(TextSpan(text: texte.substring(debut, m.start)));
+      morceaux.add(TextSpan(text: m.group(0), style: stylePrix));
+      debut = m.end;
+    }
+    if (debut < texte.length) morceaux.add(TextSpan(text: texte.substring(debut)));
+    return Text.rich(TextSpan(children: morceaux),
+        style: style, maxLines: maxLines, overflow: overflow, textAlign: textAlign);
+  }
 }
 
 /// Couleurs d'un bouton du chemin : face et relief (dessous plus foncé).
@@ -315,13 +360,13 @@ class BarrePaliers extends StatelessWidget {
                   height: pastille,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: p.gagne ? CouleursDefis.reussi : CouleursDefis.gain,
+                    color: p.gagne ? CouleursDefis.reussi : CouleursDefis.pastillePrix,
                     border: Border.all(color: Colors.white, width: 2),
                   ),
                   child: Icon(
                     p.gagne ? Icons.check_rounded : (p.final_ ? Icons.emoji_events_rounded : Icons.paid_rounded),
                     size: pastille * 0.6,
-                    color: p.gagne ? Colors.white : Colors.white,
+                    color: p.gagne ? Colors.white : CouleursDefis.iconePrix,
                   ),
                 ),
               ),
@@ -337,9 +382,9 @@ class BarrePaliers extends StatelessWidget {
                     overflow: TextOverflow.visible,
                     softWrap: false,
                     style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: p.gagne ? CouleursDefis.reussiFonce : CouleursDefis.gainTexte,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: p.gagne ? CouleursDefis.reussiFonce : CouleursDefis.prix(context),
                     ),
                   ),
                 ),
@@ -437,8 +482,8 @@ class BandeauDefis extends ConsumerWidget {
                         Text('Bonus défis', style: TextStyle(fontSize: 11, color: couleurs.onSurfaceVariant)),
                         Text(
                           montantCourt(defis.bonusJourCfa),
-                          style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w800, color: CouleursDefis.gainTexte),
+                          style: TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w900, color: CouleursDefis.prix(context)),
                         ),
                       ],
                     ),
@@ -447,7 +492,7 @@ class BandeauDefis extends ConsumerWidget {
                 ),
                 if (enAvant != null) ...[
                   const SizedBox(height: 6),
-                  Text(
+                  TexteAvecPrix(
                     phraseEtat(enAvant, etatAvant!, maintenant),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -560,7 +605,7 @@ class PageCheminDefis extends ConsumerWidget {
                         style: TextStyle(fontWeight: FontWeight.w800, color: couleurs.onSurface, fontSize: 16)),
                   ),
                   Text('Gagné : ${montantCourt(defis.bonusJourCfa)}',
-                      style: const TextStyle(fontWeight: FontWeight.w800, color: CouleursDefis.gainTexte)),
+                      style: TextStyle(fontWeight: FontWeight.w900, color: CouleursDefis.prix(context))),
                 ],
               ),
               const SizedBox(height: 12),
@@ -689,7 +734,7 @@ class CarteDefiDuMoment extends StatelessWidget {
             const SizedBox(height: 12),
             BarrePaliers(defi: defi, hauteur: 12),
             const SizedBox(height: 6),
-            Text(
+            TexteAvecPrix(
               !enCours
                   ? 'De ${heure(defi.debut)} à ${heure(defi.fin)} · ${montantCourt(defi.bonusTotalCfa)} à gagner'
                   : prochain == null
@@ -700,7 +745,7 @@ class CarteDefiDuMoment extends StatelessWidget {
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: couleurs.onSurface),
             ),
             if (defi.mode == ModeDefi.premiere)
-              Text('La première à ${defi.quantite} gagne ${montantCourt(defi.bonusCfa)}.',
+              TexteAvecPrix('La première à ${defi.quantite} gagne ${montantCourt(defi.bonusCfa)}.',
                   style: TextStyle(fontSize: 12, color: couleurs.onSurfaceVariant)),
             if (enCours && onAjouter != null && prochain != null) ...[
               const SizedBox(height: 12),
@@ -995,7 +1040,7 @@ class _FicheDefi extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 4),
-        Text(phraseEtat(defi, etat, maintenant),
+        TexteAvecPrix(phraseEtat(defi, etat, maintenant),
             style: TextStyle(fontWeight: FontWeight.w600, color: couleurs.onSurfaceVariant)),
         const SizedBox(height: 16),
         BarrePaliers(defi: defi, hauteur: 12),
@@ -1029,7 +1074,7 @@ class _FicheDefi extends StatelessWidget {
               defi.bonusGagneCfa > 0
                   ? '${montantCourt(defi.bonusGagneCfa)} gagnés sur ${montantCourt(defi.bonusTotalCfa)}'
                   : '${montantCourt(defi.bonusTotalCfa)} à gagner',
-              style: const TextStyle(fontWeight: FontWeight.w800, color: CouleursDefis.gainTexte),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: CouleursDefis.prix(context)),
             ),
           ],
         ),
@@ -1089,14 +1134,16 @@ class _LigneRecompense extends StatelessWidget {
                 ? CouleursDefis.reussi
                 : perdu
                     ? couleurs.surfaceContainerHighest
-                    : (palier.final_ ? CouleursDefis.enCours : CouleursDefis.gain),
+                    : (palier.final_ ? CouleursDefis.enCours : CouleursDefis.pastillePrix),
             child: Icon(
               palier.gagne
                   ? Icons.check_rounded
                   : palier.final_
                       ? Icons.emoji_events_rounded
                       : Icons.paid_rounded,
-              color: perdu ? couleurs.outline : Colors.white,
+              color: perdu
+                  ? couleurs.outline
+                  : (palier.final_ || palier.gagne ? Colors.white : CouleursDefis.iconePrix),
               size: 20,
             ),
           ),
@@ -1121,9 +1168,9 @@ class _LigneRecompense extends StatelessWidget {
           Text(
             '+${montantCourt(palier.bonusCfa)}',
             style: TextStyle(
-              fontSize: 16,
+              fontSize: 20,
               fontWeight: FontWeight.w900,
-              color: perdu ? couleurs.outline : CouleursDefis.gainTexte,
+              color: perdu ? couleurs.outline : CouleursDefis.prix(context),
               decoration: perdu ? TextDecoration.lineThrough : null,
             ),
           ),
@@ -1267,7 +1314,7 @@ class _DialogueVictoireState extends State<_DialogueVictoire> with SingleTickerP
                 style: TextStyle(
                   fontSize: _ouvert ? 34 : 18,
                   fontWeight: FontWeight.w900,
-                  color: CouleursDefis.gainTexte,
+                  color: CouleursDefis.prix(context),
                 ),
               ),
             ),
