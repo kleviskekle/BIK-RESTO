@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/errors/executer_requete.dart';
 import '../domain/defi.dart';
 
-/// Défis à bonus des serveuses (migration 091). [restaurantId] null =
+/// Défis à bonus des serveuses (migration 092). [restaurantId] null =
 /// établissement de l'employé connecté.
 class DefisRepository {
   const DefisRepository(this._client);

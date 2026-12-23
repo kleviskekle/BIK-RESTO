@@ -7,7 +7,7 @@ import 'annonces_defis.dart';
 import 'chemin_defis.dart' show CouleursDefis;
 import 'defis_providers.dart';
 
-const _messageBase = 'Les défis seront disponibles après la mise à jour de la base (migration 091).';
+const _messageBase = 'Les défis seront disponibles après la mise à jour de la base (migration 092).';
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Section « Défis » (gérant et admin) : lancer des défis à bonus et suivre

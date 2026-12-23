@@ -87,7 +87,7 @@ int _entier(Object? v) => switch (v) {
 
 DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v)?.toLocal() : null;
 
-/// Un défi tel que la serveuse le voit (RPC mes_defis, migration 091).
+/// Un défi tel que la serveuse le voit (RPC mes_defis, migration 092).
 class Defi extends Equatable {
   const Defi({
     required this.id,

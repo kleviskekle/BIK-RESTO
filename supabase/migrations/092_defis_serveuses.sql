@@ -1,4 +1,4 @@
--- 091 - Défis à bonus pour les serveuses (« chemin des défis »)
+-- 092 - Défis à bonus pour les serveuses (« chemin des défis »)
 -- ---------------------------------------------------------------------------
 -- Le gérant ou l'admin crée des défis en cours de journée, par exemple
 -- « 10 SHAWARMA entre 19 h et 20 h = 1 000 F » ou « 20 AWOYO de 15 h à 20 h ».

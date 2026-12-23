@@ -15,7 +15,7 @@ final defisRepositoryProvider = Provider<DefisRepository>(
   (ref) => DefisRepository(ref.watch(supabaseClientProvider)),
 );
 
-/// true si l'erreur vient de la base pas encore mise à jour (migration 091).
+/// true si l'erreur vient de la base pas encore mise à jour (migration 092).
 bool baseDefisAbsente(Object? e) => e is ServeurFailure && e.message.contains('Fonctions SQL absentes');
 
 /// Défis du jour de l'employé connecté. Relu quand ses commandes changent
