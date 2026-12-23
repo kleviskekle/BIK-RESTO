@@ -27,9 +27,26 @@ import 'package:resto_manager/features/serveuse/presentation/controllers/pourboi
 import 'package:resto_manager/features/serveuse/presentation/widgets/detail_panier_sheet.dart';
 import 'package:resto_manager/features/serveuse/presentation/widgets/tuile_produit.dart';
 import 'package:resto_manager/features/serveuse/presentation/widgets/validation_commande_sheet.dart';
+import 'package:resto_manager/features/defis/domain/defi.dart';
+import 'package:resto_manager/features/defis/presentation/defis_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 late SharedPreferences _preferences;
+
+class _FauxDefis extends MesDefisController {
+  _FauxDefis(this.donnees);
+  final MesDefis donnees;
+  final collectes = <String>[];
+
+  @override
+  Future<MesDefis> build() async => donnees;
+
+  @override
+  Future<void> rafraichir() async {}
+
+  @override
+  Future<void> collecter(String defiId) async => collectes.add(defiId);
+}
 
 class _FausseSession extends SessionController {
   @override
@@ -698,6 +715,64 @@ void main() {
     expect(moteur.appels, hasLength(2));
     expect(find.text('Le client accepte'), findsNothing); // rien à proposer sans burger
     expect(find.byKey(const ValueKey('choix-surPlace')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('défis : la page s\'ouvre à l\'entrée, une fois ; « + Burger » remplit la commande', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final maintenant = DateTime(2026, 12, 23, 19, 30);
+    final defis = MesDefis(eligible: true, bonusJourCfa: 0, defis: [
+      Defi(
+        id: 'd1',
+        libelle: '',
+        quantite: 10,
+        vendus: 4,
+        debut: DateTime(2026, 12, 23, 19),
+        fin: DateTime(2026, 12, 23, 20),
+        bonusCfa: 1000,
+        mode: ModeDefi.chacune,
+        produits: const [ProduitDefi(id: 'b', nom: 'Burger classique')],
+        paliers: const [PalierDefi(seuil: 5, bonusCfa: 200)],
+      ),
+    ]);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        sessionControllerProvider.overrideWith(_FausseSession.new),
+        commandeRepositoryProvider.overrideWithValue(_FauxRepo()),
+        suggestionRepositoryProvider.overrideWithValue(_FauxSuggestionRepo()),
+        sharedPreferencesProvider.overrideWithValue(_preferences),
+        mesDefisProvider.overrideWith(() => _FauxDefis(defis)),
+        maintenantDefisProvider.overrideWith((ref) => maintenant),
+      ],
+      child: MaterialApp(theme: AppTheme.clair(), home: const PriseCommandePage()),
+    ));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('Mes défis du jour'), findsOneWidget);
+    expect(find.text('DÉFI DU MOMENT'), findsOneWidget);
+
+    // Toucher la carte : détails et récompenses.
+    await tester.tap(find.text('DÉFI DU MOMENT'));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('Récompenses'), findsOneWidget);
+    expect(find.text('Palier : 5 ventes'), findsOneWidget);
+    expect(find.text('Objectif : 10 ventes'), findsOneWidget);
+    expect(find.text('Encore 1 vente'), findsOneWidget);
+
+    // « + Burger classique » depuis la fiche : retour à la commande, article ajouté.
+    expect(find.widgetWithText(FilledButton, 'Burger classique'), findsNWidgets(2)); // carte + fiche
+    await tester.tap(find.widgetWithText(FilledButton, 'Burger classique').last);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('Mes défis du jour'), findsNothing);
+    expect(find.text('Burger classique ajouté à la commande'), findsOneWidget);
+    expect(find.text('Défi 1'), findsOneWidget); // pastille sur la tuile : 1 vente avant le palier
     expect(tester.takeException(), isNull);
   });
 }

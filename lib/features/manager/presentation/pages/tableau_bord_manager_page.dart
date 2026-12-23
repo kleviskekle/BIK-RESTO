@@ -19,6 +19,10 @@ import '../../../../features/auth/presentation/controllers/session_controller.da
 import '../../../../shared/widgets/confirmation_sortie.dart';
 import '../../../../shared/widgets/ecran_module.dart';
 import '../controllers/manager_providers.dart';
+import '../../../auth/domain/entities/role_employe.dart';
+import '../../../serveuse/domain/entities/commande.dart';
+import '../../../serveuse/presentation/controllers/prise_commande_providers.dart';
+import '../../../serveuse/presentation/widgets/verrou_recuperation.dart';
 import '../widgets/dialogue_remise_caisse.dart';
 import '../widgets/vue_achats.dart';
 import '../widgets/vue_alertes.dart';
@@ -40,6 +44,7 @@ import '../widgets/vue_paie_serveuses.dart';
 import '../widgets/vue_pourboires.dart';
 import '../widgets/vue_ventes.dart';
 import '../../../stock_cuisine/presentation/vue_stock_cuisine.dart';
+import '../../../defis/presentation/vue_defis.dart';
 
 const _sections = [
   (Icons.dashboard_outlined, Icons.dashboard, 'Tableau de bord'),        // 0
@@ -62,6 +67,7 @@ const _sections = [
   (Icons.volunteer_activism_outlined, Icons.volunteer_activism, 'Pourboires'), // 17
   (Icons.payments_outlined, Icons.payments, 'Paie serveuses'),           // 18
   (Icons.inventory_2_outlined, Icons.inventory_2, 'Stocks cuisine'),     // 19
+  (Icons.local_fire_department_outlined, Icons.local_fire_department, 'Défis serveuses'), // 20
 ];
 
 /// Interface 3 — Web manager : tableau de bord, commandes, caisses.
@@ -75,6 +81,7 @@ class TableauBordManagerPage extends ConsumerStatefulWidget {
   static const sectionSuggestions = 16;
   static const sectionPaie = 18;
   static const sectionStockCuisine = 19;
+  static const sectionDefis = 20;
 
   @override
   ConsumerState<TableauBordManagerPage> createState() => _TableauBordManagerPageState();
@@ -312,6 +319,19 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
       _detecterRemisesEnAttente(liste);
     });
 
+    // Gérant : ses propres commandes prêtes sonnent aussi depuis le tableau de
+    // bord, en continu jusqu'au glissement « récupéré » (même écran que la
+    // prise de commande). L'admin reste silencieux et n'a pas cet écran.
+    final sessionGerant = ref.watch(sessionControllerProvider).valueOrNull;
+    if (sessionGerant is EmployeConnecte && sessionGerant.employe.role == RoleEmploye.manager) {
+      ref.watch(synchroServeuseProvider);
+      final aRecuperer =
+          commandesARecuperer(ref.watch(mesCommandesProvider).valueOrNull ?? const <CommandeResume>[]);
+      if (aRecuperer.isNotEmpty) {
+        return Scaffold(body: VerrouRecuperation(aRecuperer: aRecuperer));
+      }
+    }
+
     final connecte = ref.watch(tempsReelManagerProvider);
     final aEncaisser = ref.watch(tableauBordProvider).valueOrNull?.nbAEncaisser ?? 0;
     final nbImpressions = ref.watch(nbCommandesJourProvider);
@@ -432,6 +452,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
       17 => const VuePourboires(),
       18 => const VuePaieServeuses(),
       19 => const VueStockCuisine(),
+      20 => const VueDefis(),
       _ => const VueTableauBord(),
     };
 

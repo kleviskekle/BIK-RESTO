@@ -509,7 +509,7 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
-  testWidgets('manager : aucun bip ni écran quand une commande est prête (réservé à la serveuse)', (tester) async {
+  testWidgets('manager : aucun bip ni écran quand la commande d\'une serveuse est prête', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -521,6 +521,8 @@ void main() {
       overrides: [
         sessionControllerProvider.overrideWith(() => _Session(RoleEmploye.manager)),
         managerRepositoryProvider.overrideWithValue(_RepoManager(cuisine)),
+        // Ses propres commandes : aucune prête (la commande c1 est celle d'une serveuse).
+        commandeRepositoryProvider.overrideWithValue(_RepoServeuse(_Cuisine())),
         alertesSonoresProvider.overrideWithValue(sons),
         sharedPreferencesProvider.overrideWithValue(preferences),
       ],
@@ -551,7 +553,86 @@ void main() {
     await tester.pump(const Duration(seconds: 40));
   });
 
-  for (final role in [RoleEmploye.manager, RoleEmploye.admin]) {
+  testWidgets('manager qui prend une commande : écran de récupération avec sonnerie',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final cuisine = _Cuisine();
+    final sons = _FausseAlerte();
+    final repo = _RepoServeuse(cuisine);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        sessionControllerProvider.overrideWith(() => _Session(RoleEmploye.manager)),
+        commandeRepositoryProvider.overrideWithValue(repo),
+        alertesSonoresProvider.overrideWithValue(sons),
+      ],
+      child: MaterialApp(theme: AppTheme.clair(), home: const PriseCommandePage()),
+    ));
+    await tester.pumpAndSettle();
+
+    cuisine.changer('c1', StatutCommande.prete);
+    await _recevoir(tester);
+    // Ses propres commandes : l'écran sonne jusqu'au glissement « récupéré ».
+    expect(find.text('Commande prête à récupérer'), findsOneWidget);
+    expect(sons.enBoucle, isNotEmpty);
+
+    await tester.drag(find.byKey(const ValueKey('poignee-glisser')), const Offset(400, 0));
+    await _recevoir(tester);
+    expect(repo.recuperations.map((r) => r.$1), ['c1']);
+    expect(find.text('Commande prête à récupérer'), findsNothing);
+    expect(sons.enBoucle, isEmpty);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('manager sur le tableau de bord : sa propre commande prête sonne jusqu\'au glissement',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final cuisine = _Cuisine();
+    final sons = _FausseAlerte();
+    final repo = _RepoServeuse(cuisine);
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        sessionControllerProvider.overrideWith(() => _Session(RoleEmploye.manager)),
+        managerRepositoryProvider.overrideWithValue(_RepoManager(cuisine)),
+        commandeRepositoryProvider.overrideWithValue(repo),
+        alertesSonoresProvider.overrideWithValue(sons),
+        sharedPreferencesProvider.overrideWithValue(preferences),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.clair(),
+        builder: (context, enfant) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: enfant!,
+        ),
+        home: const TableauBordManagerPage(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    cuisine.changer('c1', StatutCommande.prete);
+    await _recevoir(tester);
+    expect(find.text('Commande prête à récupérer'), findsOneWidget);
+    expect(sons.enBoucle, isNotEmpty);
+
+    await tester.drag(find.byKey(const ValueKey('poignee-glisser')), const Offset(400, 0));
+    await _recevoir(tester);
+    expect(repo.recuperations.map((r) => r.$1), ['c1']);
+    expect(sons.enBoucle, isEmpty);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 40));
+  });
+
+  for (final role in [RoleEmploye.admin]) {
     testWidgets('${role.name} qui prend une commande : écran de récupération sans sonnerie',
         (tester) async {
       tester.view.physicalSize = const Size(390, 780);

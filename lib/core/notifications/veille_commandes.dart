@@ -132,7 +132,11 @@ final veilleCommandesProvider = Provider<void>((ref) {
   if (session is! EmployeConnecte) return;
   final role = session.employe.role;
   final preparation = role == RoleEmploye.cuisine || role == RoleEmploye.brochettier;
-  final vente = role == RoleEmploye.serveuse || role == RoleEmploye.brochettier;
+  // Gérant compris : ses propres commandes prêtes sonnent aussi quand l'app
+  // est en arrière-plan ou l'écran verrouillé (mesCommandesDuJour = les siennes).
+  final vente = role == RoleEmploye.serveuse ||
+      role == RoleEmploye.brochettier ||
+      role == RoleEmploye.manager;
   // Tous les rôles reçoivent les appels d'équipe ; les commandes selon le rôle.
 
   final systeme = ref.read(alerteSystemeProvider);
