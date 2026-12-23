@@ -137,7 +137,7 @@ class _VueTopSuggestionsState extends ConsumerState<VueTopSuggestions> {
                     ),
                     SliverToBoxAdapter(
                       child: SizedBox(
-                        height: 312,
+                        height: 300,
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           padding: const EdgeInsets.symmetric(horizontal: 16),
