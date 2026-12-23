@@ -7,6 +7,7 @@ import '../../domain/entities/admin_entities.dart';
 import '../controllers/admin_providers.dart';
 import 'barres_jours.dart';
 import 'carte_ventes_semaine.dart';
+import '../../../mise_en_place/presentation/suivi_mise_en_place.dart';
 import '../../../stock_cuisine/presentation/vue_stock_cuisine.dart';
 
 // ---------------------------------------------------------------------------
@@ -162,6 +163,8 @@ class _VuePerformanceState extends ConsumerState<VuePerformance> {
           // Stocks cuisine : visible dès qu'un ingrédient est suivi ; bip et
           // notification quand la cuisine signale un manque.
           CarteStockCuisine(restaurantId: ref.watch(filtreEtablissementProvider)),
+          // Mise en place shawarma : suivi discret, rappel si un lot proposé attend.
+          CarteMiseEnPlace(restaurantId: ref.watch(filtreEtablissementProvider)),
           const CarteVentesSemaine(),
           const SizedBox(height: 16),
           _ChipsPeriode(

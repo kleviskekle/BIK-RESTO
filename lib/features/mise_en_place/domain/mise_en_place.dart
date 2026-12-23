@@ -175,6 +175,10 @@ class EtatPreparation extends Equatable {
     this.lotsDuJour = 0,
     this.preparesDuJour = 0,
     this.retiresDuJour = 0,
+    this.servisDavanceDuJour = 0,
+    this.attenteMin,
+    this.rappelMin = 10,
+    this.enRetard = false,
   });
 
   final String id;
@@ -193,6 +197,18 @@ class EtatPreparation extends Equatable {
   final int lotsDuJour;
   final int preparesDuJour;
   final int retiresDuJour;
+
+  /// Shawarmas servis depuis la mise en place aujourd'hui (préparés - jetés - encore prêts).
+  final int servisDavanceDuJour;
+
+  /// Minutes depuis que le lot proposé attend d'être lancé (null si rien n'attend).
+  final int? attenteMin;
+
+  /// Après combien de minutes le gérant et l'admin sont rappelés.
+  final int rappelMin;
+
+  /// Lot proposé et pas lancé depuis au moins [rappelMin] minutes.
+  final bool enRetard;
 
   bool get aLancer => raison == RaisonMiseEnPlace.aLancer && (propositionQuantite ?? 0) > 0;
   bool get doitRetirer => aRetirer > 0;
@@ -229,11 +245,26 @@ class EtatPreparation extends Equatable {
       lotsDuJour: _int(auj?['lots']),
       preparesDuJour: _int(auj?['prepares']),
       retiresDuJour: _int(auj?['retires']),
+      servisDavanceDuJour: _int(auj?['servis_davance']),
+      attenteMin: _intOuNull(j['attente_min']),
+      rappelMin: _intOuNull(j['rappel_min']) ?? 10,
+      enRetard: (j['en_retard'] as bool?) ?? false,
     );
   }
 
+  /// « Ce soir : 3 lots, 11 servis d'avance sur 16 vendus, 1 jeté ».
+  String get texteBilan {
+    final parts = [
+      '$lotsDuJour lot${lotsDuJour > 1 ? 's' : ''}',
+      '$servisDavanceDuJour servi${servisDavanceDuJour > 1 ? 's' : ''} d’avance sur ${prevision.vendusAujourdhui} vendu${prevision.vendusAujourdhui > 1 ? 's' : ''}',
+      '$retiresDuJour jeté${retiresDuJour > 1 ? 's' : ''}',
+    ];
+    return 'Aujourd’hui : ${parts.join(', ')}';
+  }
+
   @override
-  List<Object?> get props => [id, nom, actif, lot, restants, aRetirer, propositionQuantite, raison, prevision];
+  List<Object?> get props =>
+      [id, nom, actif, lot, restants, aRetirer, propositionQuantite, raison, prevision, attenteMin, enRetard, servisDavanceDuJour];
 }
 
 /// Réponse de mep_etat.
@@ -320,6 +351,7 @@ class PreparationConfig extends Equatable {
     this.lotMax = 6,
     this.relance = 1,
     this.seuilCreux = 2,
+    this.rappelMin = 10,
     this.heureDebut = '12:00',
     this.derniereProposition = '22:30',
     this.produits = const [],
@@ -337,6 +369,7 @@ class PreparationConfig extends Equatable {
   final int lotMax;
   final int relance;
   final int seuilCreux;
+  final int rappelMin;
   final String heureDebut;
   final String derniereProposition;
   final List<ProduitMiseEnPlace> produits;
@@ -351,6 +384,7 @@ class PreparationConfig extends Equatable {
         'lot_max': lotMax,
         'relance': relance,
         'seuil_creux': seuilCreux,
+        'rappel_min': rappelMin,
         'heure_debut': heureDebut,
         'derniere_proposition': derniereProposition,
       };
@@ -365,6 +399,7 @@ class PreparationConfig extends Equatable {
     int? lotMax,
     int? relance,
     int? seuilCreux,
+    int? rappelMin,
     String? heureDebut,
     String? derniereProposition,
     List<ProduitMiseEnPlace>? produits,
@@ -380,6 +415,7 @@ class PreparationConfig extends Equatable {
         lotMax: lotMax ?? this.lotMax,
         relance: relance ?? this.relance,
         seuilCreux: seuilCreux ?? this.seuilCreux,
+        rappelMin: rappelMin ?? this.rappelMin,
         heureDebut: heureDebut ?? this.heureDebut,
         derniereProposition: derniereProposition ?? this.derniereProposition,
         produits: produits ?? this.produits,
@@ -398,6 +434,7 @@ class PreparationConfig extends Equatable {
         lotMax: _intOuNull(j['lot_max']) ?? 6,
         relance: _intOuNull(j['relance']) ?? 1,
         seuilCreux: _intOuNull(j['seuil_creux']) ?? 2,
+        rappelMin: _intOuNull(j['rappel_min']) ?? 10,
         heureDebut: (j['heure_debut'] as String?) ?? '12:00',
         derniereProposition: (j['derniere_proposition'] as String?) ?? '22:30',
         produits: [
@@ -424,7 +461,7 @@ class PreparationConfig extends Equatable {
 
   @override
   List<Object?> get props => [
-        id, nom, actif, horizonMin, conservationMin, partPct, lotMin, lotMax, relance, seuilCreux,
+        id, nom, actif, horizonMin, conservationMin, partPct, lotMin, lotMax, relance, seuilCreux, rappelMin,
         heureDebut, derniereProposition, produits, etat, lotsDuJour,
       ];
 }

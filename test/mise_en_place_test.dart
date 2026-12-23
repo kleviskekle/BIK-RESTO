@@ -7,6 +7,7 @@ import 'package:resto_manager/features/mise_en_place/data/mise_en_place_reposito
 import 'package:resto_manager/features/mise_en_place/domain/mise_en_place.dart';
 import 'package:resto_manager/features/mise_en_place/presentation/alerte_mise_en_place.dart';
 import 'package:resto_manager/features/mise_en_place/presentation/mise_en_place_providers.dart';
+import 'package:resto_manager/features/mise_en_place/presentation/suivi_mise_en_place.dart';
 import 'package:resto_manager/features/mise_en_place/presentation/vue_mise_en_place.dart';
 
 Map<String, dynamic> _prep({
@@ -16,6 +17,11 @@ Map<String, dynamic> _prep({
   int restants = 0,
   int aRetirer = 0,
   double rythme = 1.3,
+  int? attente,
+  bool enRetard = false,
+  int servis = 0,
+  int lots = -1,
+  int retires = 0,
 }) =>
     {
       'id': 'p1',
@@ -29,6 +35,9 @@ Map<String, dynamic> _prep({
       'a_retirer': aRetirer,
       'proposition': proposition == null ? null : {'quantite': proposition, 'cible': proposition + restants},
       'raison': raison,
+      'attente_min': attente,
+      'rappel_min': 10,
+      'en_retard': enRetard,
       'prevision': {
         'attendus': 5.2,
         'habituel': 4,
@@ -38,7 +47,12 @@ Map<String, dynamic> _prep({
         'jours_compares': 13,
         'memes_jours_compares': 4,
       },
-      'aujourdhui': {'lots': lot == null ? 0 : 1, 'prepares': lot == null ? 0 : 4, 'retires': 0},
+      'aujourdhui': {
+        'lots': lots >= 0 ? lots : (lot == null ? 0 : 1),
+        'prepares': lot == null ? 0 : 4,
+        'retires': retires,
+        'servis_davance': servis,
+      },
     };
 
 Map<String, dynamic> _lot({int quantite = 4, int vendus = 0, int restants = 4, int age = 3, int report = 0}) => {
@@ -281,5 +295,68 @@ void main() {
     expect(repo.enregistre?.conservationMin, 105);
     expect(repo.enregistre?.produits.map((p) => p.produitId), ['a', 'b']);
     expect(repo.enregistre?.parametresJson()['horizon_min'], 45);
+    expect(repo.enregistre?.parametresJson()['rappel_min'], 10);
+  });
+
+  test('suivi : bilan du jour, lot proposé, rappel après 10 min', () {
+    final p = _etat(_prep(attente: 12, enRetard: true, servis: 5, lots: 2, retires: 1)).preparations.single;
+    expect(p.enRetard, isTrue);
+    expect(p.attenteMin, 12);
+    expect(p.texteBilan, 'Aujourd’hui : 2 lots, 5 servis d’avance sur 7 vendus, 1 jeté');
+    expect(texteSuivi(p), 'Lot de 4 shawarmas proposé il y a 12 min, pas encore lancé : relancez la cuisine.');
+
+    final frais = _etat(_prep(attente: 3)).preparations.single;
+    expect(frais.enRetard, isFalse);
+    expect(texteSuivi(frais), 'Lot de 4 shawarmas proposé à la cuisine il y a 3 min.');
+
+    final prets = _etat(_prep(raison: 'en_cours', proposition: null, restants: 3, lot: _lot(restants: 3))).preparations.single;
+    expect(texteSuivi(prets), '3 prêts à toaster.');
+    expect(prets.texteBilan, 'Aujourd’hui : 1 lot, 0 servi d’avance sur 7 vendus, 0 jeté');
+
+    // Ancienne base (sans 095) : pas de retard, rappel par défaut 10 min.
+    final ancien = Map<String, dynamic>.from(_prep())
+      ..remove('en_retard')
+      ..remove('attente_min')
+      ..remove('rappel_min');
+    final a = _etat(ancien).preparations.single;
+    expect(a.enRetard, isFalse);
+    expect(a.rappelMin, 10);
+  });
+
+  testWidgets('gérant et admin : carte discrète, sans plein écran ni sonnerie, rappel une seule fois', (tester) async {
+    final repo = _Repo(_etat(_prep(raison: 'en_cours', proposition: null, restants: 3, lot: _lot(vendus: 1, restants: 3), servis: 1)));
+    final sons = _Sons();
+    var ouvert = 0;
+    await _ouvrir(tester, repo, sons, Scaffold(body: CarteMiseEnPlace(onOuvrir: () => ouvert++)));
+
+    expect(find.text('Mise en place shawarma'), findsOneWidget);
+    expect(find.text('3 prêts à toaster.'), findsOneWidget);
+    expect(find.text('Aujourd’hui : 1 lot, 1 servi d’avance sur 7 vendus, 0 jeté'), findsOneWidget);
+    expect(find.text('DÉMARREZ'), findsNothing);
+    expect(sons.enBoucle, isEmpty);
+    expect(sons.notifications, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('carte-mise-en-place-p1')));
+    expect(ouvert, 1);
+
+    // Un lot proposé attend depuis 12 min : une notification, pas de sonnerie.
+    repo.courant = _etat(_prep(attente: 12, enRetard: true, servis: 3, lots: 1));
+    final element = tester.element(find.byType(CarteMiseEnPlace));
+    final conteneur = ProviderScope.containerOf(element);
+    await conteneur.read(etatMiseEnPlaceProvider(null).notifier).rafraichir();
+    await tester.pumpAndSettle();
+    expect(find.text('Lot de 4 shawarmas proposé il y a 12 min, pas encore lancé : relancez la cuisine.'), findsOneWidget);
+    expect(sons.notifications, ['🌯 Shawarma : lot pas encore lancé']);
+    expect(sons.enBoucle, isEmpty);
+
+    // Le même lot toujours en retard au rafraîchissement suivant : pas de deuxième rappel.
+    repo.courant = _etat(_prep(attente: 13, enRetard: true, servis: 3, lots: 1));
+    await conteneur.read(etatMiseEnPlaceProvider(null).notifier).rafraichir();
+    await tester.pumpAndSettle();
+    expect(sons.notifications, hasLength(1));
+  });
+
+  testWidgets('carte de suivi absente sans préparation', (tester) async {
+    await _ouvrir(tester, _Repo(const EtatMiseEnPlace()), _Sons(), const Scaffold(body: CarteMiseEnPlace()));
+    expect(find.byKey(const ValueKey('carte-mise-en-place-p1')), findsNothing);
   });
 }

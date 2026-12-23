@@ -8,6 +8,7 @@ import '../../../../core/utils/fcfa.dart';
 import '../../../equipe/presentation/barre_objectif.dart';
 import '../../../equipe/presentation/challenge_equipe.dart';
 import '../../../equipe/presentation/gamification_providers.dart';
+import '../../../mise_en_place/presentation/suivi_mise_en_place.dart';
 import '../../../stock_cuisine/presentation/vue_stock_cuisine.dart';
 import '../../domain/entities/manager_entities.dart';
 import '../controllers/manager_providers.dart';
@@ -55,6 +56,7 @@ class VueTableauBord extends ConsumerWidget {
             const _CarteSolde(),
             const SizedBox(height: 12),
             CarteStockCuisine(onOuvrir: () => context.go('${Routes.manager}?section=stocks')),
+            CarteMiseEnPlace(onOuvrir: () => context.go('${Routes.manager}?section=mise-en-place')),
             const SizedBox(height: 16),
             LayoutBuilder(builder: (context, c) {
               final blocs = [

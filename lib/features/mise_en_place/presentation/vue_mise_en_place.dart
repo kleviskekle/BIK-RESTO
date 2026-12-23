@@ -6,6 +6,7 @@ import '../../../core/errors/failures.dart';
 import '../domain/mise_en_place.dart';
 import 'alerte_mise_en_place.dart';
 import 'mise_en_place_providers.dart';
+import 'suivi_mise_en_place.dart';
 
 const _messageBase =
     'La mise en place shawarma sera disponible après la mise à jour de la base (migration 094).';
@@ -125,9 +126,10 @@ class _CarteMaintenant extends StatelessWidget {
         if (!e.aLancer && !e.doitRetirer && !(e.lot != null && e.raison == RaisonMiseEnPlace.enCours))
           e.raison.explication,
         texteAttendus(e),
-        'Aujourd’hui : ${e.prevision.vendusAujourdhui} vendus '
-            '(d’habitude ${e.prevision.habituelACetteHeure.toStringAsFixed(1).replaceAll('.', ',')} '
-            'de ${preparation.heureDebut} à maintenant).',
+        if (e.enRetard) texteRetard(e),
+        e.texteBilan,
+        'D’habitude à cette heure : ${e.prevision.habituelACetteHeure.toStringAsFixed(1).replaceAll('.', ',')} '
+            'vendus depuis ${preparation.heureDebut}.',
       ],
     ];
     return Card(
@@ -362,6 +364,17 @@ class _EditeurPreparationState extends ConsumerState<_EditeurPreparation> {
               min: 1,
               max: 10,
               onChange: (v) => setState(() => _p = _p.copie(seuilCreux: v)),
+            ),
+            _Reglage(
+              cle: 'rappel',
+              titre: 'Rappeler le gérant et l’admin si un lot attend',
+              aide: 'Lot proposé à la cuisine et pas encore lancé.',
+              valeur: _p.rappelMin,
+              unite: 'min',
+              min: 5,
+              max: 60,
+              pas: 5,
+              onChange: (v) => setState(() => _p = _p.copie(rappelMin: v)),
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
