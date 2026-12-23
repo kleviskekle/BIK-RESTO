@@ -171,6 +171,14 @@ class _CarteDefi extends ConsumerWidget {
                 ),
               ],
             ),
+            if (d.paliers.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, right: 8),
+                child: Text(
+                  'Gains : ${d.tousPaliers.map((p) => '${montantCourt(p.bonusCfa)} à ${p.seuil}').join(' · ')}',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: couleurs.onSurfaceVariant),
+                ),
+              ),
             if (d.produits.length > 1 || d.titre.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4, right: 8),
@@ -199,13 +207,18 @@ class _CarteDefi extends ConsumerWidget {
                     ),
                     const SizedBox(width: 8),
                     SizedBox(
-                      width: 70,
+                      width: 92,
                       child: Text(
-                        s.gagne ? 'Gagné ✓' : '${s.vendus}/${d.quantite}',
+                        s.gagne
+                            ? 'Gagné ✓'
+                            : s.bonusCfa > 0
+                                ? '${s.vendus}/${d.quantite} · +${montantCourt(s.bonusCfa)}'
+                                : '${s.vendus}/${d.quantite}',
                         textAlign: TextAlign.end,
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
-                          color: s.gagne ? const Color(0xFF46A302) : couleurs.onSurface,
+                          fontSize: s.bonusCfa > 0 && !s.gagne ? 12 : null,
+                          color: s.gagne || s.bonusCfa > 0 ? const Color(0xFF46A302) : couleurs.onSurface,
                         ),
                       ),
                     ),
@@ -309,6 +322,38 @@ class _FormulaireDefiState extends State<FormulaireDefi> {
   late String? _serveuse = widget.modele?.utilisateurId;
   String? _message;
 
+  /// Paliers intermédiaires saisis : (quantité, bonus).
+  late final List<(TextEditingController, TextEditingController)> _paliers = [
+    for (final p in widget.modele?.defi.paliers ?? const <PalierDefi>[])
+      (TextEditingController(text: '${p.seuil}'), TextEditingController(text: '${p.bonusCfa}')),
+  ];
+
+  static int _arrondi50(num v) => ((v / 50).round() * 50).clamp(0, 100000).toInt();
+
+  /// Active les paliers avec des valeurs proposées (30 % et 60 % de l'objectif).
+  void _activerPaliers(bool actif) {
+    setState(() {
+      for (final (q, b) in _paliers) {
+        q.dispose();
+        b.dispose();
+      }
+      _paliers.clear();
+      if (!actif) return;
+      final bonus = int.tryParse(_bonus.text.replaceAll(RegExp(r'\s'), '')) ?? 1000;
+      final seuils = <int>{
+        for (final f in const [0.3, 0.6])
+          if ((_quantite * f).round() >= 1 && (_quantite * f).round() < _quantite) (_quantite * f).round(),
+      };
+      var i = 0;
+      for (final q in seuils) {
+        final b = _arrondi50(bonus * (i == 0 ? 0.2 : 0.3));
+        _paliers.add((TextEditingController(text: '$q'), TextEditingController(text: '$b')));
+        i++;
+      }
+      if (_paliers.isEmpty) _message = 'Il faut un objectif d\'au moins 2 pour des paliers.';
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -327,6 +372,10 @@ class _FormulaireDefiState extends State<FormulaireDefi> {
 
   @override
   void dispose() {
+    for (final (q, b) in _paliers) {
+      q.dispose();
+      b.dispose();
+    }
     _recherche.dispose();
     _titre.dispose();
     _bonus.dispose();
@@ -354,6 +403,22 @@ class _FormulaireDefiState extends State<FormulaireDefi> {
       return setState(() => _message = 'Bonus entre 0 et 100 000 F.');
     }
     if (_hhmm(_debut) == _hhmm(_fin)) return setState(() => _message = 'Le début et la fin sont identiques.');
+    final paliers = <PalierDefi>[];
+    for (final (q, b) in _paliers) {
+      final seuil = int.tryParse(q.text.trim());
+      final gain = int.tryParse(b.text.replaceAll(RegExp(r'\s'), ''));
+      if (seuil == null || seuil < 1 || seuil >= _quantite) {
+        return setState(() => _message = 'Chaque palier doit être entre 1 et ${_quantite - 1} ventes.');
+      }
+      if (gain == null || gain < 0 || gain > 100000) {
+        return setState(() => _message = 'Gain de palier entre 0 et 100 000 F.');
+      }
+      if (paliers.any((p) => p.seuil == seuil)) {
+        return setState(() => _message = 'Deux paliers ont la même quantité.');
+      }
+      paliers.add(PalierDefi(seuil: seuil, bonusCfa: gain));
+    }
+    paliers.sort((a, b) => a.seuil.compareTo(b.seuil));
     Navigator.pop(
       context,
       NouveauDefi(
@@ -366,6 +431,7 @@ class _FormulaireDefiState extends State<FormulaireDefi> {
         mode: _mode,
         utilisateurId: _serveuse,
         titre: _titre.text,
+        paliers: paliers,
       ),
     );
   }
@@ -498,6 +564,62 @@ class _FormulaireDefiState extends State<FormulaireDefi> {
                           ),
                       ],
                     ),
+                    const SizedBox(height: 4),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _paliers.isNotEmpty,
+                      onChanged: _activerPaliers,
+                      title: const Text('Gains par étapes (paliers)'),
+                      subtitle: const Text('Petits gains en chemin, par exemple 200 F à 3 ventes'),
+                    ),
+                    for (var i = 0; i < _paliers.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          children: [
+                            const Text('À '),
+                            SizedBox(
+                              width: 64,
+                              child: TextField(
+                                controller: _paliers[i].$1,
+                                keyboardType: TextInputType.number,
+                                textAlign: TextAlign.center,
+                                decoration: const InputDecoration(isDense: true, border: OutlineInputBorder()),
+                              ),
+                            ),
+                            const Text(' ventes : '),
+                            Expanded(
+                              child: TextField(
+                                controller: _paliers[i].$2,
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(
+                                    isDense: true, border: OutlineInputBorder(), suffixText: 'F'),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Retirer ce palier',
+                              onPressed: () => setState(() {
+                                final (q, b) = _paliers.removeAt(i);
+                                q.dispose();
+                                b.dispose();
+                              }),
+                              icon: const Icon(Icons.close),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (_paliers.isNotEmpty && _paliers.length < 3)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: () => setState(() => _paliers.add((TextEditingController(), TextEditingController()))),
+                          icon: const Icon(Icons.add),
+                          label: const Text('Ajouter un palier'),
+                        ),
+                      ),
+                    if (_paliers.isNotEmpty)
+                      Text('Puis ${_bonus.text} F à $_quantite ventes (objectif du défi).',
+                          style: TextStyle(fontSize: 12, color: couleurs.onSurfaceVariant)),
                     const SizedBox(height: 12),
                     SegmentedButton<ModeDefi>(
                       segments: const [

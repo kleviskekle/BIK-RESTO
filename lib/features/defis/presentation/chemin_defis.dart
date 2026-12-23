@@ -37,7 +37,7 @@ class CouleursNoeud {
 IconData _icone(EtatDefi e) => switch (e) {
       EtatDefi.reussi => Icons.star_rounded,
       EtatDefi.enCours => Icons.local_fire_department_rounded,
-      EtatDefi.aVenir => Icons.lock_rounded,
+      EtatDefi.aVenir => Icons.schedule_rounded,
       EtatDefi.pris => Icons.emoji_events_rounded,
       EtatDefi.manque => Icons.close_rounded,
       EtatDefi.arrete => Icons.block_rounded,
@@ -202,7 +202,8 @@ class CoffreDefis extends StatelessWidget {
                 height: h * 0.36,
                 decoration: BoxDecoration(
                   color: Color.lerp(corps, Colors.black, 0.08),
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(w * 0.22), bottom: Radius.circular(w * 0.05)),
+                  borderRadius:
+                      BorderRadius.vertical(top: Radius.circular(w * 0.22), bottom: Radius.circular(w * 0.05)),
                 ),
               ),
             ),
@@ -215,7 +216,8 @@ class CoffreDefis extends StatelessWidget {
             child: Container(
               width: w * 0.24,
               height: w * 0.24,
-              decoration: BoxDecoration(color: bande, shape: BoxShape.circle, border: Border.all(color: corps, width: 2)),
+              decoration:
+                  BoxDecoration(color: bande, shape: BoxShape.circle, border: Border.all(color: corps, width: 2)),
             ),
           ),
         ],
@@ -234,21 +236,134 @@ String _compteARebours(Duration d) {
 }
 
 String phraseEtat(Defi d, EtatDefi e, DateTime maintenant) => switch (e) {
-      EtatDefi.reussi => 'Gagné : ${montantCourt(d.bonusCfa)} ajoutés à votre pourboire',
-      EtatDefi.enCours => '${phraseRestant(d)} · reste ${_compteARebours(d.fin.difference(maintenant))}',
-      EtatDefi.aVenir => 'Commence à ${heure(d.debut)} · ${montantCourt(d.bonusCfa)} à gagner',
+      EtatDefi.reussi => 'Gagné : ${montantCourt(d.bonusGagneCfa)} ajoutés à votre pourboire',
+      EtatDefi.enCours => d.prochainPalier == null
+          ? 'Objectif gagné par ${d.gagnante} · reste ${_compteARebours(d.fin.difference(maintenant))}'
+          : '${phraseRestant(d)} · reste ${_compteARebours(d.fin.difference(maintenant))}',
+      EtatDefi.aVenir => 'Commence à ${heure(d.debut)} · ${montantCourt(d.bonusTotalCfa)} à gagner',
       EtatDefi.pris => 'Gagné par ${d.gagnante}',
       EtatDefi.manque => 'Terminé à ${heure(d.fin)} · ${d.vendus}/${d.quantite}',
       EtatDefi.arrete => 'Arrêté par le gérant',
     };
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Barre d'avancement avec paliers
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Barre verte avec un repère par palier (pièce dorée, cochée une fois gagnée).
+class BarrePaliers extends StatelessWidget {
+  const BarrePaliers({super.key, required this.defi, this.hauteur = 10, this.montants = true});
+
+  final Defi defi;
+  final double hauteur;
+
+  /// Affiche le gain sous chaque repère.
+  final bool montants;
+
+  @override
+  Widget build(BuildContext context) {
+    final gris = CouleursNoeud.gris(Theme.of(context).brightness).face;
+    final couleurs = Theme.of(context).colorScheme;
+    final paliers = defi.tousPaliers;
+    final pastille = hauteur + 10;
+    return LayoutBuilder(builder: (context, c) {
+      final largeur = c.maxWidth;
+      double x(int seuil) => (largeur * seuil / defi.quantite).clamp(pastille / 2, largeur - pastille / 2);
+      return SizedBox(
+        height: pastille + (montants ? 16 : 0),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              top: (pastille - hauteur) / 2,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(hauteur),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(end: defi.progression),
+                  duration: const Duration(milliseconds: 700),
+                  curve: Curves.easeOutCubic,
+                  builder: (_, v, __) => LinearProgressIndicator(
+                    value: v,
+                    minHeight: hauteur,
+                    color: const Color(0xFF58CC02),
+                    backgroundColor: gris,
+                  ),
+                ),
+              ),
+            ),
+            for (final p in paliers) ...[
+              Positioned(
+                left: x(p.seuil) - pastille / 2,
+                top: 0,
+                child: Container(
+                  width: pastille,
+                  height: pastille,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: p.gagne ? const Color(0xFF58CC02) : const Color(0xFFFFC800),
+                    border: Border.all(color: Colors.white, width: 2),
+                  ),
+                  child: Icon(
+                    p.gagne ? Icons.check_rounded : (p.final_ ? Icons.emoji_events_rounded : Icons.paid_rounded),
+                    size: pastille * 0.6,
+                    color: p.gagne ? Colors.white : const Color(0xFF8A5A00),
+                  ),
+                ),
+              ),
+              if (montants)
+                Positioned(
+                  left: (x(p.seuil) - 32).clamp(0.0, largeur - 64),
+                  width: 64,
+                  top: pastille + 1,
+                  child: Text(
+                    '${p.seuil} · ${montantCourt(p.bonusCfa)}',
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.visible,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: p.gagne ? const Color(0xFF46A302) : couleurs.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+            ],
+          ],
+        ),
+      );
+    });
+  }
+}
+
+String _rang(int r) => r == 1 ? '1re' : '${r}e';
+
+/// « Course : tu es 2e · Catherine mène avec 7 ».
+String? phraseCourse(Defi d) {
+  final rang = d.monRang;
+  if (rang == null) return null;
+  final tete = d.classement.first;
+  if (rang == 1) {
+    final second = d.classement[1];
+    return tete.vendus == second.vendus
+        ? 'Course : égalité avec ${second.nom} (${tete.vendus})'
+        : 'Course : vous menez, ${second.nom} suit avec ${second.vendus}';
+  }
+  return 'Course : vous êtes ${_rang(rang)} · ${tete.nom} mène avec ${tete.vendus}';
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Bandeau compact sur les écrans de la serveuse
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Mini chemin du jour + rappel du défi en cours. Rien si aucun défi.
+/// [onAjouter] : ajoute un produit du défi à la commande (bouton de la page).
 class BandeauDefis extends ConsumerWidget {
-  const BandeauDefis({super.key});
+  const BandeauDefis({super.key, this.onAjouter});
+
+  final void Function(String produitId)? onAjouter;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -258,9 +373,9 @@ class BandeauDefis extends ConsumerWidget {
     final chemin = defis.chemin;
     final enAvant = defis.enAvant(maintenant);
     final tousGagnes = chemin.every((d) => d.gagne);
-    final theme = Theme.of(context);
-    final couleurs = theme.colorScheme;
+    final couleurs = Theme.of(context).colorScheme;
     final etatAvant = enAvant?.etat(maintenant);
+    final course = enAvant != null && etatAvant == EtatDefi.enCours ? phraseCourse(enAvant) : null;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
@@ -275,7 +390,7 @@ class BandeauDefis extends ConsumerWidget {
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: () => ouvrirCheminDefis(context),
+          onTap: () => ouvrirCheminDefis(context, onAjouter: onAjouter),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
             child: Column(
@@ -325,22 +440,18 @@ class BandeauDefis extends ConsumerWidget {
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: couleurs.onSurface),
                   ),
                   if (etatAvant == EtatDefi.enCours) ...[
-                    const SizedBox(height: 6),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(end: enAvant.progression),
-                        duration: const Duration(milliseconds: 700),
-                        curve: Curves.easeOutCubic,
-                        builder: (_, v, __) => LinearProgressIndicator(
-                          value: v,
-                          minHeight: 8,
-                          color: const Color(0xFF58CC02),
-                          backgroundColor: CouleursNoeud.gris(theme.brightness).face,
-                        ),
-                      ),
-                    ),
+                    const SizedBox(height: 4),
+                    BarrePaliers(defi: enAvant, hauteur: 8, montants: false),
                   ],
+                  if (course != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(course,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: couleurs.onSurfaceVariant)),
+                    ),
                 ] else if (tousGagnes)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
@@ -373,23 +484,29 @@ class _Trait extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Page plein écran : le chemin
+// Page plein écran : défi du moment, course, puis le chemin
 // ─────────────────────────────────────────────────────────────────────────────
 
-Future<void> ouvrirCheminDefis(BuildContext context) => Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const PageCheminDefis(), fullscreenDialog: true),
+Future<void> ouvrirCheminDefis(BuildContext context, {void Function(String produitId)? onAjouter}) =>
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => PageCheminDefis(onAjouter: onAjouter), fullscreenDialog: true),
     );
 
 class PageCheminDefis extends ConsumerWidget {
-  const PageCheminDefis({super.key});
+  const PageCheminDefis({super.key, this.onAjouter});
+
+  /// Ajoute un produit à la commande en cours ; la page se ferme ensuite.
+  final void Function(String produitId)? onAjouter;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final defis = ref.watch(mesDefisProvider).valueOrNull ?? MesDefis.vide;
     final maintenant = ref.watch(maintenantDefisProvider);
     final chemin = defis.chemin;
+    final enAvant = defis.enAvant(maintenant);
     final tousGagnes = chemin.isNotEmpty && chemin.every((d) => d.gagne);
     final couleurs = Theme.of(context).colorScheme;
+    const amplitude = 52.0;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Mes défis du jour')),
@@ -398,8 +515,20 @@ class PageCheminDefis extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
-            _EnTete(defis: defis, maintenant: maintenant),
-            const SizedBox(height: 24),
+            if (enAvant != null)
+              CarteDefiDuMoment(
+                defi: enAvant,
+                maintenant: maintenant,
+                onAjouter: onAjouter == null
+                    ? null
+                    : (id) {
+                        Navigator.of(context).pop();
+                        onAjouter!(id);
+                      },
+              )
+            else
+              _EnTete(defis: defis, maintenant: maintenant),
+            const SizedBox(height: 20),
             if (chemin.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(32),
@@ -408,22 +537,34 @@ class PageCheminDefis extends ConsumerWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(color: couleurs.onSurfaceVariant),
                 ),
+              )
+            else ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('Le chemin du jour',
+                        style: TextStyle(fontWeight: FontWeight.w800, color: couleurs.onSurface, fontSize: 16)),
+                  ),
+                  Text('Gagné : ${montantCourt(defis.bonusJourCfa)}',
+                      style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF46A302))),
+                ],
               ),
+              const SizedBox(height: 12),
+            ],
             for (var i = 0; i < chemin.length; i++)
               _EtapeChemin(
                 defi: chemin[i],
                 etat: chemin[i].etat(maintenant),
-                decalage: math.sin(i * 0.95) * 70,
+                decalage: math.sin(i * 0.95) * amplitude,
                 maintenant: maintenant,
               ),
             if (chemin.isNotEmpty)
               Transform.translate(
-                offset: Offset(math.sin(chemin.length * 0.95) * 70, 0),
+                offset: Offset(math.sin(chemin.length * 0.95) * amplitude, 0),
                 child: Column(
                   children: [
-                    const SizedBox(height: 8),
-                    CoffreDefis(ouvert: tousGagnes, taille: 72),
-                    const SizedBox(height: 8),
+                    CoffreDefis(ouvert: tousGagnes, taille: 56),
+                    const SizedBox(height: 6),
                     Text(
                       tousGagnes ? 'Coffre ouvert : ${montantCourt(defis.bonusJourCfa)} gagnés !' : 'Coffre du jour',
                       style: TextStyle(fontWeight: FontWeight.w700, color: couleurs.onSurfaceVariant),
@@ -433,6 +574,197 @@ class PageCheminDefis extends ConsumerWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Grande carte du défi en cours (ou du prochain) : avancement avec paliers,
+/// temps qui reste, boutons d'ajout rapide et course entre serveuses.
+class CarteDefiDuMoment extends StatelessWidget {
+  const CarteDefiDuMoment({super.key, required this.defi, required this.maintenant, this.onAjouter});
+
+  final Defi defi;
+  final DateTime maintenant;
+  final void Function(String produitId)? onAjouter;
+
+  @override
+  Widget build(BuildContext context) {
+    final couleurs = Theme.of(context).colorScheme;
+    final etat = defi.etat(maintenant);
+    final enCours = etat == EtatDefi.enCours;
+    final reste = enCours ? defi.fin.difference(maintenant) : defi.debut.difference(maintenant);
+    final prochain = defi.prochainPalier;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      decoration: BoxDecoration(
+        color: couleurs.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: enCours ? const Color(0xFFFFC800) : couleurs.outlineVariant, width: 2),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 12, offset: const Offset(0, 4))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Flexible(
+                flex: 6,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: enCours ? const Color(0xFFFFC800) : couleurs.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    enCours ? 'DÉFI DU MOMENT' : 'PROCHAIN DÉFI',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      color: enCours ? const Color(0xFF8A5A00) : couleurs.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Icon(Icons.timer_outlined, size: 18, color: couleurs.onSurfaceVariant),
+              const SizedBox(width: 4),
+              Flexible(
+                flex: 4,
+                child: Text(
+                  enCours ? 'reste ${_compteARebours(reste)}' : 'dans ${_compteARebours(reste)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w700, color: couleurs.onSurfaceVariant),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text('${defi.vendus.clamp(0, defi.quantite)}',
+                  style:
+                      const TextStyle(fontSize: 40, height: 1, fontWeight: FontWeight.w900, color: Color(0xFF46A302))),
+              Text(' / ${defi.quantite}',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: couleurs.onSurfaceVariant)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(defi.nomProduits,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: couleurs.onSurface)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          BarrePaliers(defi: defi, hauteur: 12),
+          const SizedBox(height: 6),
+          Text(
+            !enCours
+                ? 'De ${heure(defi.debut)} à ${heure(defi.fin)} · ${montantCourt(defi.bonusTotalCfa)} à gagner'
+                : prochain == null
+                    ? (defi.gagne ? 'Objectif atteint, bravo !' : 'Objectif gagné par ${defi.gagnante}')
+                    : defi.restantProchain == 1
+                        ? 'Plus qu\'une vente pour ${montantCourt(prochain.bonusCfa)} !'
+                        : 'Plus que ${defi.restantProchain} pour ${montantCourt(prochain.bonusCfa)}',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: couleurs.onSurface),
+          ),
+          if (defi.mode == ModeDefi.premiere)
+            Text('La première à ${defi.quantite} gagne ${montantCourt(defi.bonusCfa)}.',
+                style: TextStyle(fontSize: 12, color: couleurs.onSurfaceVariant)),
+          if (enCours && onAjouter != null && prochain != null) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final p in defi.produits.take(3))
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF58CC02),
+                      foregroundColor: Colors.white,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      onAjouter!(p.id);
+                    },
+                    icon: const Icon(Icons.add_rounded),
+                    label: Text(p.nom, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+            ),
+          ],
+          if (defi.classement.length > 1) ...[
+            const SizedBox(height: 14),
+            Text('La course', style: TextStyle(fontWeight: FontWeight.w800, color: couleurs.onSurface)),
+            const SizedBox(height: 6),
+            for (var i = 0; i < defi.classement.length && i < 5; i++)
+              _LigneCourse(rang: i + 1, ligne: defi.classement[i], quantite: defi.quantite),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _LigneCourse extends StatelessWidget {
+  const _LigneCourse({required this.rang, required this.ligne, required this.quantite});
+
+  final int rang;
+  final RangDefi ligne;
+  final int quantite;
+
+  @override
+  Widget build(BuildContext context) {
+    final couleurs = Theme.of(context).colorScheme;
+    final medaille = switch (rang) {
+      1 => const Color(0xFFFFC800),
+      2 => const Color(0xFFB0BEC5),
+      3 => const Color(0xFFD7A26C),
+      _ => couleurs.surfaceContainerHighest,
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 11,
+            backgroundColor: medaille,
+            child:
+                Text('$rang', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.black87)),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 86,
+            child: Text(
+              ligne.moi ? 'Vous' : ligne.nom,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontWeight: ligne.moi ? FontWeight.w900 : FontWeight.w600),
+            ),
+          ),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(5),
+              child: LinearProgressIndicator(
+                value: quantite == 0 ? 0 : (ligne.vendus / quantite).clamp(0, 1).toDouble(),
+                minHeight: 8,
+                color: ligne.moi ? const Color(0xFF58CC02) : const Color(0xFF94A3B8),
+                backgroundColor: couleurs.surfaceContainerHighest,
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 34,
+            child:
+                Text('${ligne.vendus}', textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w800)),
+          ),
+        ],
       ),
     );
   }
@@ -490,18 +822,13 @@ class _EtapeChemin extends StatelessWidget {
     final couleurs = Theme.of(context).colorScheme;
     final actif = etat == EtatDefi.enCours;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Transform.translate(
         offset: Offset(decalage, 0),
         child: Column(
           children: [
-            NoeudDefi(
-              defi: defi,
-              etat: etat,
-              taille: actif ? 78 : 64,
-              onTap: () => _detail(context),
-            ),
-            const SizedBox(height: 6),
+            NoeudDefi(defi: defi, etat: etat, taille: actif ? 58 : 50, onTap: () => _detail(context)),
+            const SizedBox(height: 4),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 240),
               child: Column(
@@ -511,20 +838,14 @@ class _EtapeChemin extends StatelessWidget {
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontWeight: FontWeight.w800, color: couleurs.onSurface),
+                    style: TextStyle(fontWeight: FontWeight.w800, color: couleurs.onSurface, fontSize: 13),
                   ),
                   Text(
-                    '${heure(defi.debut)}–${heure(defi.fin)} · ${montantCourt(defi.bonusCfa)}',
+                    etat == EtatDefi.aVenir
+                        ? 'À ${heure(defi.debut)} · ${montantCourt(defi.bonusTotalCfa)}'
+                        : '${heure(defi.debut)}–${heure(defi.fin)} · ${montantCourt(defi.bonusTotalCfa)}',
                     style: TextStyle(fontSize: 12, color: couleurs.onSurfaceVariant),
                   ),
-                  if (actif)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        defi.restant == 1 ? 'Plus qu\'une vente !' : 'Plus que ${defi.restant}',
-                        style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFE0A100)),
-                      ),
-                    ),
                 ],
               ),
             ),
@@ -552,19 +873,17 @@ class _EtapeChemin extends StatelessWidget {
               Text(phraseEtat(defi, etat, maintenant), style: const TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 12),
               _Ligne(Icons.schedule, 'De ${heure(defi.debut)} à ${heure(defi.fin)}'),
-              _Ligne(Icons.payments_outlined, 'Bonus : ${montantCourt(defi.bonusCfa)}, versé dans votre pourboire'),
+              _Ligne(
+                Icons.payments_outlined,
+                defi.paliers.isEmpty
+                    ? 'Bonus : ${montantCourt(defi.bonusCfa)}, versé dans votre pourboire'
+                    : 'Gains : ${defi.tousPaliers.map((p) => '${montantCourt(p.bonusCfa)} à ${p.seuil}').join(', ')}, '
+                        'versés dans votre pourboire',
+              ),
               _Ligne(Icons.flag_outlined, defi.mode.libelle),
               _Ligne(Icons.restaurant_menu, 'Produits qui comptent : ${defi.produits.map((p) => p.nom).join(', ')}'),
               const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: LinearProgressIndicator(
-                  value: defi.progression,
-                  minHeight: 10,
-                  color: const Color(0xFF58CC02),
-                  backgroundColor: couleurs.surfaceContainerHighest,
-                ),
-              ),
+              BarrePaliers(defi: defi),
               const SizedBox(height: 4),
               Text('${defi.vendus} vendus sur ${defi.quantite}', style: TextStyle(color: couleurs.onSurfaceVariant)),
             ],
@@ -631,7 +950,7 @@ class PastilleDefi extends ConsumerWidget {
                   const Icon(Icons.local_fire_department_rounded, size: 14, color: Color(0xFF8A5A00)),
                   const SizedBox(width: 2),
                   Text(
-                    'Défi ${defi.restant}',
+                    'Défi ${defi.restantProchain}',
                     style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF8A5A00)),
                   ),
                 ],
@@ -670,6 +989,9 @@ class _DialogueVictoireState extends State<_DialogueVictoire> with SingleTickerP
   late final _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
   bool _ouvert = false;
 
+  /// Objectif final (sinon un palier intermédiaire).
+  bool get _final => widget.defi.aCollecterSeuil == null || widget.defi.aCollecterSeuil! >= widget.defi.quantite;
+
   @override
   void initState() {
     super.initState();
@@ -706,10 +1028,13 @@ class _DialogueVictoireState extends State<_DialogueVictoire> with SingleTickerP
               ),
             ),
             const SizedBox(height: 8),
-            const Text('Défi réussi !', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+            Text(_final ? 'Défi réussi !' : 'Palier atteint !',
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
             const SizedBox(height: 6),
             Text(
-              '${d.quantite} ${d.nomProduits} vendus. ',
+              _final
+                  ? '${d.quantite} ${d.nomProduits} vendus.'
+                  : '${d.aCollecterSeuil ?? d.vendus} ${d.nomProduits} vendus. Prochain gain à ${d.prochainPalier?.seuil ?? d.quantite} !',
               textAlign: TextAlign.center,
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
@@ -717,7 +1042,7 @@ class _DialogueVictoireState extends State<_DialogueVictoire> with SingleTickerP
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 300),
               child: Text(
-                _ouvert ? '+${montantCourt(d.bonusCfa)}' : 'Ouvrez le coffre',
+                _ouvert ? '+${montantCourt(d.aCollecterCfa > 0 ? d.aCollecterCfa : d.bonusCfa)}' : 'Ouvrez le coffre',
                 key: ValueKey(_ouvert),
                 style: TextStyle(
                   fontSize: _ouvert ? 34 : 18,

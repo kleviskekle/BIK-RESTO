@@ -368,6 +368,30 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
     }
   }
 
+  /// Bouton « + produit » de la carte Défi du moment : ajoute à la commande
+  /// en cours et revient sur l'onglet Commande.
+  void _ajouterProduitDefi(String produitId) {
+    if (!mounted) return;
+    final produits = ref.read(produitsProvider).valueOrNull ?? const <Produit>[];
+    final p = produits.where((p) => p.id == produitId).firstOrNull;
+    final messager = ScaffoldMessenger.of(context);
+    if (p == null || !p.disponible) {
+      messager.showSnackBar(const SnackBar(content: Text("Ce produit n'est pas disponible en ce moment.")));
+      return;
+    }
+    final qte = ref.read(panierProvider).quantiteDe(p.id);
+    if (p.quantiteMax != null && qte >= p.quantiteMax!) {
+      messager.showSnackBar(SnackBar(content: Text('Plus de ${p.nom} disponible.')));
+      return;
+    }
+    ref.read(panierProvider.notifier).ajouter(p);
+    setState(() => _onglet = 0);
+    messager.showSnackBar(SnackBar(
+      duration: const Duration(seconds: 2),
+      content: Text('${p.nom} ajouté à la commande'),
+    ));
+  }
+
   void _afficherAnnoncesDefis(List<AnnonceDefi> annonces) {
     if (!mounted || annonces.isEmpty) return;
     final a = annonces.last;
@@ -379,7 +403,7 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
       action: SnackBarAction(
         label: 'Voir',
         textColor: Colors.white,
-        onPressed: () => ouvrirCheminDefis(context),
+        onPressed: () => ouvrirCheminDefis(context, onAjouter: _ajouterProduitDefi),
       ),
       content: Row(
         children: [
@@ -541,7 +565,7 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
           children: [
             if (_onglet != 2)
               BandeauMesVentes(onTap: _onglet == 0 ? () => setState(() => _onglet = 1) : null),
-            const BandeauDefis(),
+            BandeauDefis(onAjouter: _ajouterProduitDefi),
             Expanded(
               child: switch (_onglet) {
                 0 => _PanneauCommande(avantValidation: _proposerAvantValidation),

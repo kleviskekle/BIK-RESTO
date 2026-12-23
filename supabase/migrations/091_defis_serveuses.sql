@@ -25,6 +25,15 @@
 --   premiere : seule la première qui l'atteint gagne (course).
 -- Un défi peut viser toutes les serveuses ou une seule.
 --
+-- Paliers (facultatifs, 3 au plus) : petits gains en chemin, par exemple
+-- 200 F à 3 ventes, 300 F à 6, puis le bonus du défi à 10. Chaque palier se
+-- gagne et se retire comme l'objectif final. En mode « premiere », seul
+-- l'objectif final est réservé à la première ; les paliers restent ouverts
+-- à toutes.
+--
+-- Course : chaque serveuse voit où en sont les autres sur les défis ouverts
+-- à toute l'équipe (prénom et nombre vendu).
+--
 -- Nouvelles tables (RLS activé, sans politique : accès par les fonctions
 -- ci-dessous). Seule table existante touchée : pourboire_transactions
 -- (insertion de lignes « ajustement », type déjà autorisé). Relançable.
@@ -41,6 +50,8 @@ create table if not exists public.defis (
   fin            timestamptz not null,
   bonus_cfa      integer not null check (bonus_cfa between 0 and 100000),
   mode           text not null default 'chacune' check (mode in ('chacune', 'premiere')),
+  -- Paliers intermédiaires : [{"quantite": 3, "bonus_cfa": 200}, ...], triés.
+  paliers        jsonb not null default '[]'::jsonb check (jsonb_typeof(paliers) = 'array'),
   utilisateur_id uuid references public.utilisateurs(id) on delete cascade,
   actif          boolean not null default true,
   cree_par_id    uuid references public.utilisateurs(id) on delete set null,
@@ -56,16 +67,19 @@ create table if not exists public.defi_produits (
 );
 create index if not exists defi_produits_produit_idx on public.defi_produits (produit_id);
 
+-- Un gain par serveuse et par palier (seuil = quantité du palier ; l'objectif
+-- final a seuil = defis.quantite).
 create table if not exists public.defi_gains (
   defi_id        uuid not null references public.defis(id) on delete cascade,
   utilisateur_id uuid not null references public.utilisateurs(id) on delete cascade,
+  seuil          integer not null,
   restaurant_id  uuid not null references public.restaurants(id) on delete cascade,
   statut         text not null check (statut in ('gagne', 'retire')),
   bonus_cfa      integer not null,
   gagne_le       timestamptz not null default now(),
   vu_le          timestamptz,
   modifie_le     timestamptz not null default now(),
-  primary key (defi_id, utilisateur_id)
+  primary key (defi_id, utilisateur_id, seuil)
 );
 create index if not exists defi_gains_utilisateur_idx on public.defi_gains (utilisateur_id, gagne_le desc);
 
@@ -110,8 +124,22 @@ as $fn$
   from public.defis d where d.id = p_defi_id;
 $fn$;
 
+-- Tous les paliers d'un défi, objectif final compris (dernier).
+create or replace function public.defi_paliers(d public.defis)
+returns table (seuil integer, bonus_cfa integer, final boolean)
+language sql stable security definer set search_path = public
+as $fn$
+  select x.seuil, x.bonus_cfa, x.final from (
+    select (p->>'quantite')::int as seuil, (p->>'bonus_cfa')::int as bonus_cfa, false as final
+    from jsonb_array_elements(d.paliers) p
+    where (p->>'quantite')::int < d.quantite
+    union all
+    select d.quantite, d.bonus_cfa, true
+  ) x order by x.seuil;
+$fn$;
+
 -- ---------------------------------------------------------------------------
--- Évalue un défi pour une serveuse : crédite ou retire le bonus.
+-- Évalue un défi pour une serveuse : crédite ou retire chaque palier.
 -- ---------------------------------------------------------------------------
 create or replace function public.defi_evaluer(p_defi_id uuid, p_utilisateur_id uuid)
 returns void
@@ -120,7 +148,10 @@ as $fn$
 declare
   d        public.defis%rowtype;
   g        public.defi_gains%rowtype;
+  pa       record;
   v_vendus int;
+  v_trouve boolean;
+  v_quoi   text;
 begin
   -- Un défi à la fois : deux encaissements simultanés en mode « premiere »
   -- ne peuvent pas gagner tous les deux.
@@ -140,35 +171,41 @@ begin
   end if;
 
   v_vendus := public.defi_vendus(d.id, p_utilisateur_id);
-  select * into g from public.defi_gains
-   where defi_id = d.id and utilisateur_id = p_utilisateur_id for update;
 
-  if v_vendus >= d.quantite and (not found or g.statut = 'retire') then
-    if d.mode = 'premiere' and exists (
-         select 1 from public.defi_gains x
-         where x.defi_id = d.id and x.statut = 'gagne' and x.utilisateur_id <> p_utilisateur_id) then
-      return;
+  for pa in select * from public.defi_paliers(d) loop
+    select * into g from public.defi_gains
+     where defi_id = d.id and utilisateur_id = p_utilisateur_id and seuil = pa.seuil for update;
+    v_trouve := found;
+    v_quoi := case when pa.final then '' else ' (palier ' || pa.seuil || '/' || d.quantite || ')' end;
+
+    if v_vendus >= pa.seuil and (not v_trouve or g.statut = 'retire') then
+      if pa.final and d.mode = 'premiere' and exists (
+           select 1 from public.defi_gains x
+           where x.defi_id = d.id and x.seuil = pa.seuil and x.statut = 'gagne'
+             and x.utilisateur_id <> p_utilisateur_id) then
+        continue;
+      end if;
+      insert into public.defi_gains (defi_id, utilisateur_id, seuil, restaurant_id, statut, bonus_cfa, gagne_le, vu_le, modifie_le)
+      values (d.id, p_utilisateur_id, pa.seuil, d.restaurant_id, 'gagne', pa.bonus_cfa, now(), null, now())
+      on conflict (defi_id, utilisateur_id, seuil) do update
+        set statut = 'gagne', bonus_cfa = excluded.bonus_cfa, gagne_le = now(), vu_le = null, modifie_le = now();
+      if pa.bonus_cfa > 0 then
+        insert into public.pourboire_transactions
+          (utilisateur_id, restaurant_id, type, montant_cfa, description)
+        values (p_utilisateur_id, d.restaurant_id, 'ajustement', pa.bonus_cfa,
+                'Bonus défi' || v_quoi || ' : ' || public.defi_libelle(d.id));
+      end if;
+    elsif v_vendus < pa.seuil and v_trouve and g.statut = 'gagne' then
+      update public.defi_gains set statut = 'retire', modifie_le = now()
+       where defi_id = d.id and utilisateur_id = p_utilisateur_id and seuil = pa.seuil;
+      if g.bonus_cfa > 0 then
+        insert into public.pourboire_transactions
+          (utilisateur_id, restaurant_id, type, montant_cfa, description)
+        values (p_utilisateur_id, d.restaurant_id, 'ajustement', -g.bonus_cfa,
+                'Bonus défi' || v_quoi || ' retiré (commande annulée) : ' || public.defi_libelle(d.id));
+      end if;
     end if;
-    insert into public.defi_gains (defi_id, utilisateur_id, restaurant_id, statut, bonus_cfa, gagne_le, vu_le, modifie_le)
-    values (d.id, p_utilisateur_id, d.restaurant_id, 'gagne', d.bonus_cfa, now(), null, now())
-    on conflict (defi_id, utilisateur_id) do update
-      set statut = 'gagne', bonus_cfa = excluded.bonus_cfa, gagne_le = now(), vu_le = null, modifie_le = now();
-    if d.bonus_cfa > 0 then
-      insert into public.pourboire_transactions
-        (utilisateur_id, restaurant_id, type, montant_cfa, description)
-      values (p_utilisateur_id, d.restaurant_id, 'ajustement', d.bonus_cfa,
-              'Bonus défi : ' || public.defi_libelle(d.id));
-    end if;
-  elsif v_vendus < d.quantite and found and g.statut = 'gagne' then
-    update public.defi_gains set statut = 'retire', modifie_le = now()
-     where defi_id = d.id and utilisateur_id = p_utilisateur_id;
-    if g.bonus_cfa > 0 then
-      insert into public.pourboire_transactions
-        (utilisateur_id, restaurant_id, type, montant_cfa, description)
-      values (p_utilisateur_id, d.restaurant_id, 'ajustement', -g.bonus_cfa,
-              'Bonus défi retiré (commande annulée) : ' || public.defi_libelle(d.id));
-    end if;
-  end if;
+  end loop;
 end;
 $fn$;
 
@@ -277,6 +314,9 @@ as $fn$
     'fin', d.fin,
     'bonus_cfa', d.bonus_cfa,
     'mode', d.mode,
+    'paliers', coalesce((
+      select jsonb_agg(jsonb_build_object('quantite', p.seuil, 'bonus_cfa', p.bonus_cfa) order by p.seuil)
+      from public.defi_paliers(d) p where not p.final), '[]'::jsonb),
     'actif', d.actif,
     'utilisateur_id', d.utilisateur_id,
     'produits', coalesce((
@@ -309,23 +349,48 @@ begin
         select d.debut, d.fin, d.id,
                public.defi_json(d) || jsonb_build_object(
                  'vendus', public.defi_vendus(d.id, v.id),
-                 'gagne', coalesce(g.statut = 'gagne', false),
-                 'gagne_le', case when g.statut = 'gagne' then g.gagne_le end,
-                 'vu', g.vu_le is not null,
-                 'bonus_gagne_cfa', case when g.statut = 'gagne' then g.bonus_cfa else 0 end,
+                 'gagne', exists (select 1 from public.defi_gains g where g.defi_id = d.id
+                                    and g.utilisateur_id = v.id and g.seuil = d.quantite and g.statut = 'gagne'),
+                 'paliers_gagnes', coalesce((
+                   select jsonb_agg(g.seuil order by g.seuil) from public.defi_gains g
+                   where g.defi_id = d.id and g.utilisateur_id = v.id and g.statut = 'gagne'), '[]'::jsonb),
+                 'bonus_gagne_cfa', coalesce((
+                   select sum(g.bonus_cfa) from public.defi_gains g
+                   where g.defi_id = d.id and g.utilisateur_id = v.id and g.statut = 'gagne'), 0),
+                 -- Gains pas encore « collectés » (coffre à ouvrir).
+                 'vu', not exists (select 1 from public.defi_gains g where g.defi_id = d.id
+                                     and g.utilisateur_id = v.id and g.statut = 'gagne' and g.vu_le is null),
+                 'a_collecter_cfa', coalesce((
+                   select sum(g.bonus_cfa) from public.defi_gains g
+                   where g.defi_id = d.id and g.utilisateur_id = v.id and g.statut = 'gagne' and g.vu_le is null), 0),
+                 'a_collecter_seuil', (
+                   select max(g.seuil) from public.defi_gains g
+                   where g.defi_id = d.id and g.utilisateur_id = v.id and g.statut = 'gagne' and g.vu_le is null),
                  'gagnante', (
                    select coalesce(nullif(trim(u.prenom), ''), u.nom)
                    from public.defi_gains x join public.utilisateurs u on u.id = x.utilisateur_id
-                   where d.mode = 'premiere' and x.defi_id = d.id and x.statut = 'gagne'
-                     and x.utilisateur_id <> v.id
-                   limit 1)
+                   where d.mode = 'premiere' and x.defi_id = d.id and x.seuil = d.quantite
+                     and x.statut = 'gagne' and x.utilisateur_id <> v.id
+                   limit 1),
+                 -- Course : défis ouverts à toute l'équipe, serveuses actives.
+                 'classement', case when d.utilisateur_id is null then coalesce((
+                   select jsonb_agg(jsonb_build_object('nom', c.nom, 'vendus', c.vendus, 'moi', c.moi)
+                                    order by c.vendus desc, c.moi desc, c.nom)
+                   from (
+                     select coalesce(nullif(trim(u.prenom), ''), u.nom) as nom,
+                            public.defi_vendus(d.id, u.id) as vendus,
+                            u.id = v.id as moi
+                     from public.utilisateurs u
+                     where u.restaurant_id = d.restaurant_id and u.role::text = 'serveuse'
+                       and coalesce(u.actif, true)
+                   ) c), '[]'::jsonb) else '[]'::jsonb end
                ) as j
         from public.defis d
-        left join public.defi_gains g on g.defi_id = d.id and g.utilisateur_id = v.id
         where d.restaurant_id = v.restaurant_id
           and d.debut < v_fin and d.fin > v_debut
           and (d.utilisateur_id is null or d.utilisateur_id = v.id)
-          and (d.actif or g.statut = 'gagne')
+          and (d.actif or exists (select 1 from public.defi_gains g where g.defi_id = d.id
+                                    and g.utilisateur_id = v.id and g.statut = 'gagne'))
       ) x), '[]'::jsonb),
     'bonus_jour_cfa', coalesce((
       select sum(g.bonus_cfa) from public.defi_gains g join public.defis d on d.id = g.defi_id
@@ -345,7 +410,7 @@ declare
 begin
   v := public.exiger_employe(array['serveuse', 'manager', 'admin', 'brochettier']);
   update public.defi_gains set vu_le = now()
-   where defi_id = p_defi_id and utilisateur_id = v.id and vu_le is null;
+   where defi_id = p_defi_id and utilisateur_id = v.id and statut = 'gagne' and vu_le is null;
 end;
 $fn$;
 
@@ -382,13 +447,15 @@ begin
                           'id', u.id,
                           'nom', coalesce(nullif(trim(concat_ws(' ', u.prenom, u.nom_famille)), ''), u.nom),
                           'vendus', public.defi_vendus(d.id, u.id),
-                          'gagne', coalesce(g.statut = 'gagne', false),
-                          'gagne_le', case when g.statut = 'gagne' then g.gagne_le end)
-                        order by coalesce(g.statut = 'gagne', false) desc, public.defi_vendus(d.id, u.id) desc, u.nom)
+                          'gagne', exists (select 1 from public.defi_gains g where g.defi_id = d.id
+                                             and g.utilisateur_id = u.id and g.seuil = d.quantite and g.statut = 'gagne'),
+                          'bonus_cfa', coalesce((select sum(g.bonus_cfa) from public.defi_gains g
+                                                 where g.defi_id = d.id and g.utilisateur_id = u.id and g.statut = 'gagne'), 0))
+                        order by public.defi_vendus(d.id, u.id) desc, u.nom)
                  from public.utilisateurs u
-                 left join public.defi_gains g on g.defi_id = d.id and g.utilisateur_id = u.id
                  where u.restaurant_id = d.restaurant_id and u.role::text = 'serveuse'
-                   and (coalesce(u.actif, true) or g.statut is not null)
+                   and (coalesce(u.actif, true) or exists (select 1 from public.defi_gains g
+                                                           where g.defi_id = d.id and g.utilisateur_id = u.id))
                    and (d.utilisateur_id is null or d.utilisateur_id = u.id)), '[]'::jsonb),
                'bonus_verses_cfa', coalesce((
                  select sum(g.bonus_cfa) from public.defi_gains g
@@ -429,7 +496,8 @@ create or replace function public.creer_defi(
   p_mode           text default 'chacune',
   p_utilisateur_id uuid default null,
   p_titre          text default '',
-  p_restaurant_id  uuid default null)
+  p_restaurant_id  uuid default null,
+  p_paliers        jsonb default '[]'::jsonb)
 returns jsonb
 language plpgsql volatile security definer set search_path = public
 as $fn$
@@ -440,6 +508,8 @@ declare
   v_fin     timestamptz;
   v_id      uuid;
   v_nb      int;
+  v_paliers jsonb;
+  v_nb_ok   boolean;
   s         record;
 begin
   v := public.exiger_employe(array['manager', 'admin']);
@@ -456,6 +526,26 @@ begin
   end if;
   if coalesce(p_mode, 'chacune') not in ('chacune', 'premiere') then
     raise exception 'Mode inconnu';
+  end if;
+
+  -- Paliers : 3 au plus, quantités distinctes entre 1 et l'objectif - 1.
+  if jsonb_typeof(coalesce(p_paliers, '[]'::jsonb)) <> 'array' or jsonb_array_length(coalesce(p_paliers, '[]'::jsonb)) > 3 then
+    raise exception 'Trois paliers au plus';
+  end if;
+  if exists (
+       select 1 from jsonb_array_elements(coalesce(p_paliers, '[]'::jsonb)) p
+       where jsonb_typeof(p->'quantite') <> 'number' or jsonb_typeof(p->'bonus_cfa') <> 'number'
+          or (p->>'quantite')::numeric <> trunc((p->>'quantite')::numeric)
+          or (p->>'quantite')::int not between 1 and p_quantite - 1
+          or (p->>'bonus_cfa')::numeric not between 0 and 100000) then
+    raise exception 'Palier invalide : quantité entre 1 et %, bonus entre 0 et 100 000 FCFA', p_quantite - 1;
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('quantite', q, 'bonus_cfa', b) order by q), '[]'::jsonb), count(distinct q) = count(*)
+    into v_paliers, v_nb_ok
+  from (select (p->>'quantite')::int q, round((p->>'bonus_cfa')::numeric)::int b
+        from jsonb_array_elements(coalesce(p_paliers, '[]'::jsonb)) p) x;
+  if not v_nb_ok then
+    raise exception 'Deux paliers ont la même quantité';
   end if;
 
   v_debut := (coalesce(p_jour, (now() at time zone 'Africa/Lome')::date) + p_heure_debut::time) at time zone 'Africa/Lome';
@@ -480,9 +570,9 @@ begin
     raise exception 'Serveuse inconnue dans cet établissement';
   end if;
 
-  insert into public.defis (restaurant_id, titre, quantite, debut, fin, bonus_cfa, mode, utilisateur_id, cree_par_id)
+  insert into public.defis (restaurant_id, titre, quantite, debut, fin, bonus_cfa, mode, paliers, utilisateur_id, cree_par_id)
   values (v_rest_id, left(trim(coalesce(p_titre, '')), 80), p_quantite, v_debut, v_fin, p_bonus_cfa,
-          coalesce(p_mode, 'chacune'), p_utilisateur_id, v.id)
+          coalesce(p_mode, 'chacune'), v_paliers, p_utilisateur_id, v.id)
   returning id into v_id;
 
   insert into public.defi_produits (defi_id, produit_id)
@@ -532,17 +622,18 @@ revoke execute on function public.defi_evaluer(uuid, uuid) from public, anon, au
 revoke execute on function public.defis_synchroniser_commande(uuid) from public, anon, authenticated;
 revoke execute on function public.defis_restaurant(public.utilisateurs, uuid) from public, anon, authenticated;
 revoke execute on function public.defi_json(public.defis) from public, anon, authenticated;
+revoke execute on function public.defi_paliers(public.defis) from public, anon, authenticated;
 revoke execute on function public.trg_defis_commande() from public, anon, authenticated;
 revoke execute on function public.trg_defis_ligne() from public, anon, authenticated;
 revoke execute on function public.mes_defis() from public, anon;
 revoke execute on function public.collecter_defi(uuid) from public, anon;
 revoke execute on function public.defis_equipe(date, uuid) from public, anon;
-revoke execute on function public.creer_defi(uuid[], integer, date, text, text, integer, text, uuid, text, uuid) from public, anon;
+revoke execute on function public.creer_defi(uuid[], integer, date, text, text, integer, text, uuid, text, uuid, jsonb) from public, anon;
 revoke execute on function public.arreter_defi(uuid, uuid) from public, anon;
 grant execute on function public.mes_defis() to authenticated;
 grant execute on function public.collecter_defi(uuid) to authenticated;
 grant execute on function public.defis_equipe(date, uuid) to authenticated;
-grant execute on function public.creer_defi(uuid[], integer, date, text, text, integer, text, uuid, text, uuid) to authenticated;
+grant execute on function public.creer_defi(uuid[], integer, date, text, text, integer, text, uuid, text, uuid, jsonb) to authenticated;
 grant execute on function public.arreter_defi(uuid, uuid) to authenticated;
 
 commit;

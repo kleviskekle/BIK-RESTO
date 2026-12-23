@@ -50,6 +50,35 @@ class ProduitDefi extends Equatable {
   List<Object?> get props => [id, nom];
 }
 
+/// Un palier : un gain dès [seuil] ventes. Le dernier est l'objectif du défi.
+class PalierDefi extends Equatable {
+  const PalierDefi({required this.seuil, required this.bonusCfa, this.gagne = false, this.final_ = false});
+
+  final int seuil;
+  final int bonusCfa;
+  final bool gagne;
+
+  /// Objectif final du défi (et non un palier intermédiaire).
+  final bool final_;
+
+  Map<String, Object> versJson() => {'quantite': seuil, 'bonus_cfa': bonusCfa};
+
+  @override
+  List<Object?> get props => [seuil, bonusCfa, gagne, final_];
+}
+
+/// Une ligne de la course entre serveuses.
+class RangDefi extends Equatable {
+  const RangDefi({required this.nom, required this.vendus, this.moi = false});
+
+  final String nom;
+  final int vendus;
+  final bool moi;
+
+  @override
+  List<Object?> get props => [nom, vendus, moi];
+}
+
 int _entier(Object? v) => switch (v) {
       final num n => n.round(),
       final String s => num.tryParse(s)?.round() ?? 0,
@@ -76,6 +105,12 @@ class Defi extends Equatable {
     this.gagneLe,
     this.vu = false,
     this.gagnante,
+    this.paliers = const [],
+    this.paliersGagnes = const {},
+    this.bonusGagneCfa = 0,
+    this.aCollecterCfa = 0,
+    this.aCollecterSeuil,
+    this.classement = const [],
   });
 
   final String id;
@@ -98,6 +133,20 @@ class Defi extends Equatable {
   /// Mode « la première » : prénom de celle qui l'a gagné.
   final String? gagnante;
 
+  /// Paliers intermédiaires (sans l'objectif final), triés.
+  final List<PalierDefi> paliers;
+
+  /// Seuils déjà gagnés par la serveuse (paliers et objectif).
+  final Set<int> paliersGagnes;
+  final int bonusGagneCfa;
+
+  /// Gains pas encore collectés (coffre à ouvrir) et plus haut seuil concerné.
+  final int aCollecterCfa;
+  final int? aCollecterSeuil;
+
+  /// Course : toutes les serveuses, de la première à la dernière.
+  final List<RangDefi> classement;
+
   factory Defi.depuisJson(Map<String, dynamic> j) => Defi(
         id: j['id'] as String,
         titre: (j['titre'] as String?) ?? '',
@@ -117,7 +166,53 @@ class Defi extends Equatable {
         gagneLe: _date(j['gagne_le']),
         vu: j['vu'] as bool? ?? false,
         gagnante: j['gagnante'] as String?,
+        paliers: [
+          for (final p in (j['paliers'] as List? ?? const []))
+            PalierDefi(seuil: _entier((p as Map)['quantite']), bonusCfa: _entier(p['bonus_cfa'])),
+        ],
+        paliersGagnes: {for (final x in (j['paliers_gagnes'] as List? ?? const [])) _entier(x)},
+        bonusGagneCfa: _entier(j['bonus_gagne_cfa']),
+        aCollecterCfa: _entier(j['a_collecter_cfa']),
+        aCollecterSeuil: j['a_collecter_seuil'] == null ? null : _entier(j['a_collecter_seuil']),
+        classement: [
+          for (final r in (j['classement'] as List? ?? const []))
+            RangDefi(
+              nom: ((r as Map)['nom'] as String?) ?? '',
+              vendus: _entier(r['vendus']),
+              moi: r['moi'] as bool? ?? false,
+            ),
+        ],
       );
+
+  /// Paliers puis objectif final, avec ce qui est gagné.
+  List<PalierDefi> get tousPaliers => [
+        for (final p in paliers)
+          PalierDefi(seuil: p.seuil, bonusCfa: p.bonusCfa, gagne: paliersGagnes.contains(p.seuil)),
+        PalierDefi(seuil: quantite, bonusCfa: bonusCfa, gagne: gagne, final_: true),
+      ];
+
+  /// Prochain gain à viser (null si tout est gagné, ou objectif pris par une autre).
+  PalierDefi? get prochainPalier {
+    for (final p in tousPaliers) {
+      if (p.gagne) continue;
+      if (p.final_ && gagnante != null) return null;
+      return p;
+    }
+    return null;
+  }
+
+  /// Ventes qui manquent pour le prochain gain.
+  int get restantProchain => ((prochainPalier?.seuil ?? quantite) - vendus).clamp(0, quantite);
+
+  /// Gain total possible (paliers + objectif).
+  int get bonusTotalCfa => tousPaliers.fold(0, (t, p) => t + p.bonusCfa);
+
+  /// Rang de la serveuse dans la course (1 = en tête), null sans course.
+  int? get monRang {
+    if (classement.length < 2) return null;
+    final i = classement.indexWhere((r) => r.moi);
+    return i < 0 ? null : i + 1;
+  }
 
   /// Ventes qui manquent (0 si atteint).
   int get restant => (quantite - vendus).clamp(0, quantite);
@@ -137,7 +232,7 @@ class Defi extends Equatable {
 
   EtatDefi etat(DateTime maintenant) {
     if (gagne) return EtatDefi.reussi;
-    if (gagnante != null) return EtatDefi.pris;
+    if (gagnante != null && prochainPalier == null) return EtatDefi.pris;
     if (!actif) return EtatDefi.arrete;
     if (maintenant.isBefore(debut)) return EtatDefi.aVenir;
     if (!maintenant.isBefore(fin)) return EtatDefi.manque;
@@ -160,11 +255,18 @@ class Defi extends Equatable {
         gagneLe: gagneLe,
         vu: vu ?? this.vu,
         gagnante: gagnante,
+        paliers: paliers,
+        paliersGagnes: paliersGagnes,
+        bonusGagneCfa: bonusGagneCfa,
+        aCollecterCfa: vu == true ? 0 : aCollecterCfa,
+        aCollecterSeuil: vu == true ? null : aCollecterSeuil,
+        classement: classement,
       );
 
   @override
   List<Object?> get props =>
-      [id, titre, libelle, quantite, debut, fin, bonusCfa, mode, actif, produits, vendus, gagne, gagneLe, vu, gagnante];
+      [id, titre, libelle, quantite, debut, fin, bonusCfa, mode, actif, produits, vendus, gagne, gagneLe, vu, gagnante,
+       paliers, paliersGagnes, bonusGagneCfa, aCollecterCfa, aCollecterSeuil, classement];
 }
 
 /// Les défis du jour de la serveuse connectée.
@@ -218,10 +320,10 @@ class MesDefis extends Equatable {
   /// Bonus encore possible aujourd'hui (défis en cours et à venir).
   int bonusEnJeu(DateTime maintenant) => chemin
       .where((d) => const {EtatDefi.enCours, EtatDefi.aVenir}.contains(d.etat(maintenant)))
-      .fold(0, (t, d) => t + d.bonusCfa);
+      .fold(0, (t, d) => t + d.tousPaliers.where((p) => !p.gagne).fold(0, (s, p) => s + p.bonusCfa));
 
-  /// Gains pas encore « collectés ».
-  List<Defi> get aCollecter => [for (final d in defis) if (d.gagne && !d.vu) d];
+  /// Gains pas encore « collectés » (palier ou objectif).
+  List<Defi> get aCollecter => [for (final d in defis) if (d.aCollecterCfa > 0) d];
 
   /// Défi en cours (non gagné) par produit : pastille sur les tuiles.
   Map<String, Defi> produitsEnDefi(DateTime maintenant) {
@@ -252,22 +354,28 @@ class MesDefis extends Equatable {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class SuiviServeuse extends Equatable {
-  const SuiviServeuse({required this.id, required this.nom, required this.vendus, required this.gagne});
+  const SuiviServeuse({required this.id, required this.nom, required this.vendus, required this.gagne, this.bonusCfa = 0});
 
   final String id;
   final String nom;
   final int vendus;
+
+  /// Objectif final atteint.
   final bool gagne;
+
+  /// Bonus gagnés sur ce défi (paliers compris).
+  final int bonusCfa;
 
   factory SuiviServeuse.depuisJson(Map<String, dynamic> j) => SuiviServeuse(
         id: j['id'] as String,
         nom: (j['nom'] as String?) ?? '',
         vendus: _entier(j['vendus']),
         gagne: j['gagne'] as bool? ?? false,
+        bonusCfa: _entier(j['bonus_cfa']),
       );
 
   @override
-  List<Object?> get props => [id, nom, vendus, gagne];
+  List<Object?> get props => [id, nom, vendus, gagne, bonusCfa];
 }
 
 class DefiEquipe extends Equatable {
@@ -378,6 +486,7 @@ class NouveauDefi {
     this.mode = ModeDefi.chacune,
     this.utilisateurId,
     this.titre = '',
+    this.paliers = const [],
   });
 
   final List<String> produitIds;
@@ -391,4 +500,7 @@ class NouveauDefi {
   final ModeDefi mode;
   final String? utilisateurId;
   final String titre;
+
+  /// Paliers intermédiaires (seuil < quantité), 3 au plus.
+  final List<PalierDefi> paliers;
 }

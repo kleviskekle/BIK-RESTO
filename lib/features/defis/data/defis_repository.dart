@@ -39,6 +39,7 @@ class DefisRepository {
           'p_utilisateur_id': d.utilisateurId,
           'p_titre': d.titre.trim(),
           'p_restaurant_id': restaurantId,
+          'p_paliers': [for (final p in d.paliers) p.versJson()],
         }),
       );
 

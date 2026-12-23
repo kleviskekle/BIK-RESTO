@@ -22,6 +22,11 @@ Defi _defi({
   bool actif = true,
   ModeDefi mode = ModeDefi.chacune,
   List<ProduitDefi> produits = const [ProduitDefi(id: 'shawarma', nom: 'SHAWARMA')],
+  List<PalierDefi> paliers = const [],
+  Set<int> paliersGagnes = const {},
+  int aCollecterCfa = 0,
+  int? aCollecterSeuil,
+  List<RangDefi> classement = const [],
 }) =>
     Defi(
       id: id,
@@ -37,6 +42,11 @@ Defi _defi({
       vu: vu,
       gagnante: gagnante,
       actif: actif,
+      paliers: paliers,
+      paliersGagnes: {...paliersGagnes, if (gagne) quantite},
+      aCollecterCfa: aCollecterCfa,
+      aCollecterSeuil: aCollecterSeuil,
+      classement: classement,
     );
 
 MesDefis _mes(List<Defi> defis, {int bonusJour = 0}) => MesDefis(defis: defis, bonusJourCfa: bonusJour, eligible: true);
@@ -130,6 +140,34 @@ void main() {
     });
   });
 
+  group('Paliers et course', () {
+    test('prochain palier, rappel vers le palier, course', () {
+      final d = _defi(vendus: 2, paliers: const [PalierDefi(seuil: 3, bonusCfa: 200), PalierDefi(seuil: 6, bonusCfa: 300)],
+          classement: const [RangDefi(nom: 'Catherine', vendus: 4), RangDefi(nom: 'Moi', vendus: 2, moi: true)]);
+      expect(d.prochainPalier!.seuil, 3);
+      expect(d.restantProchain, 1);
+      expect(d.bonusTotalCfa, 1500);
+      expect(phraseRestant(d), 'Encore 1 SHAWARMA avant 20:00 pour gagner 200\u00A0F');
+      expect(d.monRang, 2);
+      expect(phraseCourse(d), 'Course : vous êtes 2e · Catherine mène avec 4');
+      final a = AnnoncesDefis.calculer(_mes([d]), maintenant: _t0);
+      expect(a.single.titre, 'Plus qu\'une vente !');
+      final d4 = _defi(vendus: 4, paliers: d.paliers, paliersGagnes: const {3});
+      expect(d4.prochainPalier!.seuil, 6);
+      expect(AnnoncesDefis.calculer(_mes([d4]), maintenant: _t0, deja: {a.single.cle}).single.titre, 'Plus que 2 ventes !');
+      expect(_mes([d4]).bonusEnJeu(_t0), 1300);
+    });
+
+    test('course perdue mais paliers encore ouverts : le défi reste en cours', () {
+      final d = _defi(vendus: 2, mode: ModeDefi.premiere, gagnante: 'Evelyne',
+          paliers: const [PalierDefi(seuil: 3, bonusCfa: 200)]);
+      expect(d.etat(_t0), EtatDefi.enCours);
+      final d2 = _defi(vendus: 3, mode: ModeDefi.premiere, gagnante: 'Evelyne',
+          paliers: const [PalierDefi(seuil: 3, bonusCfa: 200)], paliersGagnes: const {3});
+      expect(d2.etat(_t0), EtatDefi.pris);
+    });
+  });
+
   group('Rappels', () {
     test('nouveau défi, puis « plus que 3/2/1 », jamais deux fois le même', () {
       var deja = <String>{};
@@ -184,8 +222,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Mes défis du jour'), findsOneWidget);
-      expect(find.text('Encore 3\u00A0000\u00A0F à gagner'), findsOneWidget);
-      expect(find.text('Plus que 3'), findsOneWidget);
+      expect(find.text('DÉFI DU MOMENT'), findsOneWidget);
+      expect(find.text('Plus que 3 pour 1\u00A0000\u00A0F'), findsOneWidget);
+      expect(find.text('Le chemin du jour'), findsOneWidget);
       expect(find.text('Coffre du jour'), findsOneWidget);
     });
 
@@ -229,6 +268,54 @@ void main() {
       await tester.tap(find.text('Continuer à vendre'));
       await tester.pumpAndSettle();
       expect(find.text('Défi réussi !'), findsNothing);
+    });
+
+    testWidgets('palier atteint : le coffre montre le gain du palier', (tester) async {
+      final d = _defi(vendus: 3, paliers: const [PalierDefi(seuil: 3, bonusCfa: 200), PalierDefi(seuil: 6, bonusCfa: 300)],
+          paliersGagnes: const {3}, aCollecterCfa: 200, aCollecterSeuil: 3);
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) =>
+              TextButton(onPressed: () => afficherDefiReussi(context, d), child: const Text('go')),
+        ),
+      ));
+      await tester.tap(find.text('go'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Palier atteint !'), findsOneWidget);
+      expect(find.text('3 SHAWARMA vendus. Prochain gain à 6 !'), findsOneWidget);
+      await tester.tap(find.text('Collecter'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('+200\u00A0F'), findsOneWidget);
+    });
+
+    testWidgets('défi du moment : course et ajout rapide', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.6;
+      addTearDown(tester.view.reset);
+      final ajoutes = <String>[];
+      final m = _mes([
+        _defi(vendus: 5, paliers: const [PalierDefi(seuil: 3, bonusCfa: 200)], paliersGagnes: const {3},
+            classement: const [
+              RangDefi(nom: 'Catherine', vendus: 7),
+              RangDefi(nom: 'Evelyne', vendus: 5, moi: true),
+              RangDefi(nom: 'Afi', vendus: 1),
+            ]),
+      ]);
+      await tester.pumpWidget(_app(m, Builder(
+        builder: (context) => TextButton(
+          onPressed: () => ouvrirCheminDefis(context, onAjouter: ajoutes.add),
+          child: const Text('go'),
+        ),
+      )));
+      await tester.tap(find.text('go'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('La course'), findsOneWidget);
+      expect(find.text('Vous'), findsOneWidget);
+      expect(find.text('Plus que 5 pour 1\u00A0000\u00A0F'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'SHAWARMA'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(ajoutes, ['shawarma']);
     });
   });
 
@@ -278,6 +365,9 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('2\u00A0000\u00A0F'));
       await tester.pump();
+      await tester.ensureVisible(find.text('Gains par étapes (paliers)'));
+      await tester.tap(find.text('Gains par étapes (paliers)'));
+      await tester.pump();
       await tester.tap(find.textContaining('Lancer : 11 en 19:00–20:00'));
       await tester.pumpAndSettle();
 
@@ -289,6 +379,8 @@ void main() {
       expect(cree!.bonusCfa, 2000);
       expect(cree!.mode, ModeDefi.chacune);
       expect(cree!.utilisateurId, isNull);
+      // 30 % et 60 % de 11 -> 3 et 7 ; 20 % et 30 % de 2 000 F.
+      expect(cree!.paliers, const [PalierDefi(seuil: 3, bonusCfa: 400), PalierDefi(seuil: 7, bonusCfa: 600)]);
     });
   });
 }

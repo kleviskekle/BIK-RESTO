@@ -28,7 +28,7 @@ class AnnonceDefi {
 
   /// Clé mémorisée pour ne pas répéter le même rappel.
   String get cle => switch (type) {
-        TypeAnnonceDefi.proche => 'proche:${defi.id}:${defi.restant}',
+        TypeAnnonceDefi.proche => 'proche:${defi.id}:${defi.prochainPalier?.seuil}:${defi.restantProchain}',
         _ => '${type.name}:${defi.id}',
       };
 
@@ -42,10 +42,12 @@ String heure(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toS
 /// montant ne se coupe pas en fin de ligne).
 String montantCourt(int cfa) => Fcfa.formater(cfa).replaceAll(' FCFA', ' F').replaceAll(' ', '\u00A0');
 
-/// Phrase de rappel : « Encore 3 SHAWARMA avant 20:00 pour gagner 1 000 F ».
+/// Phrase de rappel vers le prochain gain (palier ou objectif) :
+/// « Encore 3 SHAWARMA avant 20:00 pour gagner 1 000 F ».
 String phraseRestant(Defi d) {
-  final restant = d.restant;
-  return 'Encore $restant ${d.nomProduits} avant ${heure(d.fin)} pour gagner ${montantCourt(d.bonusCfa)}';
+  final p = d.prochainPalier;
+  return 'Encore ${d.restantProchain} ${d.nomProduits} avant ${heure(d.fin)} '
+      'pour gagner ${montantCourt(p?.bonusCfa ?? d.bonusCfa)}';
 }
 
 /// Décide quels rappels montrer, une seule fois chacun et par jour.
@@ -94,14 +96,15 @@ class AnnoncesDefis {
             '${d.nomProduits} : ${d.gagnante} a été la plus rapide. Le prochain défi est pour vous !');
       } else if (etat == EtatDefi.enCours) {
         final reste = d.fin.difference(maintenant);
-        if (d.restant <= seuilProche && d.vendus > 0) {
+        if (d.prochainPalier != null && d.restantProchain <= seuilProche && d.vendus > 0) {
           a = AnnonceDefi(TypeAnnonceDefi.proche, d,
-              d.restant == 1 ? 'Plus qu\'une vente !' : 'Plus que ${d.restant} ventes !', phraseRestant(d));
+              d.restantProchain == 1 ? 'Plus qu\'une vente !' : 'Plus que ${d.restantProchain} ventes !',
+              phraseRestant(d));
         } else if (reste <= dernieresMinutes) {
           a = AnnonceDefi(TypeAnnonceDefi.dernieresMinutes, d, 'Dernières minutes !',
               '${phraseRestant(d)}. Proposez-le à chaque table.');
         } else {
-          a = AnnonceDefi(TypeAnnonceDefi.nouveau, d, 'Nouveau défi : ${montantCourt(d.bonusCfa)} à gagner',
+          a = AnnonceDefi(TypeAnnonceDefi.nouveau, d, 'Nouveau défi : ${montantCourt(d.bonusTotalCfa)} à gagner',
               'Vendez ${d.quantite} ${d.nomProduits} avant ${heure(d.fin)}'
               '${d.mode == ModeDefi.premiere ? ', la première gagne' : ''}.');
         }
