@@ -13,6 +13,10 @@ import 'package:resto_manager/features/auth/domain/entities/employe.dart';
 import 'package:resto_manager/features/auth/domain/entities/restaurant.dart';
 import 'package:resto_manager/features/auth/domain/entities/role_employe.dart';
 import 'package:resto_manager/features/auth/presentation/controllers/session_controller.dart';
+import 'package:resto_manager/features/mise_en_place/data/mise_en_place_repository.dart';
+import 'package:resto_manager/features/mise_en_place/domain/mise_en_place.dart';
+import 'package:resto_manager/features/mise_en_place/presentation/mise_en_place_providers.dart';
+import 'package:resto_manager/features/mise_en_place/presentation/vue_mise_en_place.dart';
 
 class _FausseSession extends SessionController {
   @override
@@ -169,7 +173,40 @@ class _FauxRepo implements AdminRepository {
   Future<Map<String, dynamic>> supprimerHistorique(String restaurantId) async => {};
 }
 
-Future<_FauxRepo> _afficher(WidgetTester tester, Size taille) async {
+class _FausseMiseEnPlace implements MiseEnPlaceRepository {
+  PreparationConfig? enregistre;
+  String? restaurantEnregistre = 'aucun';
+
+  @override
+  Future<ConfigMiseEnPlace> config({String? restaurantId}) async => ConfigMiseEnPlace.depuisJson({
+        'restaurant_id': 'r1',
+        'preparations': [
+          {
+            'id': 'p1', 'nom': 'Shawarma', 'actif': true, 'horizon_min': 45, 'conservation_min': 90,
+            'part_pct': 80, 'lot_min': 2, 'lot_max': 6, 'relance': 1, 'seuil_creux': 2,
+            'heure_debut': '12:00', 'derniere_proposition': '22:30',
+            'produits': [
+              {'produit_id': 'a', 'nom': 'SHAWARMA', 'portions': 1},
+            ],
+            'lots_du_jour': [],
+          },
+        ],
+        'produits': [
+          {'id': 'a', 'nom': 'SHAWARMA', 'activite': 'RESTAURANT', 'poste': 'cuisine'},
+        ],
+      });
+
+  @override
+  Future<void> enregistrer(PreparationConfig p, {String? restaurantId}) async {
+    enregistre = p;
+    restaurantEnregistre = restaurantId;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Future<_FauxRepo> _afficher(WidgetTester tester, Size taille, {MiseEnPlaceRepository? miseEnPlace}) async {
   tester.view.physicalSize = taille;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -178,6 +215,7 @@ Future<_FauxRepo> _afficher(WidgetTester tester, Size taille) async {
     overrides: [
       sessionControllerProvider.overrideWith(_FausseSession.new),
       adminRepositoryProvider.overrideWithValue(repo),
+      if (miseEnPlace != null) miseEnPlaceRepositoryProvider.overrideWithValue(miseEnPlace),
     ],
     child: MaterialApp(theme: AppTheme.clair(), home: const TableauBordAdminPage()),
   ));
@@ -316,5 +354,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Établissements'), findsOneWidget);
     expect(find.text('Interface manager'), findsOneWidget);
+  });
+
+  testWidgets('admin : mêmes réglages de mise en place que le gérant, depuis « Plus » sur téléphone', (tester) async {
+    final mep = _FausseMiseEnPlace();
+    await _afficher(tester, const Size(360, 740), miseEnPlace: mep);
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Plus')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('Mise en place')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(VueMiseEnPlace), findsOneWidget);
+    expect(find.descendant(of: find.byType(AppBar), matching: find.text('Mise en place')), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('mep-part-moins')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mep-part-moins')));
+    await tester.pump();
+    expect(find.text('70 %'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('mep-enregistrer')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mep-enregistrer')));
+    await tester.pumpAndSettle();
+    expect(mep.enregistre?.partPct, 70);
+    expect(mep.restaurantEnregistre, isNull); // « Tous les établissements » : celui de l'admin
+  });
+
+  testWidgets('admin sur ordinateur : section « Mise en place » dans le menu de gauche', (tester) async {
+    await _afficher(tester, const Size(1280, 900), miseEnPlace: _FausseMiseEnPlace());
+    await tester.tap(find.descendant(of: find.byType(NavigationRail), matching: find.text('Mise en place')));
+    await tester.pumpAndSettle();
+    expect(find.text('Réglages'), findsOneWidget);
+    expect(find.text('45 min'), findsOneWidget);
   });
 }
