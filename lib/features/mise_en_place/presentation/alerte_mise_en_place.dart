@@ -15,7 +15,7 @@ const _orange = Color(0xFFF59E0B);
 const _rouge = Color(0xFFDC2626);
 
 /// Durée du « Plus tard » de la cuisine.
-const reportMiseEnPlace = Duration(minutes: 10);
+const reportMiseEnPlace = Duration(minutes: 5);
 
 /// « Environ 5 attendus dans les 45 prochaines minutes (journée plus forte que d'habitude) ».
 String texteAttendus(EtatPreparation p) {

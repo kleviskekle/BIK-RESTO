@@ -238,6 +238,8 @@ void main() {
   testWidgets('cuisine : « Plus tard » coupe la sonnerie et rend l’écran des commandes', (tester) async {
     final sons = _Sons();
     await _ouvrir(tester, _Repo(_etat(_prep())), sons, const _Cuisine());
+    expect(find.text('Plus tard (5 min)'), findsOneWidget);
+    expect(reportMiseEnPlace, const Duration(minutes: 5));
     await tester.tap(find.byKey(const ValueKey('mep-reporter')));
     await tester.pumpAndSettle();
     expect(find.text('Écran des commandes'), findsOneWidget);
