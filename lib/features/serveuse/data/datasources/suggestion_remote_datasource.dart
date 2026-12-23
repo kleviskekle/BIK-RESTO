@@ -31,8 +31,9 @@ class SuggestionRemoteDataSource {
     await _client.rpc('crediter_commissions', params: {'p_commande_id': commandeId});
   }
 
-  /// Menus du moment pour l'écran Top (plats très vendus + meilleur combo).
-  Future<Object?> menusDuMoment({int limite = 6}) =>
+  /// Menus du moment pour l'écran Top : plats très vendus mélangés avec
+  /// accompagnement, bière, boisson, glace ou menu complet (migration 093).
+  Future<Object?> menusDuMoment({int limite = 12}) =>
       _client.rpc('menus_du_moment', params: {'p_limite': limite});
 
   Future<Map<String, dynamic>> monWallet() async {

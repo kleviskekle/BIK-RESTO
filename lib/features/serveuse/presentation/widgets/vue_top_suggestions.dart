@@ -84,6 +84,10 @@ class _VueTopSuggestionsState extends ConsumerState<VueTopSuggestions> {
     final liste = top.valueOrNull ?? const <TopProduitSuggestion>[];
     final activites = <String>{for (final p in liste) p.activiteNom}.toList();
     final filtres = _activite == null ? liste : liste.where((p) => p.activiteNom == _activite).toList();
+    // Menus : avec un filtre, ceux qui contiennent un article de l'activité
+    // (« Bieres » montre les plats + bière, « Glaces » les plats + glace...).
+    final tousMenus = menus.valueOrNull ?? const <MenuDuMoment>[];
+    final m = _activite == null ? tousMenus : tousMenus.where((x) => x.contientActivite(_activite!)).toList();
 
     return RefreshIndicator(
       color: _orange,
@@ -121,14 +125,13 @@ class _VueTopSuggestionsState extends ConsumerState<VueTopSuggestions> {
             ),
 
           // ── Menus du moment ──────────────────────────────────────────
-          ...menus.maybeWhen(
-            data: (m) => m.isEmpty
+          ...m.isEmpty
                 ? const <Widget>[]
                 : [
                     SliverToBoxAdapter(
                       child: _TitreSection(
                         titre: 'Menus du moment',
-                        sous: 'À proposer en premier',
+                        sous: 'À proposer en premier · ${m.length} menu${m.length > 1 ? 's' : ''}',
                         pal: pal,
                       ),
                     ),
@@ -149,8 +152,6 @@ class _VueTopSuggestionsState extends ConsumerState<VueTopSuggestions> {
                       ),
                     ),
                   ],
-            orElse: () => const <Widget>[],
-          ),
 
           // ── Articles populaires ──────────────────────────────────────
           SliverToBoxAdapter(
@@ -408,9 +409,25 @@ String _phraseMenu(MenuDuMoment m) {
   final liste = ajouts.length <= 1
       ? ajouts.join()
       : '${ajouts.sublist(0, ajouts.length - 1).join(', ')} et ${ajouts.last}';
+  final prix = Fcfa.formater(m.prixMenu);
+  if (m.items.length == 1) {
+    final ajout = ajouts.first;
+    switch (m.genre) {
+      case GenreMenu.biere:
+        return 'Avec votre $plat, une $ajout bien fraîche ? Le tout à $prix.';
+      case GenreMenu.boisson:
+        return 'Je vous mets un $ajout bien frais avec votre $plat ? Le tout à $prix.';
+      case GenreMenu.dessert:
+        return 'Et pour finir, une petite $ajout après votre $plat ? Le tout à $prix.';
+      case GenreMenu.duo:
+      case GenreMenu.trio:
+      case null:
+        break;
+    }
+  }
   return m.repasComplet
-      ? 'Avec votre $plat, je vous mets $liste ? Le repas complet est à ${Fcfa.formater(m.prixMenu)}.'
-      : 'Votre $plat avec $liste, ça vous tente ? Le tout à ${Fcfa.formater(m.prixMenu)}.';
+      ? 'Avec votre $plat, je vous mets $liste ? Le repas complet est à $prix.'
+      : 'Votre $plat avec $liste, ça vous tente ? Le tout à $prix.';
 }
 
 class _CarteMenu extends StatelessWidget {
@@ -496,7 +513,7 @@ class _CarteMenu extends StatelessWidget {
       context,
       pal: pal,
       visuel: VisuelMenu(menu: menu, hauteur: 170),
-      titre: menu.repasComplet ? 'Menu complet' : 'Duo gagnant',
+      titre: menu.libelle,
       lignes: [
         for (final a in menu.tous) (AccrocheOrale.nomLisible(a.nom), Fcfa.formater(a.prix)),
       ],

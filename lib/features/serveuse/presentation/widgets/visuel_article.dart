@@ -209,7 +209,7 @@ class VisuelMenu extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  menu.repasComplet ? 'MENU COMPLET' : 'DUO GAGNANT',
+                  menu.libelle.toUpperCase(),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 10,

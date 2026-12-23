@@ -351,10 +351,10 @@ class _PriseCommandePageState extends ConsumerState<PriseCommandePage> {
         commandeId: commandeId,
         estCombo: true,
       );
-      final groupe = ajoutes.length >= 2 ? const Uuid().v4() : null;
-      if (groupe != null) {
-        panier.ajouterCombo(ComboPanier(groupe: groupe, produitIds: ajoutes));
-      }
+      // Même un seul ajout (plat + bière, plat + glace...) compte comme
+      // menu : la commission combo affichée sur la carte est bien versée.
+      final groupe = const Uuid().v4();
+      panier.ajouterCombo(ComboPanier(groupe: groupe, produitIds: ajoutes));
       for (final id in ajoutes) {
         actions.accepter(SuggestionAcceptee(
           produitId: id,

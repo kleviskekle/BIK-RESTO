@@ -126,7 +126,16 @@ abstract final class SuggestionModels {
           prix: _fcfa(m['prix']),
           imageUrl: (m['image_url'] as String?)?.trim().isEmpty ?? true ? null : m['image_url'] as String,
           famille: familleDepuisCode(m['famille'] as String?),
+          activiteNom: (m['activite_nom'] as String?)?.trim(),
         );
+    GenreMenu? genre(Object? g) => switch (g) {
+          'duo' => GenreMenu.duo,
+          'biere' => GenreMenu.biere,
+          'boisson' => GenreMenu.boisson,
+          'dessert' => GenreMenu.dessert,
+          'trio' => GenreMenu.trio,
+          _ => null,
+        };
     return [
       for (final e in (raw as List?) ?? const [])
         () {
@@ -141,6 +150,8 @@ abstract final class SuggestionModels {
             prixMenu: _fcfa(m['prix_menu']),
             commissionFcfa: _fcfa(m['commission_cfa']),
             tauxConversionPercent: _fcfa(m['taux_conversion_percent']),
+            genre: genre(m['genre']),
+            titre: m['titre'] as String?,
           );
         }(),
     ].where((m) => m.items.isNotEmpty).toList();
