@@ -1,7 +1,5 @@
-# deploy/web
+# preview/prix-defis-or
 
-Site Flutter web déjà construit depuis `main` 4000348 (version 1.0.4+5) : pourboire des serveuses en
-deux parts (restaurant et bière), chacune avec ses réglages. Contient aussi tout main jusque-là (défis à
-bonus serveuses, mise à jour automatique du site, stocks cuisine, pourboires gérant/admin, graphiques).
-Servi tel quel par Vercel (projet « web », aucune compilation).
-Ne pas modifier à la main : reconstruire avec `flutter build web --release`.
+Aperçu (pas la production) du site Flutter web construit depuis la branche `prix-defis-or` 7e8021a
+(base main 4000348) : montants des défis à bonus en or au lieu du violet, lisibles en thème sombre
+et clair. Même forme que `deploy/web` : servi tel quel par Vercel (projet « web », aucune compilation).
