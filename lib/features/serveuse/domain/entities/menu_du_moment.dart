@@ -26,7 +26,9 @@ class ArticleVisuel extends Equatable {
   List<Object?> get props => [produitId, nom, prix, imageUrl, famille, activiteNom];
 }
 
-/// Genre de mélange proposé par le moteur (migration 093).
+/// Genre de mélange proposé par le moteur (migration 093). Le serveur ne
+/// propose plus de glace dans les menus (payées à part) : [dessert] reste
+/// seulement pour lire une réponse ancienne.
 enum GenreMenu { duo, biere, boisson, dessert, trio }
 
 /// Façon dont le menu se vend, d'après les ventes réelles (migration 093) :
@@ -40,8 +42,8 @@ enum ModeMenu {
 }
 
 /// Menu du moment calculé par le moteur (RPC menus_du_moment) : un plat
-/// très vendu + ce qui l'accompagne le mieux (accompagnement, bière, boisson,
-/// glace, ou menu complet), stock et marge vérifiés. Vendu au prix normal,
+/// très vendu + ce qui l'accompagne le mieux (accompagnement, bière, boisson
+/// ou menu complet), stock et marge vérifiés. Vendu au prix normal,
 /// commission dédiée pour la serveuse.
 class MenuDuMoment extends Equatable {
   const MenuDuMoment({

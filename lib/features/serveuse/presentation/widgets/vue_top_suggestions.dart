@@ -85,7 +85,7 @@ class _VueTopSuggestionsState extends ConsumerState<VueTopSuggestions> {
     final activites = <String>{for (final p in liste) p.activiteNom}.toList();
     final filtres = _activite == null ? liste : liste.where((p) => p.activiteNom == _activite).toList();
     // Menus : avec un filtre, ceux qui contiennent un article de l'activité
-    // (« Bieres » montre les plats + bière, « Glaces » les plats + glace...).
+    // (« Bieres » montre les plats + bière ; aucun menu ne contient de glace).
     final tousMenus = menus.valueOrNull ?? const <MenuDuMoment>[];
     final m = _activite == null ? tousMenus : tousMenus.where((x) => x.contientActivite(_activite!)).toList();
 
@@ -417,11 +417,8 @@ String _phraseMenu(MenuDuMoment m) {
         return 'Avec votre $plat, une $ajout bien fraîche ? Le tout à $prix.';
       case GenreMenu.boisson:
         return 'Je vous mets un $ajout bien frais avec votre $plat ? Le tout à $prix.';
-      case GenreMenu.dessert:
-        return m.mode == ModeMenu.emporter
-            ? 'Je vous ajoute une $ajout à emporter avec votre $plat ? Le tout à $prix.'
-            : 'Et pour finir, une petite $ajout après votre $plat ? Le tout à $prix.';
       case GenreMenu.duo:
+      case GenreMenu.dessert:
       case GenreMenu.trio:
       case null:
         break;

@@ -9,14 +9,13 @@
 --   - un plat n'entre dans les menus d'un mode que s'il y fait ≥ 35 % de ses
 --     ventes (le shawarma, emporté à 84 %, n'a que des menus à emporter) ;
 --   - un ajout doit s'y vendre aussi (≥ 20 %, ≥ 40 % pour une boisson) ;
---   - jamais de bière dans un menu à emporter.
+--   - jamais de bière dans un menu à emporter ;
+--   - jamais de glace : elles se paient à part (demande du 23 déc., 09:12).
 -- Pour les 5 plats les plus vendus de chaque mode, le moteur prépare :
---   - Duo gagnant      plat + accompagnement (déjà vendus ensemble ≥ 3 fois)
+--   - Duo gagnant      plat + accompagnement déjà vendus ensemble (≥ 2 fois)
 --   - Plat + bière     sur place
 --   - Plat + boisson   boisson fraîche / cocktail
---   - Plat + glace
---   - Menu complet     plat + accompagnement + boisson ou glace,
---                      sinon plat + boisson + glace
+--   - Menu complet     plat + accompagnement + bière ou boisson
 -- « Pris avec ce plat » : sur place = même commande, ou même serveuse à moins
 -- de 20 minutes (plats et boissons partent souvent sur deux commandes) ;
 -- à emporter = même commande.
@@ -137,17 +136,19 @@ begin
                               order by coalesce(pa.n, 0) desc, co.q_mode desc, c.prix desc) rang,
            coalesce(pa.n, 0) n, coalesce(pa.n_meme, 0) n_meme
     from plats pl
-    cross join lateral (values ('accomp'), ('biere'), ('fraiche'), ('dessert')) k(genre)
+    -- Pas de glace : elles se paient à part, jamais dans un menu restaurant.
+    cross join lateral (values ('accomp'), ('biere'), ('fraiche')) k(genre)
     join carte2 c on case k.genre
                        when 'accomp'  then c.famille = 'accompagnement'
                        when 'biere'   then c.est_biere
-                       when 'fraiche' then c.famille = 'boisson' and not c.est_biere
-                       else c.famille = 'dessert' end
+                       else c.famille = 'boisson' and not c.est_biere end
     join compat co on co.pid = c.id and co.mode = pl.mode and co.q_mode >= 5
                   and co.part >= case when c.famille = 'boisson' then 0.40 else 0.20 end
                   -- La bière se boit sur place : jamais dans un menu à emporter.
                   and not (c.est_biere and pl.mode = 'emporter')
     left join paires pa on pa.mode = pl.mode and pa.plat_id = pl.id and pa.autre_id = c.id
+    -- Accompagnement : seulement ceux déjà vendus avec ce plat (≥ 2 fois).
+    where k.genre <> 'accomp' or coalesce(pa.n_meme, 0) >= 2
   ),
   choix as (
     select c.plat_id, c.mode, c.genre, c.autre_id, c.n, c.n_meme
@@ -161,29 +162,25 @@ begin
     -- Duo plat + accompagnement : seulement s'il se vend déjà ensemble.
     select pl.id plat_id, pl.mode, 'duo'::text genre, array[ch.autre_id] items, ch.n support
     from plats pl join choix ch on ch.plat_id = pl.id and ch.mode = pl.mode
-                               and ch.genre = 'accomp' and ch.n_meme >= 3
+                               and ch.genre = 'accomp'
     union all
-    select pl.id, pl.mode, case ch.genre when 'biere' then 'biere'
-                                         when 'fraiche' then 'boisson' else 'dessert' end,
+    select pl.id, pl.mode, case ch.genre when 'biere' then 'biere' else 'boisson' end,
            array[ch.autre_id], ch.n
     from plats pl join choix ch on ch.plat_id = pl.id and ch.mode = pl.mode
-                               and ch.genre in ('biere', 'fraiche', 'dessert')
+                               and ch.genre in ('biere', 'fraiche')
     union all
-    -- Menu complet : plat + accompagnement + boisson (ou glace) quand le duo
-    -- se vend déjà ensemble, sinon plat + boisson + glace.
+    -- Menu complet : plat + accompagnement + boisson (bière ou boisson
+    -- fraîche, en alternance), quand le duo se vend déjà ensemble.
     select pl.id, pl.mode, 'trio',
-           case when a.autre_id is not null and a.n_meme >= 3
-                then array[a.autre_id,
-                           case when (abs(hashtext(v_graine || pl.id::text || pl.mode)) % 2) = 0
-                                then coalesce(b.autre_id, f.autre_id, d.autre_id)
-                                else coalesce(f.autre_id, b.autre_id, d.autre_id) end]
-                else array[coalesce(f.autre_id, b.autre_id), d.autre_id] end,
+           array[a.autre_id,
+                 case when (abs(hashtext(v_graine || pl.id::text || pl.mode)) % 2) = 0
+                      then coalesce(b.autre_id, f.autre_id)
+                      else coalesce(f.autre_id, b.autre_id) end],
            0
     from plats pl
-    left join choix a on a.plat_id = pl.id and a.mode = pl.mode and a.genre = 'accomp'
+    join choix a on a.plat_id = pl.id and a.mode = pl.mode and a.genre = 'accomp'
     left join choix b on b.plat_id = pl.id and b.mode = pl.mode and b.genre = 'biere'
     left join choix f on f.plat_id = pl.id and f.mode = pl.mode and f.genre = 'fraiche'
-    left join choix d on d.plat_id = pl.id and d.mode = pl.mode and d.genre = 'dessert'
   ),
   menus_ok as (
     select m.*, pl.idx ordre_plat,
@@ -200,8 +197,8 @@ begin
     select u.*,
            row_number() over (partition by u.plat_id, u.mode
                               order by (case u.genre when 'biere' then 0 when 'duo' then 1 when 'trio' then 2
-                                                     when 'boisson' then 3 else 4 end
-                                        + 5 - (u.ordre_plat % 5)) % 5) tour
+                                                     else 3 end
+                                        + 4 - (u.ordre_plat % 4)) % 4) tour
     from uniques u
   ),
   limites as (
@@ -220,7 +217,6 @@ begin
            max(coalesce(b.bonus_percent, 0)) bonus_pct,
            sum(coalesce(b.bonus_cfa, 0)) bonus_cfa,
            bool_or(c.est_cocktail) cocktail,
-           bool_or(c.famille = 'dessert' and lower(c.nom) like '%glace%') glace,
            count(*) n
     from limites l
     cross join lateral unnest(l.items) with ordinality o(pid, ord)
@@ -240,7 +236,6 @@ begin
                       when 'duo'     then 'Duo gagnant'
                       when 'biere'   then 'Plat + bière'
                       when 'boisson' then case when d.cocktail then 'Plat + cocktail' else 'Plat + boisson' end
-                      when 'dessert' then case when d.glace then 'Plat + glace' else 'Plat + dessert' end
                       else 'Menu complet' end,
            'prix_ajout', d.prix_ajout,
            'prix_menu', pl.prix + d.prix_ajout,

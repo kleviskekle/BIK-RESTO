@@ -29,7 +29,7 @@ void main() {
           'plat': _article('p2', '🍔 BURGER', 1500, 'plat', 'RESTAURANT'),
           'items': [
             _article('b2', 'CHILL', 600, 'boisson', 'BIERES'),
-            _article('g1', '🍨 GLACE VANILLE', 1000, 'dessert', 'GLACES'),
+            _article('a1', '🍟 FRITE SIMPLE', 1000, 'accompagnement', 'RESTAURANT'),
           ],
           'type': 'repas_complet',
           'genre': 'trio',
@@ -48,7 +48,8 @@ void main() {
       expect(menus[0].contientActivite('BIERES'), isTrue);
       expect(menus[0].contientActivite('GLACES'), isFalse);
       expect(menus[1].repasComplet, isTrue);
-      expect(menus[1].contientActivite('GLACES'), isTrue);
+      expect(menus[1].contientActivite('GLACES'), isFalse);
+      expect(menus[1].contientActivite('BIERES'), isTrue);
       expect(menus[1].contientActivite('RESTAURANT'), isTrue);
     });
 
