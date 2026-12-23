@@ -1,7 +1,7 @@
 # deploy/web
 
-Site Flutter web déjà construit depuis `main` 731435c (version 1.0.1+2) : écran admin sur téléphone avec
-4 onglets en bas et un bouton « Plus ». Contient aussi tout main jusque-là (bip « plats à retirer » réservé
-à la serveuse, stocks cuisine, pourboires gérant/admin, graphiques de la semaine). Servi tel quel par Vercel
-(projet « web », aucune compilation).
+Site Flutter web déjà construit depuis `main` 4000348 (version 1.0.4+5) : pourboire des serveuses en
+deux parts (restaurant et bière), chacune avec ses réglages. Contient aussi tout main jusque-là (défis à
+bonus serveuses, mise à jour automatique du site, stocks cuisine, pourboires gérant/admin, graphiques).
+Servi tel quel par Vercel (projet « web », aucune compilation).
 Ne pas modifier à la main : reconstruire avec `flutter build web --release`.
