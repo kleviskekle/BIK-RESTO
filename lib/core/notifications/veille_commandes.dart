@@ -7,6 +7,8 @@ import '../../features/auth/domain/entities/role_employe.dart';
 import '../../features/auth/presentation/controllers/session_controller.dart';
 import '../../features/appels/presentation/appels_providers.dart';
 import '../../features/serveuse/domain/entities/commande.dart';
+import '../../features/mise_en_place/domain/mise_en_place.dart';
+import '../../features/mise_en_place/presentation/mise_en_place_providers.dart';
 import '../../features/stock_cuisine/domain/stock_cuisine.dart';
 import '../../features/stock_cuisine/presentation/stock_cuisine_providers.dart';
 import '../../shared/domain/evenement_temps_reel.dart';
@@ -144,6 +146,7 @@ final veilleCommandesProvider = Provider<void>((ref) {
   final commandes = ref.read(commandeRepositoryProvider);
   final appels = ref.read(appelsRepositoryProvider);
   final stock = ref.read(stockCuisineRepositoryProvider);
+  final miseEnPlace = ref.read(miseEnPlaceRepositoryProvider);
 
   // Contrôle des stocks : lu au plus une fois par minute (calcul plus lourd).
   DateTime? stockLuLe;
@@ -159,6 +162,22 @@ final veilleCommandesProvider = Provider<void>((ref) {
       }
     }
     return stockLu;
+  }
+
+  // Mise en place : lue au plus toutes les 30 s.
+  DateTime? mepLuLe;
+  EtatMiseEnPlace? mepLu;
+  Future<EtatMiseEnPlace?> etatMep() async {
+    final maintenant = DateTime.now();
+    if (mepLuLe == null || maintenant.difference(mepLuLe!) >= const Duration(seconds: 30)) {
+      mepLuLe = maintenant;
+      try {
+        mepLu = await miseEnPlace.etat();
+      } catch (_) {
+        mepLu = null; // base pas encore à jour (094) ou réseau : on réessaie plus tard
+      }
+    }
+    return mepLu;
   }
 
   // Chaque source est lue séparément : une panne de l'une n'éteint pas les autres.
@@ -196,6 +215,17 @@ final veilleCommandesProvider = Provider<void>((ref) {
                 son: SonAlerte.carillonPret,
                 titre: '📦 Stock cuisine : ${i.nom}',
                 texte: i.texteVerdict,
+              ),
+        if (preparation)
+          if (await etatMep() case final e?)
+            for (final p in e.aTraiter)
+              AttenteBloquante(
+                id: 'mep-${p.cleAction}',
+                son: SonAlerte.clocheCuisine,
+                titre: '🌯 ${p.titreAction}',
+                texte: p.doitRetirer
+                    ? 'Préparés depuis plus de ${p.conservationMin} min'
+                    : 'Mise en place : prêts à toaster pour les prochaines commandes',
               ),
         if (preparation)
           if (await etatStock() case final e? when e.aControler)

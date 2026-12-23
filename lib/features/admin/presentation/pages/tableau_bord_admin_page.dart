@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../mise_en_place/presentation/vue_mise_en_place.dart';
 import '../../../stock_cuisine/presentation/vue_stock_cuisine.dart';
 import '../../../defis/presentation/vue_defis.dart';
 
@@ -43,12 +44,13 @@ class _TableauBordAdminPageState extends ConsumerState<TableauBordAdminPage> {
     (Icons.inventory_2_outlined, Icons.inventory_2, 'Stocks cuisine'),
     (Icons.archive_outlined, Icons.archive, 'Archivage'),
     (Icons.local_fire_department_outlined, Icons.local_fire_department, 'Défis serveuses'),
+    (Icons.kebab_dining_outlined, Icons.kebab_dining, 'Mise en place'),
   ];
 
   /// Sur téléphone, 4 onglets restent dans la barre du bas ; les autres
   /// sections s'ouvrent depuis le 5e bouton « Plus ».
   static const _ongletsPrincipaux = [0, 2, 6, 7]; // Performance, Charges, Pourboires, Stocks cuisine
-  static const _sectionsPlus = [1, 3, 4, 5, 9, 8]; // Prévisions, Épargne, Charges fixes, Bénéfices, Défis, Archivage
+  static const _sectionsPlus = [1, 3, 4, 5, 9, 10, 8]; // Prévisions, Épargne, Charges fixes, Bénéfices, Défis, Mise en place, Archivage
 
   /// [ctx] doit être sous l'[AmbianceRole] pour que la feuille en prenne les couleurs.
   void _ouvrirPlus(BuildContext ctx) {
@@ -95,6 +97,7 @@ class _TableauBordAdminPageState extends ConsumerState<TableauBordAdminPage> {
       6 => const VuePourboires(),
       7 => VueStockCuisine(key: ValueKey(filtre), restaurantId: filtre),
       9 => VueDefis(key: ValueKey(filtre), restaurantId: filtre),
+      10 => VueMiseEnPlace(key: ValueKey(filtre), restaurantId: filtre),
       _ => const VueArchivage(),
     };
 

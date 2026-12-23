@@ -11,6 +11,8 @@ import '../../../auth/domain/entities/role_employe.dart';
 
 import '../../../../shared/widgets/ecran_module.dart';
 import '../../../auth/presentation/controllers/session_controller.dart';
+import '../../../mise_en_place/presentation/alerte_mise_en_place.dart';
+import '../../../mise_en_place/presentation/mise_en_place_providers.dart';
 import '../../../stock_cuisine/presentation/controle_stock_cuisine.dart';
 import '../../../stock_cuisine/presentation/stock_cuisine_providers.dart';
 import '../../domain/entities/commande_cuisine.dart';
@@ -96,10 +98,33 @@ class KdsPage extends ConsumerWidget {
       );
     }
 
+    final preparation = role == RoleEmploye.cuisine || role == RoleEmploye.brochettier;
+
+    // Mise en place (shawarmas préparés d'avance) : le décompte suit les
+    // commandes ; plein écran qui sonne quand il faut lancer un lot ou en
+    // retirer. Passe juste après l'accusé de réception des commandes.
+    final suiviMep = preparation || role == RoleEmploye.manager || role == RoleEmploye.admin;
+    final mep = suiviMep ? ref.watch(etatMiseEnPlaceProvider(null)).valueOrNull : null;
+    if (suiviMep) {
+      ref.listen(kdsProvider, (avant, apres) {
+        if (avant?.valueOrNull != apres.valueOrNull) {
+          ref.read(etatMiseEnPlaceProvider(null).notifier).rafraichir();
+        }
+      });
+    }
+    final reportMep = ref.watch(reportMiseEnPlaceJusquaProvider);
+    if (reportMep != null) ref.watch(horlogeProvider);
+    if (preparation && miseEnPlaceAFaire(mep, reportMep, DateTime.now())) {
+      final p = mep!.aTraiter.first;
+      return AmbianceRole(
+        ambiance: grill ? Ambiance.grill : Ambiance.cuisine,
+        child: Scaffold(body: AlerteMiseEnPlace(key: ValueKey(p.cleAction), preparation: p)),
+      );
+    }
+
     // Contrôle des stocks (poste de préparation) : à l'heure de contrôle ou
     // selon les commandes, plein écran qui sonne jusqu'au comptage. Passe
     // après l'accusé de réception des commandes.
-    final preparation = role == RoleEmploye.cuisine || role == RoleEmploye.brochettier;
     final stock = preparation ? ref.watch(etatStockCuisineProvider(null)).valueOrNull : null;
     final resultatStock = ref.watch(resultatStockProvider);
     final reportStock = ref.watch(reportStockJusquaProvider);
@@ -197,6 +222,7 @@ class KdsPage extends ConsumerWidget {
           data: (tableau) => Column(
             children: [
               if (stock != null) BandeauStockCuisine(etat: stock),
+              for (final p in mep?.preparations ?? const []) BandeauMiseEnPlace(preparation: p),
               Expanded(
                 child: _Ecran(
                   commandes: tableau.commandes,

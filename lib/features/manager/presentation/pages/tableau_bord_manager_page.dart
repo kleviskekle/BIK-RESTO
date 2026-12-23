@@ -43,6 +43,7 @@ import '../widgets/vue_suggestions.dart';
 import '../widgets/vue_paie_serveuses.dart';
 import '../widgets/vue_pourboires.dart';
 import '../widgets/vue_ventes.dart';
+import '../../../mise_en_place/presentation/vue_mise_en_place.dart';
 import '../../../stock_cuisine/presentation/vue_stock_cuisine.dart';
 import '../../../defis/presentation/vue_defis.dart';
 
@@ -68,6 +69,7 @@ const _sections = [
   (Icons.payments_outlined, Icons.payments, 'Paie serveuses'),           // 18
   (Icons.inventory_2_outlined, Icons.inventory_2, 'Stocks cuisine'),     // 19
   (Icons.local_fire_department_outlined, Icons.local_fire_department, 'Défis serveuses'), // 20
+  (Icons.kebab_dining_outlined, Icons.kebab_dining, 'Mise en place'),     // 21
 ];
 
 /// Interface 3 — Web manager : tableau de bord, commandes, caisses.
@@ -82,6 +84,7 @@ class TableauBordManagerPage extends ConsumerStatefulWidget {
   static const sectionPaie = 18;
   static const sectionStockCuisine = 19;
   static const sectionDefis = 20;
+  static const sectionMiseEnPlace = 21;
 
   @override
   ConsumerState<TableauBordManagerPage> createState() => _TableauBordManagerPageState();
@@ -396,7 +399,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
                           letterSpacing: 1.2,
                           color: Neon.gris)),
                 ),
-                for (final i in [4, 7, 11, 12, 13, 14, 16])
+                for (final i in [4, 7, 11, 12, 13, 14, 16, 21])
                   ListTile(
                     leading: Badge(
                       isLabelVisible: i == 14 && nbRemisesEnAttente > 0,
@@ -453,6 +456,7 @@ class _TableauBordManagerPageState extends ConsumerState<TableauBordManagerPage>
       18 => const VuePaieServeuses(),
       19 => const VueStockCuisine(),
       20 => const VueDefis(),
+      21 => const VueMiseEnPlace(),
       _ => const VueTableauBord(),
     };
 
