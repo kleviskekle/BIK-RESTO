@@ -40,11 +40,22 @@ class DefisRepository {
           'p_titre': d.titre.trim(),
           'p_restaurant_id': restaurantId,
           'p_paliers': [for (final p in d.paliers) p.versJson()],
+          // Envoyé seulement si oui : un défi d'un jour marche aussi sans la migration 098.
+          if (d.chaqueJour) 'p_chaque_jour': true,
         }),
       );
 
   Future<void> arreter(String defiId, {String? restaurantId}) => executerRequete(
         () => _client.rpc('arreter_defi', params: {'p_defi_id': defiId, 'p_restaurant_id': restaurantId}),
+      );
+
+  /// Défi permanent (migration 098) : [action] = pause, reprendre ou supprimer.
+  Future<void> gererQuotidien(String id, String action, {String? restaurantId}) => executerRequete(
+        () => _client.rpc('gerer_defi_quotidien', params: {
+          'p_id': id,
+          'p_action': action,
+          'p_restaurant_id': restaurantId,
+        }),
       );
 
   static String _jourIso(DateTime j) =>

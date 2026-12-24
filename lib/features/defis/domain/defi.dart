@@ -111,6 +111,7 @@ class Defi extends Equatable {
     this.aCollecterCfa = 0,
     this.aCollecterSeuil,
     this.classement = const [],
+    this.quotidienId,
   });
 
   final String id;
@@ -147,6 +148,12 @@ class Defi extends Equatable {
   /// Course : toutes les serveuses, de la première à la dernière.
   final List<RangDefi> classement;
 
+  /// Défi permanent dont ce défi du jour est issu (migration 098), sinon null.
+  final String? quotidienId;
+
+  /// Revient chaque jour jusqu'à la pause.
+  bool get chaqueJour => quotidienId != null;
+
   factory Defi.depuisJson(Map<String, dynamic> j) => Defi(
         id: j['id'] as String,
         titre: (j['titre'] as String?) ?? '',
@@ -182,6 +189,7 @@ class Defi extends Equatable {
               moi: r['moi'] as bool? ?? false,
             ),
         ],
+        quotidienId: j['quotidien_id'] as String?,
       );
 
   /// Paliers puis objectif final, avec ce qui est gagné.
@@ -261,12 +269,13 @@ class Defi extends Equatable {
         aCollecterCfa: vu == true ? 0 : aCollecterCfa,
         aCollecterSeuil: vu == true ? null : aCollecterSeuil,
         classement: classement,
+        quotidienId: quotidienId,
       );
 
   @override
   List<Object?> get props =>
       [id, titre, libelle, quantite, debut, fin, bonusCfa, mode, actif, produits, vendus, gagne, gagneLe, vu, gagnante,
-       paliers, paliersGagnes, bonusGagneCfa, aCollecterCfa, aCollecterSeuil, classement];
+       paliers, paliersGagnes, bonusGagneCfa, aCollecterCfa, aCollecterSeuil, classement, quotidienId];
 }
 
 /// Les défis du jour de la serveuse connectée.
@@ -445,12 +454,16 @@ class DefisEquipeJour extends Equatable {
     required this.defis,
     required this.serveuses,
     required this.produits,
+    this.quotidiens = const [],
     this.decalageHorloge = Duration.zero,
   });
 
   final String restaurantId;
   final DateTime jour;
   final List<DefiEquipe> defis;
+
+  /// Défis permanents (actifs puis en pause).
+  final List<DefiQuotidien> quotidiens;
   final List<ServeuseDefi> serveuses;
   final List<ProduitCatalogueDefi> produits;
   final Duration decalageHorloge;
@@ -471,6 +484,10 @@ class DefisEquipeJour extends Equatable {
         for (final p in (j['produits'] as List? ?? const []))
           ProduitCatalogueDefi.depuisJson(Map<String, dynamic>.from(p as Map)),
       ],
+      quotidiens: [
+        for (final q in (j['quotidiens'] as List? ?? const []))
+          DefiQuotidien.depuisJson(Map<String, dynamic>.from(q as Map)),
+      ],
       decalageHorloge: serveur == null ? Duration.zero : serveur.difference(recuLe ?? DateTime.now()),
     );
   }
@@ -478,7 +495,111 @@ class DefisEquipeJour extends Equatable {
   DateTime maintenant([DateTime? appareil]) => (appareil ?? DateTime.now()).add(decalageHorloge);
 
   @override
-  List<Object?> get props => [restaurantId, jour, defis, serveuses, produits];
+  List<Object?> get props => [restaurantId, jour, defis, serveuses, produits, quotidiens];
+}
+
+/// Défi permanent : se répète chaque jour jusqu'à la pause (migration 098).
+class DefiQuotidien extends Equatable {
+  const DefiQuotidien({
+    required this.id,
+    required this.quantite,
+    required this.heureDebut,
+    required this.heureFin,
+    required this.bonusCfa,
+    required this.produits,
+    this.titre = '',
+    this.mode = ModeDefi.chacune,
+    this.paliers = const [],
+    this.utilisateurId,
+    this.serveuse,
+    this.enPause = false,
+    this.bonusVersesCfa = 0,
+  });
+
+  final String id;
+  final String titre;
+  final int quantite;
+
+  /// « HH:MM », heure de Lomé.
+  final String heureDebut;
+  final String heureFin;
+  final int bonusCfa;
+  final ModeDefi mode;
+  final List<PalierDefi> paliers;
+  final List<ProduitDefi> produits;
+
+  /// null = toutes les serveuses.
+  final String? utilisateurId;
+  final String? serveuse;
+  final bool enPause;
+
+  /// Bonus gagnés depuis la création, tous jours confondus.
+  final int bonusVersesCfa;
+
+  String get nomProduits {
+    if (titre.trim().isNotEmpty) return titre.trim();
+    if (produits.isEmpty) return 'produits';
+    if (produits.length <= 2) return produits.map((p) => p.nom).join(' ou ');
+    return '${produits.first.nom} (+${produits.length - 1})';
+  }
+
+  bool get traverseMinuit => heureFin.compareTo(heureDebut) <= 0;
+
+  factory DefiQuotidien.depuisJson(Map<String, dynamic> j) => DefiQuotidien(
+        id: j['id'] as String,
+        titre: (j['titre'] as String?) ?? '',
+        quantite: _entier(j['quantite']),
+        heureDebut: (j['heure_debut'] as String?) ?? '00:00',
+        heureFin: (j['heure_fin'] as String?) ?? '00:00',
+        bonusCfa: _entier(j['bonus_cfa']),
+        mode: ModeDefi.depuis(j['mode'] as String?),
+        paliers: [
+          for (final p in (j['paliers'] as List? ?? const []))
+            PalierDefi(seuil: _entier((p as Map)['quantite']), bonusCfa: _entier(p['bonus_cfa'])),
+        ],
+        produits: [
+          for (final p in (j['produits'] as List? ?? const []))
+            ProduitDefi.depuisJson(Map<String, dynamic>.from(p as Map)),
+        ],
+        utilisateurId: j['utilisateur_id'] as String?,
+        serveuse: j['serveuse'] as String?,
+        enPause: j['en_pause'] as bool? ?? false,
+        bonusVersesCfa: _entier(j['bonus_verses_cfa']),
+      );
+
+  /// Sert de modèle au formulaire (« Refaire »), au créneau de [jour].
+  DefiEquipe commeModele(DateTime jour) {
+    DateTime a(String hhmm) {
+      final [h, m] = hhmm.split(':').map(int.parse).toList();
+      return DateTime(jour.year, jour.month, jour.day, h, m);
+    }
+
+    final debut = a(heureDebut);
+    var fin = a(heureFin);
+    if (!fin.isAfter(debut)) fin = fin.add(const Duration(days: 1));
+    return DefiEquipe(
+      defi: Defi(
+        id: id,
+        titre: titre,
+        libelle: '',
+        quantite: quantite,
+        debut: debut,
+        fin: fin,
+        bonusCfa: bonusCfa,
+        mode: mode,
+        produits: produits,
+        paliers: paliers,
+        quotidienId: id,
+      ),
+      utilisateurId: utilisateurId,
+      serveuses: const [],
+      bonusVersesCfa: 0,
+    );
+  }
+
+  @override
+  List<Object?> get props =>
+      [id, titre, quantite, heureDebut, heureFin, bonusCfa, mode, paliers, produits, utilisateurId, serveuse, enPause, bonusVersesCfa];
 }
 
 /// Ce que le gérant saisit pour un nouveau défi.
@@ -494,6 +615,7 @@ class NouveauDefi {
     this.utilisateurId,
     this.titre = '',
     this.paliers = const [],
+    this.chaqueJour = false,
   });
 
   final List<String> produitIds;
@@ -510,4 +632,7 @@ class NouveauDefi {
 
   /// Paliers intermédiaires (seuil < quantité), 3 au plus.
   final List<PalierDefi> paliers;
+
+  /// Défi permanent : revient chaque jour jusqu'à la pause.
+  final bool chaqueJour;
 }

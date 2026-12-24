@@ -131,4 +131,10 @@ class DefisEquipeController extends AutoDisposeFamilyAsyncNotifier<DefisEquipeJo
     await _repo.arreter(defiId, restaurantId: arg);
     await rafraichir();
   }
+
+  /// Défi permanent : pause, reprendre ou supprimer.
+  Future<void> gererQuotidien(String id, String action) async {
+    await _repo.gererQuotidien(id, action, restaurantId: arg);
+    await rafraichir();
+  }
 }

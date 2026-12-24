@@ -33,6 +33,25 @@ class VueDefis extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          FilledButton.icon(
+            onPressed: donnees.valueOrNull == null || jour.isBefore(aujourdhui)
+                ? null
+                : () => ouvrirNouveauDefi(context, ref, donnees.value!, restaurantId: restaurantId, jour: jour),
+            icon: const Icon(Icons.add),
+            label: const Text('Nouveau défi'),
+          ),
+          ...switch (donnees.valueOrNull?.quotidiens) {
+            final quotidiens? when quotidiens.isNotEmpty => [
+                const SizedBox(height: 16),
+                Text('Chaque jour, jusqu\'à la pause',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                for (final q in quotidiens)
+                  _CarteQuotidien(quotidien: q, donnees: donnees.value!, restaurantId: restaurantId),
+                const Divider(height: 24),
+              ],
+            _ => const [SizedBox(height: 8)],
+          },
           Row(
             children: [
               IconButton(
@@ -55,14 +74,6 @@ class VueDefis extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            onPressed: donnees.valueOrNull == null || jour.isBefore(aujourdhui)
-                ? null
-                : () => ouvrirNouveauDefi(context, ref, donnees.value!, restaurantId: restaurantId, jour: jour),
-            icon: const Icon(Icons.add),
-            label: const Text('Nouveau défi'),
-          ),
           const SizedBox(height: 16),
           ...donnees.when(
             loading: () => const [Padding(padding: EdgeInsets.all(48), child: Center(child: CircularProgressIndicator()))],
@@ -83,8 +94,10 @@ class VueDefis extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(
-                    'Aucun défi ce jour-là.\nExemple : 10 shawarmas entre 19 h et 20 h pour 1 000 F. '
-                    'Les serveuses le voient tout de suite sur leur écran de commande.',
+                    d.quotidiens.isNotEmpty
+                        ? 'Aucun défi ce jour-là.'
+                        : 'Aucun défi ce jour-là.\nExemple : 10 shawarmas entre 19 h et 20 h pour 1 000 F, '
+                            'chaque jour. Les serveuses le voient tout de suite sur leur écran de commande.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
@@ -142,7 +155,7 @@ class _CarteDefi extends ConsumerWidget {
                           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 2),
                       TexteAvecPrix(
-                        '${heure(d.debut)}–${heure(d.fin)} · bonus ${montantCourt(d.bonusCfa)} · ${d.mode.libelle} · $cible',
+                        '${d.chaqueJour ? 'Chaque jour · ' : ''}${heure(d.debut)}–${heure(d.fin)} · bonus ${montantCourt(d.bonusCfa)} · ${d.mode.libelle} · $cible',
                         style: TextStyle(fontSize: 13, color: couleurs.onSurfaceVariant),
                       ),
                     ],
@@ -162,11 +175,15 @@ class _CarteDefi extends ConsumerWidget {
                           restaurantId: restaurantId, jour: DateUtils.dateOnly(DateTime.now()), modele: defi);
                     } else if (choix == 'arreter') {
                       await _arreter(context, ref);
+                    } else if (choix == 'pause') {
+                      await mettreEnPauseQuotidien(context, ref, d.quotidienId!, restaurantId: restaurantId);
                     }
                   },
                   itemBuilder: (_) => [
                     const PopupMenuItem(value: 'refaire', child: Text('Refaire ce défi')),
-                    if (d.actif && maintenant.isBefore(d.fin))
+                    if (d.chaqueJour && donnees.quotidiens.any((q) => q.id == d.quotidienId && !q.enPause))
+                      const PopupMenuItem(value: 'pause', child: Text('Mettre en pause (chaque jour)'))
+                    else if (d.actif && maintenant.isBefore(d.fin))
                       const PopupMenuItem(value: 'arreter', child: Text('Arrêter le défi')),
                   ],
                 ),
@@ -262,6 +279,178 @@ class _CarteDefi extends ConsumerWidget {
   }
 }
 
+/// Défi permanent : se répète chaque jour jusqu'à la pause.
+class _CarteQuotidien extends ConsumerWidget {
+  const _CarteQuotidien({required this.quotidien, required this.donnees, required this.restaurantId});
+
+  final DefiQuotidien quotidien;
+  final DefisEquipeJour donnees;
+  final String? restaurantId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final q = quotidien;
+    final couleurs = Theme.of(context).colorScheme;
+    final cible = q.utilisateurId == null ? 'Toutes les serveuses' : (q.serveuse ?? 'Une serveuse');
+    final couleurStatut = q.enPause ? couleurs.outline : CouleursDefis.reussiFonce;
+    final paliers = [...q.paliers.map((p) => '${montantCourt(p.bonusCfa)} à ${p.seuil}'), '${montantCourt(q.bonusCfa)} à ${q.quantite}'];
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      color: q.enPause ? couleurs.surfaceContainerLow : null,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${q.quantite} × ${q.nomProduits}',
+                          style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: q.enPause ? couleurs.onSurfaceVariant : null)),
+                      const SizedBox(height: 2),
+                      TexteAvecPrix(
+                        'Chaque jour ${q.heureDebut}–${q.heureFin}${q.traverseMinuit ? ' (le lendemain)' : ''} · '
+                        'bonus ${montantCourt(q.bonusCfa)} · ${q.mode.libelle} · $cible',
+                        style: TextStyle(fontSize: 13, color: couleurs.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+                Chip(
+                  avatar: Icon(q.enPause ? Icons.pause : Icons.repeat, size: 16, color: couleurStatut),
+                  label: Text(q.enPause ? 'En pause' : 'Actif'),
+                  labelStyle: TextStyle(color: couleurStatut, fontWeight: FontWeight.w700),
+                  side: BorderSide(color: couleurStatut),
+                  visualDensity: VisualDensity.compact,
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'Actions',
+                  onSelected: (choix) async {
+                    if (choix == 'refaire') {
+                      await ouvrirNouveauDefi(context, ref, donnees,
+                          restaurantId: restaurantId,
+                          jour: DateUtils.dateOnly(DateTime.now()),
+                          modele: q.commeModele(DateUtils.dateOnly(DateTime.now())));
+                    } else if (choix == 'supprimer') {
+                      await _supprimer(context, ref);
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'refaire', child: Text('Copier ce défi')),
+                    PopupMenuItem(value: 'supprimer', child: Text('Supprimer')),
+                  ],
+                ),
+              ],
+            ),
+            if (q.paliers.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, right: 8),
+                child: TexteAvecPrix('Gains : ${paliers.join(' · ')}',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: couleurs.onSurfaceVariant)),
+              ),
+            if (q.produits.length > 1 || q.titre.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, right: 8),
+                child: Text('Produits : ${q.produits.map((p) => p.nom).join(', ')}',
+                    style: TextStyle(fontSize: 12, color: couleurs.onSurfaceVariant)),
+              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    q.bonusVersesCfa > 0
+                        ? 'Bonus gagnés depuis le début : ${montantCourt(q.bonusVersesCfa)}'
+                        : q.enPause
+                            ? 'Ne revient plus jusqu\'à la reprise.'
+                            : 'Revient tout seul chaque jour.',
+                    style: TextStyle(fontSize: 12, color: couleurs.onSurfaceVariant),
+                  ),
+                ),
+                if (q.enPause)
+                  FilledButton.tonalIcon(
+                    onPressed: () => _reprendre(context, ref),
+                    icon: const Icon(Icons.play_arrow),
+                    label: const Text('Reprendre'),
+                  )
+                else
+                  TextButton.icon(
+                    onPressed: () => mettreEnPauseQuotidien(context, ref, q.id, restaurantId: restaurantId),
+                    icon: const Icon(Icons.pause),
+                    label: const Text('Mettre en pause'),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _reprendre(BuildContext context, WidgetRef ref) async {
+    try {
+      await ref.read(defisEquipeProvider(restaurantId).notifier).gererQuotidien(quotidien.id, 'reprendre');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Défi repris : il revient chaque jour.')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) _erreur(context, e);
+    }
+  }
+
+  Future<void> _supprimer(BuildContext context, WidgetRef ref) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Supprimer ce défi ?'),
+        content: const Text('Il ne reviendra plus. Les bonus déjà gagnés restent acquis.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Supprimer')),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    try {
+      await ref.read(defisEquipeProvider(restaurantId).notifier).gererQuotidien(quotidien.id, 'supprimer');
+    } catch (e) {
+      if (context.mounted) _erreur(context, e);
+    }
+  }
+}
+
+/// Met un défi permanent en pause, après confirmation.
+Future<void> mettreEnPauseQuotidien(BuildContext context, WidgetRef ref, String quotidienId,
+    {required String? restaurantId}) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Mettre ce défi en pause ?'),
+      content: const Text('Il ne reviendra plus chaque jour jusqu\'à ce que vous le repreniez. '
+          'Le défi d\'aujourd\'hui s\'arrête ; les bonus déjà gagnés restent acquis.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Mettre en pause')),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  try {
+    await ref.read(defisEquipeProvider(restaurantId).notifier).gererQuotidien(quotidienId, 'pause');
+  } catch (e) {
+    if (context.mounted) _erreur(context, e);
+  }
+}
+
 void _erreur(BuildContext context, Object e) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
     content: Text(e is Failure ? e.message : '$e'),
@@ -292,12 +481,25 @@ Future<void> ouvrirNouveauDefi(
     await ref.read(defisEquipeProvider(restaurantId).notifier).creer(nouveau);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Défi lancé : les serveuses le voient sur leur écran.')),
+        SnackBar(content: Text(messageDefiLance(nouveau, DateTime.now()))),
       );
     }
   } catch (e) {
     if (context.mounted) _erreur(context, e);
   }
+}
+
+/// Confirmation après création. Un défi permanent dont le créneau du jour
+/// est déjà passé commence le lendemain.
+String messageDefiLance(NouveauDefi d, DateTime maintenant) {
+  if (!d.chaqueJour) return 'Défi lancé : les serveuses le voient sur leur écran.';
+  final aujourdhui = DateUtils.dateOnly(maintenant);
+  final hhmm = '${maintenant.hour.toString().padLeft(2, '0')}:${maintenant.minute.toString().padLeft(2, '0')}';
+  final traverse = d.heureFin.compareTo(d.heureDebut) <= 0;
+  final passe = !DateUtils.dateOnly(d.jour).isAfter(aujourdhui) && !traverse && d.heureFin.compareTo(hhmm) <= 0;
+  return passe
+      ? 'Défi lancé : il commence demain à ${d.heureDebut}, puis chaque jour jusqu\'à la pause.'
+      : 'Défi lancé : il revient chaque jour jusqu\'à la pause.';
 }
 
 class FormulaireDefi extends StatefulWidget {
@@ -321,6 +523,9 @@ class _FormulaireDefiState extends State<FormulaireDefi> {
   late TimeOfDay _fin;
   late ModeDefi _mode = widget.modele?.defi.mode ?? ModeDefi.chacune;
   late String? _serveuse = widget.modele?.utilisateurId;
+
+  /// Par défaut, un défi revient chaque jour jusqu'à la pause (demande du 24 déc.).
+  bool _chaqueJour = true;
   String? _message;
 
   /// Paliers intermédiaires saisis : (quantité, bonus).
@@ -433,6 +638,7 @@ class _FormulaireDefiState extends State<FormulaireDefi> {
         utilisateurId: _serveuse,
         titre: _titre.text,
         paliers: paliers,
+        chaqueJour: _chaqueJour,
       ),
     );
   }
@@ -544,6 +750,18 @@ class _FormulaireDefiState extends State<FormulaireDefi> {
                         child: Text('Finit le lendemain à ${_hhmm(_fin)}.',
                             style: TextStyle(fontSize: 12, color: couleurs.onSurfaceVariant)),
                       ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _chaqueJour,
+                      onChanged: (v) => setState(() => _chaqueJour = v),
+                      secondary: Icon(Icons.repeat, color: _chaqueJour ? CouleursDefis.reussiFonce : null),
+                      title: const Text('Répéter chaque jour'),
+                      subtitle: Text(_chaqueJour
+                          ? 'Revient tout seul tous les jours, jusqu\'à ce que vous le mettiez en pause'
+                          : DateUtils.isSameDay(widget.jour, DateTime.now())
+                              ? 'Seulement aujourd\'hui'
+                              : 'Seulement le ${MaterialLocalizations.of(context).formatMediumDate(widget.jour)}'),
+                    ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _bonus,
@@ -670,7 +888,9 @@ class _FormulaireDefiState extends State<FormulaireDefi> {
                     label: Text(
                       _produits.isEmpty
                           ? 'Lancer le défi'
-                          : 'Lancer : $_quantite en ${_hhmm(_debut)}–${_hhmm(_fin)} = ${_bonus.text} F',
+                          : '${_chaqueJour ? 'Chaque jour' : 'Lancer'} : $_quantite en ${_hhmm(_debut)}–${_hhmm(_fin)} = ${_bonus.text} F',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ),

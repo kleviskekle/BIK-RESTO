@@ -1084,7 +1084,7 @@ class _FicheDefi extends StatelessWidget {
         Text('Les gains sont versés dans votre pourboire et payés avec la paie.',
             style: TextStyle(fontSize: 12, color: couleurs.onSurfaceVariant)),
         const Divider(height: 28),
-        _Ligne(Icons.schedule, 'De ${heure(defi.debut)} à ${heure(defi.fin)}'),
+        _Ligne(Icons.schedule, 'De ${heure(defi.debut)} à ${heure(defi.fin)}${defi.chaqueJour ? ', chaque jour' : ''}'),
         _Ligne(Icons.flag_outlined,
             defi.mode == ModeDefi.premiere ? 'La première à ${defi.quantite} gagne le bonus final' : defi.mode.libelle),
         _Ligne(Icons.restaurant_menu, 'Produits qui comptent : ${defi.produits.map((p) => p.nom).join(', ')}'),

@@ -1,3 +1,4 @@
+import 'package:resto_manager/features/defis/data/defis_repository.dart';
 import 'package:resto_manager/features/defis/domain/defi.dart';
 import 'package:resto_manager/features/defis/presentation/annonces_defis.dart';
 import 'package:resto_manager/features/defis/presentation/chemin_defis.dart';
@@ -363,12 +364,17 @@ void main() {
       await tester.pump();
       await tester.tap(find.byIcon(Icons.add).last);
       await tester.pump();
+      await tester.ensureVisible(find.text('2\u00A0000\u00A0F'));
+      await tester.pump();
       await tester.tap(find.text('2\u00A0000\u00A0F'));
       await tester.pump();
-      await tester.ensureVisible(find.text('Gains par étapes (paliers)'));
+      await tester.scrollUntilVisible(find.text('Gains par étapes (paliers)'), 150,
+          scrollable: find.byType(Scrollable).first);
       await tester.tap(find.text('Gains par étapes (paliers)'));
       await tester.pump();
-      await tester.tap(find.textContaining('Lancer : 11 en 19:00–20:00'));
+      // Par défaut, le défi revient chaque jour.
+      expect(find.text('Répéter chaque jour'), findsOneWidget);
+      await tester.tap(find.textContaining('Chaque jour : 11 en 19:00–20:00'));
       await tester.pumpAndSettle();
 
       expect(cree, isNotNull);
@@ -381,6 +387,158 @@ void main() {
       expect(cree!.utilisateurId, isNull);
       // 30 % et 60 % de 11 -> 3 et 7 ; 20 % et 30 % de 2 000 F.
       expect(cree!.paliers, const [PalierDefi(seuil: 3, bonusCfa: 400), PalierDefi(seuil: 7, bonusCfa: 600)]);
+      expect(cree!.chaqueJour, isTrue);
+    });
+
+    testWidgets('formulaire : défi d\'un seul jour', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.6;
+      addTearDown(tester.view.reset);
+      NouveauDefi? cree;
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => cree = await showModalBottomSheet<NouveauDefi>(
+              context: context,
+              isScrollControlled: true,
+              builder: (_) => FormulaireDefi(donnees: _equipe(), jour: DateTime(2027, 1, 2)),
+            ),
+            child: const Text('go'),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('go'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('SHAWARMA'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Répéter chaque jour'));
+      await tester.tap(find.text('Répéter chaque jour'));
+      await tester.pump();
+      expect(find.textContaining('Seulement le'), findsOneWidget);
+      await tester.tap(find.textContaining('Lancer : 10 en 19:00–20:00'));
+      await tester.pumpAndSettle();
+      expect(cree!.chaqueJour, isFalse);
+    });
+
+    test('défis permanents : lecture du JSON et message de lancement', () {
+      final j = DefisEquipeJour.depuisJson({
+        'restaurant_id': 'r',
+        'jour': '2026-12-24',
+        'defis': [
+          {'id': 'd1', 'quantite': 10, 'debut': '2026-12-24T19:00:00Z', 'fin': '2026-12-24T20:00:00Z',
+           'bonus_cfa': 1000, 'mode': 'chacune', 'quotidien_id': 'q1', 'produits': [], 'serveuses': []},
+        ],
+        'quotidiens': [
+          {'id': 'q1', 'titre': '', 'quantite': 10, 'heure_debut': '19:00', 'heure_fin': '20:00', 'bonus_cfa': 1000,
+           'mode': 'premiere', 'paliers': [{'quantite': 3, 'bonus_cfa': 200}], 'en_pause': true,
+           'produits': [{'id': 'p1', 'nom': 'SHAWARMA'}], 'bonus_verses_cfa': 3000},
+        ],
+      });
+      expect(j.defis.single.defi.chaqueJour, isTrue);
+      final q = j.quotidiens.single;
+      expect(q.enPause, isTrue);
+      expect(q.mode, ModeDefi.premiere);
+      expect(q.paliers.single.seuil, 3);
+      expect(q.nomProduits, 'SHAWARMA');
+      expect(q.bonusVersesCfa, 3000);
+      final m = q.commeModele(DateTime(2026, 12, 25)).defi;
+      expect(m.debut, DateTime(2026, 12, 25, 19));
+      expect(m.fin, DateTime(2026, 12, 25, 20));
+
+      NouveauDefi n(String debut, String fin, {bool chaque = true}) => NouveauDefi(
+          produitIds: const ['p1'], quantite: 10, jour: DateTime(2026, 12, 24),
+          heureDebut: debut, heureFin: fin, bonusCfa: 1000, chaqueJour: chaque);
+      final midi = DateTime(2026, 12, 24, 13, 40);
+      expect(messageDefiLance(n('19:00', '20:00'), midi), contains('revient chaque jour'));
+      expect(messageDefiLance(n('10:00', '12:00'), midi), contains('commence demain à 10:00'));
+      expect(messageDefiLance(n('22:00', '02:00'), midi), contains('revient chaque jour'));
+      expect(messageDefiLance(n('10:00', '12:00', chaque: false), midi), contains('les serveuses le voient'));
+    });
+
+    testWidgets('section gérant : mettre en pause puis reprendre un défi permanent', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.6;
+      addTearDown(tester.view.reset);
+      final repo = _FauxRepo();
+      await tester.pumpWidget(ProviderScope(
+        overrides: [defisRepositoryProvider.overrideWithValue(repo)],
+        child: const MaterialApp(home: Scaffold(body: VueDefis())),
+      ));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Chaque jour, jusqu\'à la pause'), findsOneWidget);
+      expect(find.text('Actif'), findsOneWidget);
+      expect(find.textContaining('Chaque jour 19:00–20:00'), findsOneWidget);
+      // Le défi du jour issu du défi permanent est marqué « Chaque jour ».
+      expect(find.textContaining('Chaque jour · '), findsOneWidget);
+
+      await tester.tap(find.text('Mettre en pause'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mettre ce défi en pause ?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Mettre en pause'));
+      await tester.pumpAndSettle();
+      expect(repo.actions, ['q1:pause']);
+      expect(find.text('En pause'), findsOneWidget);
+
+      await tester.tap(find.text('Reprendre'));
+      await tester.pumpAndSettle();
+      expect(repo.actions, ['q1:pause', 'q1:reprendre']);
+      expect(find.text('Actif'), findsOneWidget);
+      expect(find.text('Défi repris : il revient chaque jour.'), findsOneWidget);
     });
   });
+}
+
+DefisEquipeJour _equipe({bool enPause = false}) => DefisEquipeJour(
+      restaurantId: 'r',
+      jour: DateUtils.dateOnly(DateTime.now()),
+      defis: [
+        DefiEquipe(
+          defi: Defi(
+            id: 'd1',
+            libelle: '',
+            quantite: 10,
+            debut: DateUtils.dateOnly(DateTime.now()).add(const Duration(hours: 19)),
+            fin: DateUtils.dateOnly(DateTime.now()).add(const Duration(hours: 20)),
+            bonusCfa: 1000,
+            mode: ModeDefi.chacune,
+            produits: const [ProduitDefi(id: 'p1', nom: 'SHAWARMA')],
+            actif: !enPause,
+            quotidienId: 'q1',
+          ),
+          utilisateurId: null,
+          serveuses: const [SuiviServeuse(id: 's1', nom: 'Catherine', vendus: 4, gagne: false)],
+          bonusVersesCfa: 0,
+        ),
+      ],
+      serveuses: const [ServeuseDefi(id: 's1', nom: 'Catherine')],
+      produits: const [ProduitCatalogueDefi(id: 'p1', nom: 'SHAWARMA', prix: 1500, activite: 'RESTAURANT')],
+      quotidiens: [
+        DefiQuotidien(
+          id: 'q1',
+          quantite: 10,
+          heureDebut: '19:00',
+          heureFin: '20:00',
+          bonusCfa: 1000,
+          produits: const [ProduitDefi(id: 'p1', nom: 'SHAWARMA')],
+          enPause: enPause,
+        ),
+      ],
+    );
+
+class _FauxRepo implements DefisRepository {
+  final actions = <String>[];
+  bool _pause = false;
+
+  @override
+  Future<DefisEquipeJour> defisEquipe({DateTime? jour, String? restaurantId}) async => _equipe(enPause: _pause);
+
+  @override
+  Future<void> gererQuotidien(String id, String action, {String? restaurantId}) async {
+    actions.add('$id:$action');
+    _pause = action == 'pause';
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
